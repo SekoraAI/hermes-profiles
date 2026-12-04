@@ -51,6 +51,7 @@ flowchart TD
     ORC -.-> PRD
     ORC -.-> MKT
     ORC -.-> RK
+    ORC -.-> OPS
     ORC -.-> REV
 
     classDef human fill:#fde68a,stroke:#b45309,color:#111
@@ -66,6 +67,8 @@ flowchart TD
 CFO, CLO and CHRO are single-person functions with no specialist teams. They mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 ## Divisions
+
+The division charts show each team's reporting lines and its main handoffs. The [Roster](#roster) lists every dotted line.
 
 ### Office of the CEO
 
@@ -241,6 +244,7 @@ flowchart LR
     CHRO -.->|capability gaps| CPO
     COO -.->|ops costs| CFO
     COO -.->|deployment ops| CTO
+    CFO -.->|tech investment ROI, TCO| CTO
     CMO -.->|pipeline targets| CRO
     CRO -.->|forecast, discount guardrails| CFO
     CRO -.->|win/loss, customer feedback| CPO
