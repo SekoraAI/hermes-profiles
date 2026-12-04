@@ -37,7 +37,7 @@ ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" 
 ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 ```
 
-Each README count pair must match; the skills tree counts top-level entries, not nested skills. For local Hermes usage see `README.md` → Using a Profile (symlink the whole profile, not its skills); container setup is in `../hermes/PROFILE-SETUP.md`.
+Each README count pair must match; the skills tree counts top-level entries, not nested skills. For local Hermes usage see `README.md` → Using a Profile (symlink the whole profile, not its skills); installing into a containerized Hermes deployment is covered by that deployment's own setup docs.
 
 ## How Profiles Work
 
