@@ -29,7 +29,7 @@ hermes-profiles/
 
 ## Setup and Local Checks
 
-No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). The GitLab origin does not run `.github/workflows/profile-checks.yml`; run its checks locally:
+No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). Run the checks from `.github/workflows/profile-checks.yml` locally (the fork's workflows only run once GitHub Actions is enabled for it):
 
 ```sh
 uv run --with pyyaml python scripts/validate_profiles.py

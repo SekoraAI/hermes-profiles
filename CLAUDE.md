@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A library of Hermes Agent **profiles** (role identities) and a shared pool of **skills** (methodology packages). It is content-only (Markdown + YAML); the only code is `scripts/validate_profiles.py` and `scripts/sync_org_positions.py`. The content is adapted from the upstream `magnus919/hermes-profiles` (README, CONTRIBUTING and the `.github/` files still name that GitHub repo), but `origin` is GitLab (`gitlab.com/sekora-ai/consulting/infra/hermes-profiles`), so the `.github/workflows` do **not** run here. Run the checks locally.
+A library of Hermes Agent **profiles** (role identities) and a shared pool of **skills** (methodology packages). It is content-only (Markdown + YAML); the only code is `scripts/validate_profiles.py` and `scripts/sync_org_positions.py`. The content is adapted from the upstream `magnus919/hermes-profiles` (README, CONTRIBUTING and the `.github/` files still name that GitHub repo), and `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`). GitHub disables Actions on new forks, so the `.github/workflows` only run once Actions is enabled in the fork's settings; until then, run the checks locally.
 
 This is a standalone repo inside the `infra/` workspace (see `../CLAUDE.md`). Installing profiles into a running Hermes container, and per-profile gateway keys, are covered in `../hermes/PROFILE-SETUP.md` and the client runbooks, not here.
 
