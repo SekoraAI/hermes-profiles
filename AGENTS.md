@@ -6,31 +6,20 @@ This repository packages specialist Hermes Agent profiles (role identities and s
 
 ```
 hermes-profiles/
-├── skills/                          ← Shared skill pool (canonical files)
-│   ├── artifact-pyramids/
-│   ├── architecture/
-│   │   ├── adr-authoring/
-│   │   ├── arc42-context/
-│   │   ├── architect-pyramid/
-│   │   └── c4-diagramming/
-│   ├── chief-of-staff-methodology/
-│   ├── mermaid-diagrams/
-│   └── product-methodology/
-├── profiles/                        ← Agent profiles with bundled skill copies
-│   ├── chief-of-staff/
-│   ├── technical-architect/
-│   ├── product-manager/
-│   └── site-reliability-engineer/
+├── skills/                          ← Shared skill pool (canonical files), one directory per skill or category
+├── profiles/                        ← One directory per profile, each with bundled skill copies
 ├── scripts/
 │   ├── validate_profiles.py         ← Profile and skill validator
 │   └── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
 ├── .githooks/pre-commit             ← Regenerates the org chart when it is stale
-├── .github/ISSUE_TEMPLATE/
+├── .github/                         ← Issue templates and the profile-checks workflow
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
-└── README.md
+└── README.md                        ← Full profile and skill trees, count-checked by the workflow
 ```
+
+For the current list, run `ls profiles` and `ls skills`, or read the trees in `README.md`. `skills/architecture/` is a category directory that holds several skills.
 
 ## Setup and Local Checks
 
