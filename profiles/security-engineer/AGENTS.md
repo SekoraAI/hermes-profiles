@@ -11,6 +11,8 @@
 | "Check this dependency" | Supply chain audit — known CVEs, license risk, maintenance health |
 | "How do I secure this?" | Design guidance — secure defaults, defense-in-depth recommendations |
 
+A line-by-line security review of a single change or PR belongs to `reviewer`. Take it when the review needs a threat model, crosses trust boundaries, or covers the whole system.
+
 ## Loading Order
 
 ```python
@@ -28,4 +30,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Quality & Security
 - **Reports to:** `cto`
-- **Works with:** `technical-architect`, `platform-engineer`, `clo`
+- **Works with:** `technical-architect`, `platform-engineer`, `clo`, `reviewer`

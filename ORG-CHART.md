@@ -263,19 +263,19 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner |
 | data-engineer | Technology · Data & ML | data-architect | backend-engineer, platform-engineer |
 | data-scientist | Technology · Data & ML | data-architect | CPO, CFO, product-manager |
-| ml-engineer | Technology · Data & ML | data-architect | platform-engineer |
+| ml-engineer | Technology · Data & ML | data-architect | platform-engineer, data-scientist |
 | platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer, implementation-planner, product-manager |
 | site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO, technical-architect, implementation-planner, product-manager |
-| qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier |
+| qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, platform-engineer, CLO |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, platform-engineer, CLO, reviewer |
 | technical-writer | Technology · Developer Experience | CTO | writer, editor |
 | oss-contributor | Technology · Developer Experience | CTO | CLO (licensing), reviewer |
 | cpo | Product | CEO | CMO, CFO, CTO, technical-architect |
 | product-manager | Product | CPO | technical-architect, data-architect, spec-driven-development |
 | ux-designer | Product | CPO | frontend-engineer, brand-designer |
 | cmo | Marketing & Content | CEO | CPO, CFO |
-| brand-designer | Marketing & Content | CMO | ux-designer |
+| brand-designer | Marketing & Content | CMO | ux-designer, writer, copy-editor |
 | seo-specialist | Marketing & Content | CMO | writer, editor |
 | editor | Marketing & Content · Content Studio (lead) | CMO | writer, copy-editor |
 | writer | Marketing & Content · Content Studio | editor | researcher, editor |

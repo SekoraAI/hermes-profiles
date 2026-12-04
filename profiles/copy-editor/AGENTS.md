@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Marketing & Content · Content Studio
 - **Reports to:** `editor`
-- **Works with:** `verifier`
+- **Works with:** `verifier`, `brand-designer`

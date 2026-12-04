@@ -26,4 +26,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Marketing & Content
 - **Reports to:** `cmo`
-- **Works with:** `ux-designer`
+- **Works with:** `ux-designer`, `writer`, `copy-editor`

@@ -28,4 +28,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Delivery
 - **Reports to:** `spec-driven-development`
-- **Works with:** `frontend-engineer`, `data-engineer`
+- **Works with:** `frontend-engineer`, `data-engineer`, `qa-engineer`

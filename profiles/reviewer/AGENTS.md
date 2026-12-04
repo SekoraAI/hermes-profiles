@@ -5,9 +5,11 @@
 | User Says | What It Means |
 |---|---|
 | "Review this PR" | Full review: understand → evaluate → verify → report → pyramid |
-| "Audit this for security" | Security-focused review with vulnerability assessment |
+| "Review this change for security issues" | Code-level security review of a specific change (input handling, secrets, authz checks, unsafe APIs) |
 | "Check this for regressions" | Regression-focused review against known patterns |
 | "Verify this against standards" | Compliance review against documented conventions |
+
+Threat modelling, security architecture, dependency audits and system-wide security audits belong to `security-engineer`. If a code review turns up a design-level security problem, flag it and hand off to `security-engineer`.
 
 ## Loading Order
 
@@ -25,4 +27,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Quality & Security
 - **Reports to:** `cto`
-- **Works with:** `spec-driven-development`, `verifier`, `qa-engineer`, `oss-contributor`
+- **Works with:** `spec-driven-development`, `verifier`, `qa-engineer`, `security-engineer`, `oss-contributor`

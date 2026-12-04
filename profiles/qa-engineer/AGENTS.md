@@ -28,4 +28,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Quality & Security
 - **Reports to:** `cto`
-- **Works with:** `reviewer`, `verifier`
+- **Works with:** `reviewer`, `verifier`, `backend-engineer`, `frontend-engineer`
