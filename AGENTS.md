@@ -1,6 +1,6 @@
 # Hermes Profiles — Agent Guide
 
-This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills.
+This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the two scripts in `scripts/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`, and `README.md` still names the upstream repo in its clone command.
 
 ## Repository Structure
 
@@ -13,6 +13,7 @@ hermes-profiles/
 │   └── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
 ├── .githooks/pre-commit             ← Regenerates the org chart when it is stale
 ├── .github/                         ← Issue templates and the profile-checks workflow
+├── CLAUDE.md                        ← Pointer for Claude Code: imports this file with @AGENTS.md
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
@@ -33,6 +34,8 @@ ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 
 Each README count pair must match; the skills tree counts top-level entries, not nested skills. For local Hermes usage see `README.md` → Using a Profile (symlink the whole profile, not its skills); installing into a containerized Hermes deployment is covered by that deployment's own setup docs.
 
+The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md`, `AGENTS.md` or `CLAUDE.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; and a missing or invalid `org:` block in `profile.yaml`, or an `ORG-CHART.md` / Org Position section that is out of date.
+
 ## How Profiles Work
 
 Each profile is a directory containing:
@@ -46,6 +49,8 @@ Each profile is a directory containing:
 | `CLAUDE.md` | Pointer for Claude Code: imports the profile's `AGENTS.md` with `@AGENTS.md` and has no content of its own |
 
 Keep `skills.required` and `skills.recommended` lists aligned with the shared pool and the profile's own `skills/` directory. Entries use the `SKILL.md` frontmatter name or a category name such as `architecture`.
+
+Profile output follows the artifact-pyramid format (`skills/artifact-pyramids`): the agent's reply is the absolute path to the pyramid's `00-index.md`, not a summary.
 
 ## Org Chart and Org Position
 
@@ -62,11 +67,12 @@ Never edit generated regions or Org Position sections by hand; the next run over
 Skills in the shared pool follow progressive disclosure:
 - `SKILL.md` is a thin index with trigger conditions and loading instructions
 - Methodology detail lives in `references/` loaded on demand via `skill_view(name, file_path=path)`
+- Some skills also have `scripts/`, `templates/`, `assets/` or nested sub-skills (e.g. `researcher-workflow/skills/`)
 - Skills should work on a vanilla Hermes install — no dependencies on council, cashew, or agent-specific infrastructure
 
 ## Skill Copies and Symlink Rules
 
-This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval. The validator does not check copy drift; use:
+This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval; ask the user first, because copies may be deliberate (profiles are copied into the Hermes container's volume). The validator does not check copy drift; use:
 
 ```sh
 for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
