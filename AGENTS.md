@@ -19,6 +19,7 @@ hermes-profiles/
 ├── INSTALL.md                       ← What each profile adds to a Hermes instance, and the manual install steps
 ├── LICENSE
 ├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
+├── ORG-CHART.yaml                   ← Generated: the same org as structured data, written for AI agents
 └── README.md                        ← Full profile and skill trees, count-checked by the workflow
 ```
 
@@ -59,10 +60,11 @@ Profile output follows the artifact-pyramid format (`skills/artifact-pyramids`):
 Each profile's place in the organization lives in the `org:` block of its `profile.yaml`: division, optional team and `lead`, `reports_to` (a profile, or `principal` for the CEO), optional `staff` and `tagline`, and `works_with` dotted lines. A `works_with` entry is a profile name, or a mapping with `to` plus an optional `label` (draws the link in that profile's chart), `note`, `direction: in` or `draw: true`. Dotted lines are two-way: declare a link on one profile and it shows on both. The full schema is in the docstring of `scripts/sync_org.py`.
 
 `uv run --with pyyaml python scripts/sync_org.py` validates the blocks and regenerates:
-- the overview, division and executive cross-link charts and the roster in `ORG-CHART.md` (the regions between `<!-- BEGIN GENERATED -->` / `<!-- END GENERATED -->` markers), and
+- the overview, full, division and executive cross-link charts and the roster in `ORG-CHART.md` (the regions between `<!-- BEGIN GENERATED -->` / `<!-- END GENERATED -->` markers),
+- `ORG-CHART.yaml`, the whole org for AI agents: usage rules, entry points (parsed from the hand-written "Where to start" table), divisions and teams, and per profile its description, role, manager, reports, escalation path and dotted lines with named handoffs, and
 - the `## Org Position` section at the end of every profile's `AGENTS.md`.
 
-Never edit generated regions or Org Position sections by hand; the next run overwrites them. The hand-written parts of `ORG-CHART.md` (design principles, main workflows, where to start) are not generated, so update them when a change affects them. Three things catch a forgotten run: `scripts/validate_profiles.py` fails on stale output, the `.githooks/pre-commit` hook regenerates and stops the commit (enable once per clone with `git config core.hooksPath .githooks`), and the Profile Checks workflow runs `sync_org.py --check`.
+Never edit generated regions, `ORG-CHART.yaml` or Org Position sections by hand; the next run overwrites them. The hand-written parts of `ORG-CHART.md` (design principles, main workflows, where to start) are not generated, so update them when a change affects them. Three things catch a forgotten run: `scripts/validate_profiles.py` fails on stale output, the `.githooks/pre-commit` hook regenerates and stops the commit (enable once per clone with `git config core.hooksPath .githooks`), and the Profile Checks workflow runs `sync_org.py --check`.
 
 ## Skill Conventions
 

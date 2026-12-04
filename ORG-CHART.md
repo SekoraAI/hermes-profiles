@@ -5,7 +5,7 @@ This file shows how the Hermes profiles in this repo fit together as one organiz
 - **who owns which domain** (solid lines: the reporting line, or who a mandate comes from), and
 - **who hands work to whom** (dotted lines: handoffs, consults and quality gates).
 
-The charts, counts and roster are generated from the `org:` block in each profile's `profile.yaml` (see [Roster](#roster)); the principles, main workflows and where-to-start table are written by hand.
+The charts, counts and roster are generated from the `org:` block in each profile's `profile.yaml` (see [Roster](#roster)); the principles, main workflows and where-to-start table are written by hand. AI agents should read [`ORG-CHART.yaml`](ORG-CHART.yaml), the same org in a structured form.
 
 Use it to choose an entry point, to work out where escalations go, and to keep new profiles consistent with the existing ones.
 
@@ -71,6 +71,138 @@ flowchart TD
 **42 profiles** across 10 divisions. CFO, CHRO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 <!-- END GENERATED: overview -->
+
+## Full org chart
+
+<!-- BEGIN GENERATED: full -->
+
+Every profile and its reporting line; ★ marks a team lead. Dotted lines are left out here: see the division charts below, the [Roster](#roster), or `ORG-CHART.yaml`.
+
+```mermaid
+flowchart LR
+    P(["👤 Human principal"])
+    ceo["CEO"]
+    chief_of_staff["chief-of-staff"]
+    orchestrator["orchestrator"]
+    subgraph D_chief_of_staff["Research & Knowledge"]
+        curator["curator"]
+        researcher["researcher"]
+        wonderer["wonderer"]
+    end
+    orchestrator["orchestrator"]
+    cfo["CFO"]
+    chro["CHRO"]
+    clo["CLO"]
+    subgraph D_cmo["Marketing & Content"]
+        cmo["CMO"]
+        subgraph T_cmo_Content_Studio["Content Studio"]
+            editor["editor ★"]
+            copy_editor["copy-editor"]
+            writer["writer"]
+        end
+        brand_designer["brand-designer"]
+        seo_specialist["seo-specialist"]
+    end
+    subgraph D_coo["Operations & Assurance"]
+        coo["COO"]
+        kanban_strategist["kanban-strategist"]
+        verifier["verifier"]
+    end
+    subgraph D_cpo["Product"]
+        cpo["CPO"]
+        product_manager["product-manager"]
+        ux_designer["ux-designer"]
+    end
+    subgraph D_cro["Revenue"]
+        cro["CRO"]
+        account_executive["account-executive"]
+        customer_success_manager["customer-success-manager"]
+    end
+    subgraph D_cto["Technology"]
+        cto["CTO"]
+        subgraph T_cto_Architecture___Planning["Architecture & Planning"]
+            technical_architect["technical-architect ★"]
+            implementation_planner["implementation-planner"]
+        end
+        subgraph T_cto_Data___ML["Data & ML"]
+            data_architect["data-architect ★"]
+            data_engineer["data-engineer"]
+            data_scientist["data-scientist"]
+            ml_engineer["ml-engineer"]
+        end
+        subgraph T_cto_Delivery["Delivery"]
+            spec_driven_development["spec-driven-development ★"]
+            backend_engineer["backend-engineer"]
+            debugger["debugger"]
+            frontend_engineer["frontend-engineer"]
+        end
+        subgraph T_cto_Developer_Experience["Developer Experience"]
+            oss_contributor["oss-contributor"]
+            technical_writer["technical-writer"]
+        end
+        subgraph T_cto_Platform___Reliability["Platform & Reliability"]
+            platform_engineer["platform-engineer"]
+            site_reliability_engineer["site-reliability-engineer"]
+        end
+        subgraph T_cto_Quality___Security["Quality & Security"]
+            qa_engineer["qa-engineer"]
+            reviewer["reviewer"]
+            security_engineer["security-engineer"]
+        end
+    end
+
+    P --> ceo
+    ceo --- chief_of_staff
+    ceo --- orchestrator
+    chief_of_staff --> curator
+    chief_of_staff --> researcher
+    chief_of_staff --> wonderer
+    ceo --> cfo
+    ceo --> chro
+    ceo --> clo
+    ceo --> cmo
+    cmo --> brand_designer
+    cmo --> seo_specialist
+    cmo --> editor
+    editor --> copy_editor
+    editor --> writer
+    ceo --> coo
+    coo --> kanban_strategist
+    coo --> verifier
+    ceo --> cpo
+    cpo --> product_manager
+    cpo --> ux_designer
+    ceo --> cro
+    cro --> account_executive
+    cro --> customer_success_manager
+    ceo --> cto
+    cto --> technical_architect
+    technical_architect --> implementation_planner
+    cto --> data_architect
+    data_architect --> data_engineer
+    data_architect --> data_scientist
+    data_architect --> ml_engineer
+    cto --> spec_driven_development
+    spec_driven_development --> backend_engineer
+    spec_driven_development --> debugger
+    spec_driven_development --> frontend_engineer
+    cto --> oss_contributor
+    cto --> technical_writer
+    cto --> platform_engineer
+    cto --> site_reliability_engineer
+    cto --> qa_engineer
+    cto --> reviewer
+    cto --> security_engineer
+
+    classDef human fill:#fde68a,stroke:#b45309,color:#111
+    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
+    classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
+    class P human
+    class ceo,cfo,chro,clo,cmo,coo,cpo,cro,cto exec
+    class chief_of_staff,orchestrator staff
+```
+
+<!-- END GENERATED: full -->
 
 ## Divisions
 

@@ -26,7 +26,8 @@ Each profile's `org:` block is the source of truth:
 This script writes:
 - the `## Org Position` section at the end of every profiles/*/AGENTS.md, and
 - the regions of ORG-CHART.md between `<!-- BEGIN GENERATED: name -->` and
-  `<!-- END GENERATED: name -->` markers (overview, divisions, roster).
+  `<!-- END GENERATED: name -->` markers (overview, full, divisions, roster), and
+- ORG-CHART.yaml, the whole org for AI agents.
 
 Usage (from the repo root; needs PyYAML):
 
@@ -371,7 +372,8 @@ class Org:
                      "handoffs the executives declare between each other.\n\n" + "\n".join(lines) + "\n")
         return "\n".join(parts)
 
-    def roster(self) -> str:
+    def order(self) -> list[str]:
+        """Every profile, CEO office first, then each executive followed by its org (team, lead first, name)."""
         d = self.data
         order = [self.ceo] + self.staff
         for s in self.staff:
@@ -379,8 +381,181 @@ class Org:
         for x in self.execs:
             order.append(x)
             order += sorted(self.descendants(x), key=lambda y: (d[y].get("team", ""), not d[y].get("lead"), y))
+        return order
+
+    def full_chart(self) -> str:
+        """All profiles and their reporting lines in one chart, grouped by division and team."""
+        d = self.data
+        out = ["```mermaid", "flowchart LR", f"    {self.node(PRINCIPAL)}", f"    {self.node(self.ceo, tagline=False)}"]
+        out += [f"    {self.node(s, tagline=False)}" for s in self.staff]
+        for m in self.staff + self.execs:
+            team = self.descendants(m)
+            if not team:
+                out.append(f"    {self.node(m, tagline=False)}")
+                continue
+            div = Counter(d[t]["division"] for t in team).most_common(1)[0][0]
+            out.append(f'    subgraph {self.nid("D_" + m)}["{div}"]')
+            if m not in self.staff:
+                out.append(f"        {self.node(m, tagline=False)}")
+            teams: dict[str, list[str]] = {}
+            for x in team:
+                teams.setdefault(d[x].get("team", ""), []).append(x)
+            for t in sorted(k for k in teams if k):
+                out.append(f'        subgraph {self.nid("T_" + m + "_" + t)}["{t}"]')
+                out += [f"            {self.node(x, tagline=False)}"
+                        for x in sorted(teams[t], key=lambda x: (not d[x].get("lead"), x))]
+                out.append("        end")
+            out += [f"        {self.node(x, tagline=False)}" for x in sorted(teams.get("", []))]
+            out.append("    end")
+        out += ["", f"    P --> {self.nid(self.ceo)}"]
+        out += [f"    {self.nid(self.ceo)} --- {self.nid(s)}" for s in self.staff]
+        for p in self.order():
+            b = d[p]["reports_to"]
+            if b != PRINCIPAL and not d[p].get("staff"):
+                out.append(f"    {self.nid(b)} --> {self.nid(p)}")
+        out.append("")
+        out += self.classes({"human": ["P"], "exec": [self.nid(x) for x in [self.ceo] + self.execs],
+                             "staff": [self.nid(s) for s in self.staff]})
+        out.append("```")
+        return ("Every profile and its reporting line; ★ marks a team lead. Dotted lines are left out here: "
+                "see the division charts below, the [Roster](#roster), or `ORG-CHART.yaml`.\n\n" + "\n".join(out) + "\n")
+
+    def agents_yaml(self, chart_text: str) -> str:
+        """The whole org as YAML, written for AI agents that route, hand off and escalate work."""
+        import yaml
+
+        d = self.data
+        names = set(self.profiles)
+
+        def role(p: str) -> str:
+            if p == self.ceo:
+                return "ceo"
+            if d[p].get("staff"):
+                return "staff"
+            if p in self.execs:
+                return "executive"
+            return "team-lead" if d[p].get("lead") else "specialist"
+
+        def chain(p: str) -> list[str]:
+            path, cur = [], d[p]["reports_to"]
+            while cur != PRINCIPAL:
+                path.append(cur)
+                cur = d[cur]["reports_to"]
+            return path + [PRINCIPAL]
+
+        def handoffs(p: str) -> dict[str, list[dict]]:
+            """Labelled handoffs involving p, keyed by the other profile, from p's point of view."""
+            out: dict[str, list[dict]] = {}
+            for a in self.profiles:
+                for e in self.entries[a]:
+                    if not e.get("label") or PRINCIPAL in (a, e["to"]) or p not in (a, e["to"]):
+                        continue
+                    frm, to = (e["to"], a) if e.get("direction") == "in" else (a, e["to"])
+                    other = to if frm == p else frm
+                    out.setdefault(other, []).append({"sends" if frm == p else "receives": e["label"]})
+            return out
+
+        profiles = {}
+        for p in self.order():
+            o = d[p]
+            desc = (load_yaml(self.root / "profiles" / p / "profile.yaml") or {}).get("description", "")
+            rec = {"description": " ".join(str(desc).split()), "role": role(p), "division": o["division"]}
+            if "team" in o:
+                rec["team"] = o["team"]
+            rec["reports_to"] = o["reports_to"]
+            rec["escalation_path"] = chain(p)
+            line = [c for c in self.reports[p] if not d[c].get("staff")]
+            if line:
+                rec["direct_reports"] = line
+            staff = [c for c in self.reports[p] if d[c].get("staff")]
+            if staff:
+                rec["staff"] = staff
+            if o.get("routes_to_any"):
+                rec["routes_to_any"] = True
+            hand = handoffs(p)
+            related = [n for n in self.links[p] if n in names]
+            related += [n for n in hand if n not in related]
+            ww = []
+            for n in related:
+                close = n == o["reports_to"] or n in self.reports[p]
+                if close and n not in hand:
+                    continue  # plain manager/report links are already in reports_to / direct_reports
+                item = {"profile": n}
+                if self.links[p].get(n):
+                    item["note"] = self.links[p][n]
+                if n in hand:
+                    item["handoffs"] = hand[n]
+                ww.append(item)
+            if ww:
+                rec["works_with"] = ww
+            if PRINCIPAL in self.links[p] or any(e["to"] == PRINCIPAL for e in self.entries[p]):
+                rec["serves_principal_directly"] = True
+            profiles[p] = rec
+
+        divisions = [{"name": d[self.ceo]["division"], "head": self.ceo, "members": list(self.staff)}]
+        for m in self.staff + self.execs:
+            below = self.descendants(m)
+            if m in self.staff and not below:
+                continue
+            div = {"name": Counter(d[x]["division"] for x in below).most_common(1)[0][0] if below else d[m]["division"],
+                   "head": m}
+            teams: dict[str, list[str]] = {}
+            for x in below:
+                if "team" in d[x]:
+                    teams.setdefault(d[x]["team"], []).append(x)
+            members = sorted(x for x in below if "team" not in d[x])
+            if members:
+                div["members"] = members
+            if teams:
+                div["teams"] = [{"name": t, "lead": next((x for x in ms if d[x].get("lead")), None),
+                                 "members": sorted(ms, key=lambda x: (not d[x].get("lead"), x))}
+                                for t, ms in sorted(teams.items())]
+            divisions.append(div)
+
+        entry = []
+        where = chart_text.split("## Where to start", 1)
+        if len(where) == 2:
+            for line in where[1].split("\n## ", 1)[0].splitlines():
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if len(cells) == 2 and not cells[0].startswith("---") and cells[0] != "You want to…":
+                    found = [n for n in re.findall(r"[a-z][a-z-]+", cells[1]) if n in names]
+                    entry.append({"when": cells[0], "start_with": found})
+
+        doc = {
+            "schema_version": 1,
+            "about": "The organization of the Hermes profiles in this repo, for AI agents. Generated by "
+                     "scripts/sync_org.py from the org: block in each profiles/<name>/profile.yaml; do not edit by hand. "
+                     "Humans: read ORG-CHART.md.",
+            "how_to_use": [
+                "Profiles are role identities; each runs on its own. The hierarchy is logical: it tells you who to "
+                "hand work to, who to consult and where to escalate, not who can run.",
+                "To pick a profile for a request, check entry_points first, then match the request against each "
+                "profile's description.",
+                "Take mandates from reports_to. Escalate along escalation_path, nearest first; `principal` is the "
+                "human who runs Hermes and the final authority.",
+                "works_with lists dotted lines: peers to consult or hand work to. They are two-way. When a handoff "
+                "has a name, `sends` is what this profile hands to that peer and `receives` is what it gets back.",
+                "role is one of ceo, staff, executive, team-lead or specialist. Staff roles coordinate but manage "
+                "no one's work; a profile with routes_to_any may route work to any profile.",
+                "Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff "
+                "passes that path, not a summary.",
+            ],
+            "principal": {"id": PRINCIPAL, "description": "The human who runs Hermes; the CEO profile reports to them."},
+            "counts": {"profiles": len(self.profiles), "divisions": len({o["division"] for o in d.values()}),
+                       "executives": len(self.execs)},
+            "entry_points": entry,
+            "divisions": divisions,
+            "profiles": profiles,
+        }
+        header = ("# ORG-CHART.yaml: the Hermes profile organization, for AI agents.\n"
+                  "# GENERATED by scripts/sync_org.py from profiles/*/profile.yaml (org: blocks) and the\n"
+                  "# 'Where to start' table in ORG-CHART.md. Do not edit by hand.\n")
+        return header + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=100)
+
+    def roster(self) -> str:
+        d = self.data
         rows = ["| Profile | Division | Reports to | Dotted lines (handoffs, consults) |", "|---|---|---|---|"]
-        for p in order:
+        for p in self.order():
             boss = d[p]["reports_to"]
             boss_t = "Human principal" if boss == PRINCIPAL else self.label(boss) + (" (staff)" if d[p].get("staff") else "")
             if p == self.ceo:
@@ -417,9 +592,11 @@ def outputs(org: Org) -> dict[Path, str]:
     chart = root / "ORG-CHART.md"
     text = chart.read_text()
     text = replace_region(text, "overview", org.overview())
+    text = replace_region(text, "full", org.full_chart())
     text = replace_region(text, "divisions", org.divisions())
     text = replace_region(text, "roster", org.roster())
     files[chart] = text
+    files[root / "ORG-CHART.yaml"] = org.agents_yaml(text)
     return files
 
 
@@ -429,7 +606,7 @@ def check(root: Path) -> list[str]:
     if org.errors:
         return org.errors
     return [f"{path.relative_to(root)}: out of date; run `uv run --with pyyaml python scripts/sync_org.py`"
-            for path, text in outputs(org).items() if path.read_text() != text]
+            for path, text in outputs(org).items() if not path.exists() or path.read_text() != text]
 
 
 def main() -> int:
@@ -450,7 +627,7 @@ def main() -> int:
         return 1
     changed = 0
     for path, text in outputs(org).items():
-        if path.read_text() != text:
+        if not path.exists() or path.read_text() != text:
             path.write_text(text)
             changed += 1
             print(f"updated {path.relative_to(root)}")

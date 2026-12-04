@@ -8,6 +8,7 @@ on:
       - 'skills/**'
       - 'scripts/**'
       - 'ORG-CHART.md'
+      - 'ORG-CHART.yaml'
       - 'README.md'
       - '.github/workflows/profile-checks.yml'
 
