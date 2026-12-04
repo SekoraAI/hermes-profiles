@@ -1,14 +1,17 @@
 # Installing the profiles into a Hermes instance
 
-This guide lists what each profile adds to a Hermes instance and gives the commands to add all of them, or a chosen few. It covers a native install (`~/.hermes`) and a Docker deployment (state under `/opt/data`).
+This guide lists what each profile adds to a Hermes instance and how to add all of them, or a chosen few, with `scripts/install_profiles.sh`. It works the same for a native install and for Hermes in a container, because the script asks Hermes where its profiles live.
 
-There is no installer script yet. The steps below are the manual procedure that a script would automate.
+**Tested with:** on 2026-12-04, with the installer run under `dash`.
 
-**Tested with:** Hermes Agent v0.23.6 on macOS (native install), on 2026-12-04. Steps 1 to 4, Update and Remove were run as written, in `zsh`, for two profiles (`ceo` and `technical-architect`), which were then removed. The loop has not been run for all 42 profiles, and the Docker steps have not been run from this guide.
+- Hermes Agent v0.23.6 on macOS, native install, in a separate empty Hermes home: `install` for all 42 profiles, `check`, `update`, `list`, `--dry-run`, `--only`, `--provider`/`--model`/`--base-url`, copying the model from the default profile, and `--with-credentials`.
+- Hermes Agent v0.23.2 in the official Docker image: the container steps below, `list`, `--dry-run`, then `install`, `check` and a chat for one profile, with and without `--with-credentials`, on an instance whose model is a custom endpoint.
+
+A chat was run for one profile only, and `--model-from` with a profile other than `default` was not run.
 
 ## What each profile adds to the instance
 
-Hermes keeps one directory per profile: `~/.hermes/profiles/<name>/` on a native install, `/opt/data/profiles/<name>/` in the Docker image. Installing a profile from this repo means creating that directory with Hermes and then adding three things from `profiles/<name>/`:
+Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/` on a native install. Installing a profile from this repo means creating that directory with Hermes and then adding three things from `profiles/<name>/`:
 
 | From this repo | Goes to | What Hermes does with it |
 |---|---|---|
@@ -22,7 +25,7 @@ For all 42 profiles this is 42 profile directories and 119 skill directories, ab
 
 ## What is not installed
 
-These files in `profiles/<name>/` are for people and for coding agents working in this repo. Hermes does not read them from a profile directory, so the steps below do not copy them:
+These files in `profiles/<name>/` are for people and for coding agents working in this repo. Hermes does not read them from a profile directory, so the installer does not copy them:
 
 - `README.md`
 - `AGENTS.md` and `CLAUDE.md`. Hermes loads `AGENTS.md` from the directory a session runs in, not from the profile directory.
@@ -38,8 +41,8 @@ Two consequences:
 
 The profiles carry no model settings, credentials or tool configuration. Each installed profile needs:
 
-- **A model.** A new profile has no model until you set one. The install step below sets the same provider and model on every profile.
-- **A login or API key for that model.** With `--no-credentials`, a new profile holds no keys of its own and uses the default profile's logins for any provider it has not signed in to. If the default profile is signed in to the provider you choose, no further step is needed.
+- **A model.** A new profile has no model until one is set. The installer copies the model settings (provider, model, endpoint) from the instance's default profile, or sets the ones you pass.
+- **A login or API key for that model.** The installer creates each profile without credentials: it holds no keys of its own and uses the default profile's logins for any provider it has not signed in to. If the default profile is signed in to its provider (a login, or a key in the environment Hermes runs in), nothing more is needed. A key kept in the default profile's own `.env` file, which is where Hermes stores the key of a custom endpoint, is not shared: for that case install with `--with-credentials`. See [Model options](#model-options).
 
 Optional, and not covered by this guide:
 
@@ -51,158 +54,119 @@ Nothing in the profiles or their skills requires an environment variable.
 
 ## Before you start
 
-1. **Check the Hermes version.** Run `hermes --version`. These steps use `hermes profile create --no-credentials`, which older versions may not have; check with `hermes profile create --help`.
-2. **Decide which profiles to install.** All 42 is the default. A running multiplexed gateway starts serving every new profile as soon as it is created.
-3. **Back up the instance** if it already has profiles you care about.
-4. **Get this repo onto the machine** that runs Hermes. For Docker, see [Docker: get the repo into the container](#docker-get-the-repo-into-the-container) first.
+1. **Check the Hermes version.** Run `hermes --version`. The installer needs `hermes profile create` to accept `--no-credentials`, `--no-skills` and `--no-alias`, and stops with a message if it does not.
+2. **Check the default profile works.** `hermes chat -q "hello"` should get an answer. New profiles copy their model settings from it.
+3. **Decide which profiles to install.** All of them is the default. A running gateway that serves every profile starts serving each new one as soon as it is created.
+4. **Back up the instance** if it already has profiles you care about.
 
-## Step 1: Settings
+## Step 1: Get this repo onto the instance
 
-Run every block in this guide in the same shell session, as the user that owns the Hermes data. The blocks use only POSIX shell syntax; they were tested in `zsh`.
+The installer runs where Hermes runs, as the user that owns the Hermes data.
+
+**Native install.** Clone the repo anywhere on that machine:
 
 ```sh
-# Where this repo is checked out
-SRC="$HOME/hermes-profiles"
-
-# Where Hermes keeps profiles: ~/.hermes/profiles (native) or /opt/data/profiles (Docker)
-PROFILES_HOME="$HOME/.hermes/profiles"
-
-# Model for every installed profile. Leave both empty to set models yourself later.
-PROVIDER="anthropic"
-MODEL="claude-fable-5-2"
-
-# Profiles to install, separated by spaces. Leave empty to install all of them.
-ONLY=""
+git clone https://github.com/SekoraAI/hermes-profiles.git
+cd hermes-profiles
 ```
 
-Set `PROVIDER` and `MODEL` to a provider and model that the instance's default profile can already use.
-
-## Step 2: Check for names already in use
+**Hermes in a container.** Clone the repo on the container host, copy it into the container's data volume, and open a shell in the container. Replace `hermes-container` with your container's name, `hermes` with the user Hermes runs as, and `/opt/data` with the path of the data volume:
 
 ```sh
-for dir in "$SRC"/profiles/*/; do
-  name=$(basename "$dir")
-  if [ -n "$ONLY" ]; then case " $ONLY " in *" $name "*) ;; *) continue ;; esac; fi
-  [ -e "$PROFILES_HOME/$name" ] && echo "already exists: $name"
-done
-hermes profile list
+git clone https://github.com/SekoraAI/hermes-profiles.git
+docker exec -u hermes hermes-container mkdir -p /opt/data/src/hermes-profiles
+git -C hermes-profiles archive HEAD | docker exec -i -u hermes hermes-container tar -x -C /opt/data/src/hermes-profiles
+docker exec -it -u hermes hermes-container sh
+cd /opt/data/src/hermes-profiles
 ```
 
-The install step skips every name this prints and leaves that profile untouched. If an existing profile should be replaced by the one from this repo, decide that per profile: either remove it first (see [Remove](#remove)) or bring it up to date with the [Update](#update) step, which overwrites its `SOUL.md` and the skills that come from this repo.
+`git archive` sends the committed files only, so commit or stash local changes first.
 
-## Step 3: Install
+- Use the Hermes user, never root. Files written as root make the gateway fail on files it cannot read or write.
+- Do not mount a host SSH key or pass a git token into the container to clone there; every profile's terminal could read it.
+
+## Step 2: See what would happen
 
 ```sh
-for dir in "$SRC"/profiles/*/; do
-  name=$(basename "$dir")
-  if [ -n "$ONLY" ]; then case " $ONLY " in *" $name "*) ;; *) continue ;; esac; fi
-  dest="$PROFILES_HOME/$name"
-  if [ -e "$dest" ]; then echo "skipped (already exists): $name"; continue; fi
-
-  if ! hermes profile create "$name" --no-credentials --no-skills --no-alias </dev/null >/dev/null; then
-    echo "FAILED to create: $name"; continue
-  fi
-  cp "$dir/SOUL.md" "$dest/SOUL.md"
-  cp "$dir/profile.yaml" "$dest/profile.yaml"
-  cp -R "$dir/skills/." "$dest/skills/"
-  if [ -n "$PROVIDER" ] && [ -n "$MODEL" ]; then
-    hermes -p "$name" config set model.provider "$PROVIDER" </dev/null >/dev/null
-    hermes -p "$name" config set model.default "$MODEL" </dev/null >/dev/null
-  fi
-  echo "installed: $name"
-done
+scripts/install_profiles.sh list
+scripts/install_profiles.sh install --dry-run
 ```
 
-What the three flags do:
+`list` shows which profile names already exist on the instance. `--dry-run` prints the model settings new profiles would get and what would be installed, and changes nothing.
 
-- `--no-credentials`: without it, Hermes copies the default profile's `.env` (every API key in it) and its model settings into each new profile. With it, the profile gets an empty `.env` and still uses the default profile's logins.
-- `--no-skills`: without it, Hermes seeds its full set of bundled skills into the profile. With it, the profile has only the skills from this repo plus the built-in `hermes-agent` skill, and Hermes updates do not add more.
-- `--no-alias`: without it, Hermes creates a shell command named after each profile.
+The installer skips every name that already exists and leaves that profile untouched. If an existing profile should be replaced by the one from this repo, decide that per profile: either remove it first (see [Remove](#remove)) or bring it up to date with [Update](#update), which overwrites its `SOUL.md` and the skills that come from this repo.
 
-The step is safe to run again: it skips every profile that already exists.
+## Step 3: Install one profile and test it
 
-## Step 4: Verify
+Install one profile first, so a model or login problem shows up once and not on every profile:
 
 ```sh
-hermes profile list
-
-for dir in "$SRC"/profiles/*/; do
-  name=$(basename "$dir")
-  if [ -n "$ONLY" ]; then case " $ONLY " in *" $name "*) ;; *) continue ;; esac; fi
-  dest="$PROFILES_HOME/$name"
-  cmp -s "$dir/SOUL.md" "$dest/SOUL.md" || echo "SOUL.md differs or is missing: $name"
-  for skill in "$dir"/skills/*/; do
-    diff -rq "$skill" "$dest/skills/$(basename "$skill")" >/dev/null 2>&1 || echo "skill differs or is missing: $name/$(basename "$skill")"
-  done
-done
-echo "file check finished"
-```
-
-Expected: `hermes profile list` shows each installed profile with the model you set, and the loop prints only `file check finished`.
-
-Then check one profile end to end. Run this from a directory that is not a git checkout, so no project `AGENTS.md` is loaded:
-
-```sh
+scripts/install_profiles.sh install --only ceo
+scripts/install_profiles.sh check --only ceo
 hermes -p ceo skills list
 hermes -p ceo chat -q "In one line, what is your role? Then list the skills you can load."
 ```
 
-Expected: the skills list shows the profile's skills from this repo plus `hermes-agent`, and the reply describes the profile's role. A reply of "Hermes is not connected to any AI provider yet" means the profile has no model or the default profile has no login for that provider; see [What the instance must supply](#what-the-instance-must-supply).
+Run the chat from a directory that is not a git checkout, so no project `AGENTS.md` is loaded.
 
-## Docker: get the repo into the container
+Expected: `check` ends with `0 problems`, the skills list shows the profile's skills from this repo plus `hermes-agent`, and the reply describes the profile's role.
 
-Do this before Step 1, then run Steps 1 to 4 inside the container. These commands are assembled from the deployment notes and have not been run from this guide; check the container name and paths against your deployment first.
+If the reply is "Hermes is not connected to any AI provider yet", or says the provider rejected the API key (HTTP 401), the profile cannot read the key the default profile uses. Remove the test profile and install it again with the default profile's credentials, then use the same option in Step 4:
 
-1. On the Docker host, clone or update this repo.
-2. Copy it into the Hermes volume and hand it to the `hermes` user. Replace `hermes-container` with the name of your container:
+```sh
+hermes profile delete -y ceo
+scripts/install_profiles.sh install --only ceo --with-credentials
+```
 
-   ```
-   docker exec -u hermes hermes-container mkdir -p /opt/data/src/hermes-profiles
-   COPYFILE_DISABLE=1 tar -C /path/to/hermes-profiles --exclude=.git -cf - . | docker exec -i -u hermes hermes-container tar -x -C /opt/data/src/hermes-profiles
-   ```
+## Step 4: Install the rest
 
-3. Open a shell in the container as the `hermes` user, never as root. Files written as root make the gateway fail on files it cannot read or write:
+```sh
+scripts/install_profiles.sh install
+scripts/install_profiles.sh check
+hermes profile list
+```
 
-   ```
-   docker exec -it -u hermes hermes-container sh
-   ```
+The install is safe to run again: it skips every profile that already exists. It exits with status 1 if any profile failed.
 
-4. In that shell, use these settings in Step 1:
+## Model options
 
-   ```
-   SRC="/opt/data/src/hermes-profiles"
-   PROFILES_HOME="/opt/data/profiles"
-   ```
+By default each new profile gets the model settings of the instance's default profile (`model.provider`, `model.default`, `model.base_url`, `model.api_mode`). To change that:
 
-Do not mount a host SSH key or pass a git token into the container to clone there; every profile's terminal could read it.
+| Option | Effect |
+|---|---|
+| `--model-from <profile>` | Copy the model settings from another existing profile. |
+| `--provider <name> --model <name>` | Set this provider and model. Add `--base-url <url>` for a custom endpoint. |
+| `--no-model` | Set nothing. Give each profile a model later with `hermes -p <name> model`. |
+| `--with-credentials` | Let Hermes copy the default profile's API keys and model into each new profile. |
+
+**When to use `--with-credentials`.** Without it, a new profile has an empty `.env` and can use only what the default profile shares: its provider logins, and keys set in the environment Hermes runs in. Hermes keeps the key of a custom endpoint in the default profile's `.env`, which is not shared, so such a profile gets HTTP 401 from the endpoint. With the option, Hermes copies the API keys in the default profile's `.env` (not its bot tokens or allowlists) into every new profile. The cost is that each profile then holds its own copy of every one of those keys, and a key you rotate later must be changed in each profile.
+
+`--only "ceo cto reviewer"` limits any command to the named profiles. `scripts/install_profiles.sh --help` lists every option.
+
+To change the model of a profile that is already installed, use `hermes -p <name> model` or `hermes -p <name> config set model.default <model>`. The installer sets a model only when it creates a profile.
+
+## What the installer runs
+
+For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:
+
+- `--no-credentials`: without it, Hermes copies the API keys in the default profile's `.env` and its model settings into each new profile. With it, the profile gets an empty `.env` and still uses the default profile's logins. `--with-credentials` drops this flag.
+- `--no-skills`: without it, Hermes seeds its full set of bundled skills into the profile. With it, the profile has only the skills from this repo plus the built-in `hermes-agent` skill, and Hermes updates do not add more.
+- `--no-alias`: without it, Hermes creates a shell command named after each profile.
 
 ## Update
 
-After this repo changes, pull it (and copy it into the container again for Docker), run the Step 1 settings, then:
+After this repo changes, pull it (and copy it into the container again), then:
 
 ```sh
-for dir in "$SRC"/profiles/*/; do
-  name=$(basename "$dir")
-  if [ -n "$ONLY" ]; then case " $ONLY " in *" $name "*) ;; *) continue ;; esac; fi
-  dest="$PROFILES_HOME/$name"
-  if [ ! -d "$dest" ]; then echo "not installed: $name"; continue; fi
-  cp "$dir/SOUL.md" "$dest/SOUL.md"
-  for skill in "$dir"/skills/*/; do
-    entry=$(basename "$skill")
-    rm -rf "$dest/skills/$entry"
-    cp -R "$skill" "$dest/skills/$entry"
-  done
-  echo "updated: $name"
-done
+scripts/install_profiles.sh update
+scripts/install_profiles.sh check
 ```
 
 - This overwrites `SOUL.md` and each skill that comes from this repo. Edits made to those files on the instance are lost; make changes in this repo instead.
 - It leaves everything else alone: model settings, `.env`, memories, sessions, and skills that did not come from this repo.
 - It does not copy `profile.yaml` again, because Hermes stores its own data in that file after install (for example a display name). If a description changed, set it with `hermes profile describe <name> --text "<new description>"`.
 - It does not remove a skill that a profile no longer bundles. Delete `<profile dir>/skills/<skill>` by hand.
-- A profile added to the repo since the last install shows as `not installed`; run Step 3 to add it.
-
-Run Step 4 afterwards.
+- A profile added to the repo since the last install shows as `not installed`; run `install` to add it.
 
 ## Remove
 
@@ -215,6 +179,4 @@ This deletes the profile directory, including its memories and sessions. Hermes 
 ## Open questions
 
 - **Org chart and loading order.** Nothing installed tells a profile who it reports to, who it works with, or the order to load its skills in. Options are to add that text to each `SOUL.md`, or to generate it into a skill each profile bundles.
-- **Installer script.** The loops above could become `scripts/install_profiles.sh` with the same settings as options.
-- **Profile distributions.** Hermes can install and update a profile with `hermes profile install <directory>` when the directory has a `distribution.yaml`. Adding one per profile would replace the copy steps and give `hermes profile update`, but that install does not copy `profile.yaml` (so no description), and it seeds bundled skills unless the profile is set to opt out.
-- **Docker steps** need a run against a real deployment before they are relied on.
+- **Profile distributions.** Hermes can install and update a profile with `hermes profile install <directory>` when the directory has a `distribution.yaml`. Adding one per profile would give `hermes profile update`, but that install does not copy `profile.yaml` (so no description), and it seeds bundled skills unless the profile is set to opt out.

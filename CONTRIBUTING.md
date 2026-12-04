@@ -2,7 +2,7 @@
 
 This repository holds Hermes Agent profiles (role identities) and a shared pool of skills (methodology packages). It is Sekora AI's fork of [`magnus919/hermes-profiles`](https://github.com/magnus919/hermes-profiles). Changes go to `main` of [`SekoraAI/hermes-profiles`](https://github.com/SekoraAI/hermes-profiles) through a pull request.
 
-The content is Markdown and YAML. The only code is three Python scripts in `scripts/`.
+The content is Markdown and YAML. The only code is in `scripts/`: three Python scripts and the installer, `install_profiles.sh`.
 
 ## Setup
 

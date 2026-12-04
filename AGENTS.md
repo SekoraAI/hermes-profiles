@@ -1,6 +1,6 @@
 # Hermes Profiles — Agent Guide
 
-This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the three scripts in `scripts/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`, and `README.md` still names the upstream repo in its clone command.
+This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the four scripts in `scripts/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`.
 
 ## Repository Structure
 
@@ -11,12 +11,13 @@ hermes-profiles/
 ├── scripts/
 │   ├── validate_profiles.py         ← Profile and skill validator
 │   ├── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
-│   └── sync_skill_copies.py         ← Refreshes profiles/*/skills/ copies from the shared pool
+│   ├── sync_skill_copies.py         ← Refreshes profiles/*/skills/ copies from the shared pool
+│   └── install_profiles.sh          ← Installs, updates and checks the profiles on a Hermes instance (POSIX sh)
 ├── .githooks/pre-commit             ← Regenerates the org chart and refreshes skill copies when they are stale
 ├── .github/                         ← Issue templates and the profile-checks workflow
 ├── CLAUDE.md                        ← Pointer for Claude Code: imports this file with @AGENTS.md
 ├── CONTRIBUTING.md
-├── INSTALL.md                       ← What each profile adds to a Hermes instance, and the manual install steps
+├── INSTALL.md                       ← What each profile adds to a Hermes instance, and how to install with the script
 ├── LICENSE
 ├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
 ├── ORG-CHART.yaml                   ← Generated: the same org as structured data, written for AI agents
@@ -35,7 +36,9 @@ ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" 
 ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 ```
 
-Each README count pair must match; the skills tree counts top-level entries, not nested skills. To install profiles into a Hermes instance, native or Docker, see `INSTALL.md`; `README.md` → Using a Profile still shows upstream's symlink method. Gateway keys, memory and tool permissions are covered by each deployment's own setup docs.
+Each README count pair must match; the skills tree counts top-level entries, not nested skills. To install profiles into a Hermes instance, native or in a container, run `scripts/install_profiles.sh` as described in `INSTALL.md`. Gateway keys, memory and tool permissions are covered by each deployment's own setup docs.
+
+`scripts/install_profiles.sh` must stay generic: POSIX `sh`, no dependency beyond the `hermes` command, and no paths, hosts, models or names of any one installation. It asks Hermes where a profile lives (`hermes -p <name> config path`) instead of assuming a directory. Check it with `shellcheck -s sh scripts/install_profiles.sh`. To test it without touching your own Hermes, set `HERMES_HOME` to an empty directory outside `~/.hermes`; a `HERMES_HOME` inside `~/.hermes` is treated as the real home, and the profiles land there.
 
 The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md`, `AGENTS.md` or `CLAUDE.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; a bundled skill copy that differs from the shared pool; and a missing or invalid `org:` block in `profile.yaml`, or an `ORG-CHART.md` / Org Position section that is out of date.
 

@@ -139,19 +139,21 @@ and the validator fails when a copy differs from the shared version.
 
 ## Using a Profile
 
+Run the installer on the machine, or inside the container, where Hermes runs:
+
 ```bash
-# Clone the repo
-git clone https://github.com/magnus919/hermes-profiles.git ~/hermes-profiles
+git clone https://github.com/SekoraAI/hermes-profiles.git
+cd hermes-profiles
 
-# Symlink the profile you want into ~/.hermes/profiles/
-# (42 profiles available — pick one)
-ln -s ~/hermes-profiles/profiles/researcher ~/.hermes/profiles/
+# Install one profile and try it
+scripts/install_profiles.sh install --only researcher
+hermes -p researcher chat -q "In one line, what is your role?"
 
-# Switch to profile (skills are bundled — no separate install needed)
-hermes --profile researcher
+# Install all of them
+scripts/install_profiles.sh install
 ```
 
-Each profile's `profile.yaml` lists its required skills and any Hermes-specific configuration.
+Each new profile gets the model of the instance's default profile and the skills it bundles. [INSTALL.md](INSTALL.md) covers what is installed, containers, model and credential options, updating and removing.
 
 ## Contributing
 
