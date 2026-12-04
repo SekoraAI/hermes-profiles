@@ -133,6 +133,10 @@ flowchart TD
     PE -.-> SRE
     REV -.->|review| SDD
     SEC -.->|threat model| TA
+    REV -.->|design-level security issues| SEC
+    QA -.->|test strategy| BE
+    QA -.->|test strategy| FE
+    DS -.->|models to productionize| ML
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     class CTO exec
@@ -170,6 +174,8 @@ flowchart TD
     ED -.->|structurally sound| CE
     CE -.->|clean copy| VER["verifier"]
     SEO -.->|search brief| WR
+    BD -.->|voice guide| WR
+    BD -.->|voice guide| CE
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
