@@ -7,3 +7,13 @@ skills:
     - mermaid-diagrams
     - systematic-debugging
     - implementation-planning
+org:
+  division: "Technology"
+  team: "Platform & Reliability"
+  reports_to: cto
+  works_with:
+    - technical-architect
+    - implementation-planner
+    - product-manager
+    - data-architect
+    - researcher

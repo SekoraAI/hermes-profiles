@@ -3,3 +3,9 @@ skills:
   required:
     - artifact-pyramids
     - ux-methodology
+org:
+  division: "Product"
+  reports_to: cpo
+  works_with:
+    - to: frontend-engineer
+      label: "designs"

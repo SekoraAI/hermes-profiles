@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Marketing & Content · Content Studio
 - **Reports to:** `editor`
-- **Works with:** `researcher`, `wonderer`, `technical-writer`, `brand-designer`, `seo-specialist`, `copy-editor` (author queries)
+- **Works with:** `brand-designer`, `copy-editor` (author queries), `researcher`, `seo-specialist`, `technical-writer`, `wonderer`

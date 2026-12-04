@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A library of Hermes Agent **profiles** (role identities) and a shared pool of **skills** (methodology packages). It is content-only (Markdown + YAML); the only code is `scripts/validate_profiles.py` and `scripts/sync_org_positions.py`. The content is adapted from the upstream `magnus919/hermes-profiles` (README, CONTRIBUTING and the `.github/` files still name that GitHub repo), and `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`). GitHub disables Actions on new forks, so the `.github/workflows` only run once Actions is enabled in the fork's settings; until then, run the checks locally.
+A library of Hermes Agent **profiles** (role identities) and a shared pool of **skills** (methodology packages). It is content-only (Markdown + YAML); the only code is `scripts/validate_profiles.py` and `scripts/sync_org.py`. The content is adapted from the upstream `magnus919/hermes-profiles` (README, CONTRIBUTING and the `.github/` files still name that GitHub repo), and `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`). GitHub disables Actions on new forks, so the `.github/workflows` only run once Actions is enabled in the fork's settings; until then, run the checks locally.
 
 This repo holds profile and skill content only. Installing profiles into a running Hermes deployment (for example a Docker container), and configuring per-profile gateway keys, belong to that deployment's own setup docs, not here.
 
@@ -14,15 +14,18 @@ This repo holds profile and skill content only. Installing profiles into a runni
 # Validate all profiles and skills (needs PyYAML; there is no project venv)
 uv run --with pyyaml python scripts/validate_profiles.py
 
-# Regenerate each profile's AGENTS.md "Org Position" section from the ORG-CHART.md roster
-python3 scripts/sync_org_positions.py
+# Regenerate ORG-CHART.md (generated regions) and every AGENTS.md "Org Position" from the org: blocks in profile.yaml
+uv run --with pyyaml python scripts/sync_org.py          # add --check to only verify
+
+# Once per clone: run the org sync check before every commit
+git config core.hooksPath .githooks
 
 # The README check from .github/workflows/profile-checks.yml, run by hand:
 ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" README.md   # must match
 ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md                  # must match
 ```
 
-The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md` or `AGENTS.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; and absolute or broken symlinks under `profiles/`.
+The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md` or `AGENTS.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; and a missing or invalid `org:` block in `profile.yaml`, or an `ORG-CHART.md` / Org Position section that is out of date.
 
 ## Structure
 

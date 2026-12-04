@@ -3,3 +3,11 @@ skills:
   required:
     - artifact-pyramids
     - implementation-planning
+org:
+  division: "Technology"
+  team: "Architecture & Planning"
+  reports_to: technical-architect
+  works_with:
+    - to: spec-driven-development
+      label: "milestone plan"
+    - product-manager

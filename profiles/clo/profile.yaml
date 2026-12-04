@@ -4,3 +4,16 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - legal-strategy
+org:
+  division: "Legal"
+  reports_to: ceo
+  tagline: "legal"
+  works_with:
+    - to: cpo
+      label: "regulatory limits"
+    - to: cto
+      label: "license / IP risk"
+    - to: cfo
+      label: "compliance costs"
+    - to: chro
+      label: "employment law"

@@ -3,3 +3,12 @@ skills:
   required:
     - artifact-pyramids
     - verification-methodology
+org:
+  division: "Operations & Assurance"
+  reports_to: coo
+  tagline: "independent pass/fail gate"
+  works_with:
+    - to: copy-editor
+      label: "gate"
+    - to: spec-driven-development
+      label: "gate"

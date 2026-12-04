@@ -7,3 +7,7 @@ skills:
     - strategy-frameworks
   recommended:
     - mermaid-diagrams
+org:
+  division: "Office of the CEO"
+  reports_to: principal
+  tagline: "vision \u2192 strategy"

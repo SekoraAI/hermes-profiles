@@ -3,3 +3,13 @@ skills:
   required:
     - artifact-pyramids
     - data-scientist
+org:
+  division: "Technology"
+  team: "Data & ML"
+  reports_to: data-architect
+  works_with:
+    - cpo
+    - cfo
+    - product-manager
+    - to: ml-engineer
+      label: "models to productionize"

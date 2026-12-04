@@ -3,3 +3,12 @@ skills:
   required:
     - artifact-pyramids
     - brand-designer
+org:
+  division: "Marketing & Content"
+  reports_to: cmo
+  works_with:
+    - ux-designer
+    - to: writer
+      label: "voice guide"
+    - to: copy-editor
+      label: "voice guide"

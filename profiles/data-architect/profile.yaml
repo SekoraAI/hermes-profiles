@@ -3,3 +3,12 @@ skills:
   required:
     - artifact-pyramids
     - data-architect
+org:
+  division: "Technology"
+  team: "Data & ML"
+  lead: true
+  reports_to: cto
+  works_with:
+    - to: technical-architect
+      label: "data constraints"
+    - implementation-planner

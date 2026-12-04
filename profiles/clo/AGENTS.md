@@ -85,4 +85,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Legal
 - **Reports to:** `ceo`
-- **Works with:** `cpo`, `cto`, `cfo`, `chro`, `security-engineer`, `oss-contributor` (licensing), `cro`, `account-executive`
+- **Works with:** `cpo`, `cto`, `cfo`, `chro`, `account-executive`, `cro`, `oss-contributor` (licensing), `security-engineer`

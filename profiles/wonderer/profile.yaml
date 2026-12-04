@@ -3,3 +3,14 @@ skills:
   required:
     - artifact-pyramids
     - wonderer-methodology
+org:
+  division: "Research & Knowledge"
+  reports_to: chief-of-staff
+  tagline: "lateral exploration"
+  works_with:
+    - to: researcher
+      label: "leads worth digging into"
+    - debugger
+    - writer
+    - product-manager
+    - editor

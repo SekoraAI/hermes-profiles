@@ -3,3 +3,13 @@ skills:
   required:
     - artifact-pyramids
     - orchestration-methodology
+org:
+  division: "Office of the CEO"
+  reports_to: ceo
+  staff: true
+  tagline: "decompose, route, synthesize"
+  routes_to_any: true
+  works_with:
+    - to: principal
+      label: "multi-specialist work"
+      direction: in

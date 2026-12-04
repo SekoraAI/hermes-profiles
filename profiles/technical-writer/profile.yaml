@@ -3,3 +3,10 @@ skills:
   required:
     - artifact-pyramids
     - technical-documentation
+org:
+  division: "Technology"
+  team: "Developer Experience"
+  reports_to: cto
+  works_with:
+    - writer
+    - editor

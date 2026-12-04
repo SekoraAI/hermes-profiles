@@ -117,4 +117,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Platform & Reliability
 - **Reports to:** `cto`
-- **Works with:** `platform-engineer`, `debugger`, `coo`, `technical-architect`, `implementation-planner`, `product-manager`, `data-architect`, `researcher`, `customer-success-manager`
+- **Works with:** `technical-architect`, `implementation-planner`, `product-manager`, `data-architect`, `researcher`, `coo`, `customer-success-manager`, `debugger`, `platform-engineer`

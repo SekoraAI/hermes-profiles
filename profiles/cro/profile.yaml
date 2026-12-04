@@ -5,3 +5,16 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - revenue-strategy
+org:
+  division: "Revenue"
+  reports_to: ceo
+  tagline: "revenue"
+  works_with:
+    - to: cfo
+      label: "forecast, discount guardrails"
+    - to: cpo
+      label: "win/loss, customer feedback"
+    - to: coo
+      label: "order-to-cash, onboarding"
+    - to: clo
+      label: "contract terms"

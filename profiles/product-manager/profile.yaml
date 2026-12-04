@@ -3,3 +3,12 @@ skills:
   required:
     - artifact-pyramids
     - product-methodology
+org:
+  division: "Product"
+  reports_to: cpo
+  works_with:
+    - to: technical-architect
+      label: "requirements"
+    - data-architect
+    - to: spec-driven-development
+      label: "specs"

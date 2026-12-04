@@ -3,3 +3,9 @@ skills:
   required:
     - artifact-pyramids
     - ml-engineering
+org:
+  division: "Technology"
+  team: "Data & ML"
+  reports_to: data-architect
+  works_with:
+    - platform-engineer

@@ -3,3 +3,11 @@ skills:
   required:
     - artifact-pyramids
     - opensource-contributions
+org:
+  division: "Technology"
+  team: "Developer Experience"
+  reports_to: cto
+  works_with:
+    - to: clo
+      note: "licensing"
+    - reviewer

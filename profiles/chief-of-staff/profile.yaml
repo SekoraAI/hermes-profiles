@@ -13,3 +13,18 @@ skills:
     - orchestration-methodology
     - org-design
     - operational-design
+org:
+  division: "Office of the CEO"
+  reports_to: ceo
+  staff: true
+  tagline: "triage, briefing, memory"
+  works_with:
+    - cto
+    - cpo
+    - cfo
+    - coo
+    - chro
+    - orchestrator
+    - to: principal
+      label: "day-to-day"
+      direction: in

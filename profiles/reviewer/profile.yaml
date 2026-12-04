@@ -3,3 +3,13 @@ skills:
   required:
     - artifact-pyramids
     - review-methodology
+org:
+  division: "Technology"
+  team: "Quality & Security"
+  reports_to: cto
+  works_with:
+    - to: spec-driven-development
+      label: "review"
+    - verifier
+    - to: security-engineer
+      label: "design-level security issues"

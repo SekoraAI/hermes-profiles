@@ -94,5 +94,5 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Office of the CEO
 - **Reports to:** `ceo` (staff role, not a line manager)
-- **Direct reports:** `researcher`, `wonderer`, `curator`
+- **Direct reports:** `curator`, `researcher`, `wonderer`
 - **Works with:** `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`, the human principal

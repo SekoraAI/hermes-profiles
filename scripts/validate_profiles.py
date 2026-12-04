@@ -8,6 +8,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - declared skills that are not reachable through the profile's skills/ symlinks
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
+- invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
 """
 from __future__ import annotations
 
@@ -184,6 +185,11 @@ def main() -> int:
                 f"{profile_yaml_path.relative_to(root)}: declares skills not reachable from profile skills/: "
                 + ", ".join(missing_from_profile)
             )
+
+    # Org chart: every profile.yaml `org:` block is valid and the generated files are current.
+    from sync_org import check as check_org
+
+    errors.extend(check_org(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

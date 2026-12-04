@@ -3,3 +3,19 @@ skills:
   required:
     - artifact-pyramids
     - customer-success-methodology
+org:
+  division: "Revenue"
+  reports_to: cro
+  tagline: "onboarding, health, renewals"
+  works_with:
+    - to: product-manager
+      label: "customer feedback"
+    - to: coo
+      label: "onboarding, support workflows"
+    - to: site-reliability-engineer
+      label: "incident status"
+      direction: in
+    - technical-writer
+    - data-scientist
+    - to: account-executive
+      label: "expansion opportunity"

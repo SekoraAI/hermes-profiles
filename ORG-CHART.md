@@ -1,256 +1,322 @@
 # Org Chart
 
-This file shows how the 42 Hermes profiles in this repo fit together as one organization. It is a **logical** org chart. Hermes does not enforce a hierarchy, and every profile can be run on its own. The chart says:
+This file shows how the Hermes profiles in this repo fit together as one organization. It is a **logical** org chart. Hermes does not enforce a hierarchy, and every profile can be run on its own. The chart says:
 
 - **who owns which domain** (solid lines: the reporting line, or who a mandate comes from), and
-- **who hands work to whom** (dotted lines: handoffs, consults and quality gates, declared in each profile's `AGENTS.md`).
+- **who hands work to whom** (dotted lines: handoffs, consults and quality gates).
+
+The charts, counts and roster are generated from the `org:` block in each profile's `profile.yaml` (see [Roster](#roster)); the principles, main workflows and where-to-start table are written by hand.
 
 Use it to choose an entry point, to work out where escalations go, and to keep new profiles consistent with the existing ones.
 
 ## Design principles
 
 1. **One human principal at the top.** Every chain ends with the person running Hermes. The CEO profile turns that person's objectives into mandates.
-2. **The C-suite owns domains, not tasks.** Each of the eight executives owns a domain and the specialists who do its work. The CEO sends a mandate down; each executive answers with a pyramid.
+2. **The C-suite owns domains, not tasks.** Each executive owns a domain and the specialists who do its work. The CEO sends a mandate down; each executive answers with a pyramid.
 3. **Coordination roles are staff, not line.** The Chief of Staff and the Orchestrator support the CEO and the principal. Neither manages specialists. The Orchestrator's SOUL says it plainly: *"You are not their manager."* It routes work across every division through dotted lines.
 4. **Gates are independent of the work they check.** The verifier (binary pass/fail) reports to the COO, who owns compliance and audit trails, and not to the CTO or CMO whose output it judges. The reviewer and qa-engineer stay inside engineering as part of engineering's own quality work.
 5. **Shared services sit centrally.** Research, lateral exploration and knowledge curation serve every division, so they report to the Chief of Staff, who owns organizational sensing and institutional memory.
-6. **Divisions with many members get team leads.** The CTO org (17 profiles) is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML.
+6. **Divisions with many members get team leads.** The CTO org is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML.
 
 ## Overview
+
+<!-- BEGIN GENERATED: overview -->
 
 ```mermaid
 flowchart TD
     P(["👤 Human principal"])
-    CEO["CEO<br/><small>vision → strategy</small>"]
-    COS["Chief of Staff<br/><small>triage, briefing, memory</small>"]
-    ORC["Orchestrator<br/><small>decompose, route, synthesize</small>"]
+    ceo["CEO<br/><small>vision → strategy</small>"]
+    chief_of_staff["chief-of-staff<br/><small>triage, briefing, memory</small>"]
+    orchestrator["orchestrator<br/><small>decompose, route, synthesize</small>"]
 
-    P --> CEO
-    P -.->|day-to-day| COS
-    P -.->|multi-specialist work| ORC
-    CEO --- COS
-    CEO --- ORC
+    P --> ceo
+    P -.->|day-to-day| chief_of_staff
+    P -.->|multi-specialist work| orchestrator
+    ceo --- chief_of_staff
+    ceo --- orchestrator
 
-    CEO --> CTO["CTO<br/><small>technology</small>"]
-    CEO --> CPO["CPO<br/><small>product</small>"]
-    CEO --> CMO["CMO<br/><small>go-to-market</small>"]
-    CEO --> COO["COO<br/><small>operations</small>"]
-    CEO --> CFO["CFO<br/><small>finance</small>"]
-    CEO --> CLO["CLO<br/><small>legal</small>"]
-    CEO --> CHRO["CHRO<br/><small>people</small>"]
-    CEO --> CRO["CRO<br/><small>revenue</small>"]
+    ceo --> cfo["CFO<br/><small>finance</small>"]
+    ceo --> chro["CHRO<br/><small>people</small>"]
+    ceo --> clo["CLO<br/><small>legal</small>"]
+    ceo --> cmo["CMO<br/><small>go-to-market</small>"]
+    ceo --> coo["COO<br/><small>operations</small>"]
+    ceo --> cpo["CPO<br/><small>product</small>"]
+    ceo --> cro["CRO<br/><small>revenue</small>"]
+    ceo --> cto["CTO<br/><small>technology</small>"]
 
-    COS --> RK["Research & Knowledge<br/><small>3 profiles</small>"]
-    CTO --> ENG["Engineering<br/><small>17 profiles in 6 teams</small>"]
-    CPO --> PRD["Product & Design<br/><small>2 profiles</small>"]
-    CMO --> MKT["Marketing & Content<br/><small>5 profiles</small>"]
-    COO --> OPS["Operations & Assurance<br/><small>2 profiles</small>"]
-    CRO --> REV["Revenue<br/><small>2 profiles</small>"]
+    chief_of_staff --> G_chief_of_staff["Research & Knowledge<br/><small>3 profiles</small>"]
+    cmo --> G_cmo["Marketing & Content<br/><small>5 profiles in 1 team</small>"]
+    coo --> G_coo["Operations & Assurance<br/><small>2 profiles</small>"]
+    cpo --> G_cpo["Product<br/><small>2 profiles</small>"]
+    cro --> G_cro["Revenue<br/><small>2 profiles</small>"]
+    cto --> G_cto["Technology<br/><small>17 profiles in 6 teams</small>"]
 
-    ORC -.->|routes to any specialist| ENG
-    ORC -.-> PRD
-    ORC -.-> MKT
-    ORC -.-> RK
-    ORC -.-> OPS
-    ORC -.-> REV
+    orchestrator -.->|routes to any specialist| G_chief_of_staff
+    orchestrator -.-> G_cmo
+    orchestrator -.-> G_coo
+    orchestrator -.-> G_cpo
+    orchestrator -.-> G_cro
+    orchestrator -.-> G_cto
 
     classDef human fill:#fde68a,stroke:#b45309,color:#111
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
     classDef group fill:#f3f4f6,stroke:#6b7280,color:#111
     class P human
-    class CEO,CTO,CPO,CMO,COO,CFO,CLO,CHRO,CRO exec
-    class COS,ORC staff
-    class RK,ENG,PRD,MKT,OPS,REV group
+    class ceo,cfo,chro,clo,cmo,coo,cpo,cro,cto exec
+    class chief_of_staff,orchestrator staff
+    class G_chief_of_staff,G_cmo,G_coo,G_cpo,G_cro,G_cto group
 ```
 
-CFO, CLO and CHRO are single-person functions with no specialist teams. They mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+**42 profiles** across 10 divisions. CFO, CHRO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+
+<!-- END GENERATED: overview -->
 
 ## Divisions
 
 The division charts show each team's reporting lines and its main handoffs. The [Roster](#roster) lists every dotted line.
 
+<!-- BEGIN GENERATED: divisions -->
+
 ### Office of the CEO
 
 ```mermaid
 flowchart TD
-    CEO["CEO"] --- COS["Chief of Staff"]
-    CEO --- ORC["Orchestrator"]
-    COS --> RES["researcher<br/><small>evidence, synthesis</small>"]
-    COS --> WON["wonderer<br/><small>lateral exploration</small>"]
-    COS --> CUR["curator<br/><small>knowledge graph, notes</small>"]
-    WON -.->|leads worth digging into| RES
-    RES -.->|findings to file| CUR
+    ceo["CEO"]
+    chief_of_staff["chief-of-staff"]
+    orchestrator["orchestrator"]
+    curator["curator<br/><small>knowledge graph, notes</small>"]
+    researcher["researcher<br/><small>evidence, synthesis</small>"]
+    wonderer["wonderer<br/><small>lateral exploration</small>"]
+
+    ceo --- chief_of_staff
+    ceo --- orchestrator
+    chief_of_staff --> curator
+    chief_of_staff --> researcher
+    chief_of_staff --> wonderer
+
+    researcher -.->|findings to file| curator
+    wonderer -.->|leads worth digging into| researcher
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
-    class CEO exec
-    class COS,ORC staff
-```
-
-### Technology (CTO)
-
-```mermaid
-flowchart TD
-    CTO["CTO"]
-
-    subgraph ARCH["Architecture & Planning"]
-        TA["technical-architect ★"] --> IP["implementation-planner"]
-    end
-    subgraph DEL["Delivery"]
-        SDD["spec-driven-development ★"] --> BE["backend-engineer"]
-        SDD --> FE["frontend-engineer"]
-        SDD --> DBG["debugger"]
-    end
-    subgraph DATA["Data & ML"]
-        DA["data-architect ★"] --> DE["data-engineer"]
-        DA --> DS["data-scientist"]
-        DA --> ML["ml-engineer"]
-    end
-    subgraph PLAT["Platform & Reliability"]
-        PE["platform-engineer"]
-        SRE["site-reliability-engineer"]
-    end
-    subgraph QUAL["Quality & Security"]
-        QA["qa-engineer"]
-        REV["reviewer"]
-        SEC["security-engineer"]
-    end
-    subgraph DX["Developer Experience"]
-        TW["technical-writer"]
-        OSS["oss-contributor"]
-    end
-
-    CTO --> TA
-    CTO --> SDD
-    CTO --> DA
-    CTO --> PE
-    CTO --> SRE
-    CTO --> QA
-    CTO --> REV
-    CTO --> SEC
-    CTO --> TW
-    CTO --> OSS
-
-    TA -.->|architecture pyramid| IP
-    IP -.->|milestone plan| SDD
-    DA -.->|data constraints| TA
-    TA -.-> PE
-    PE -.-> SRE
-    REV -.->|review| SDD
-    SEC -.->|threat model| TA
-    REV -.->|design-level security issues| SEC
-    QA -.->|test strategy| BE
-    QA -.->|test strategy| FE
-    DS -.->|models to productionize| ML
-
-    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
-    class CTO exec
-```
-
-★ = team lead.
-
-### Product (CPO)
-
-```mermaid
-flowchart TD
-    CPO["CPO"] --> PM["product-manager"]
-    CPO --> UX["ux-designer"]
-    PM -.->|requirements| TA["technical-architect"]
-    PM -.->|specs| SDD["spec-driven-development"]
-    UX -.->|designs| FE["frontend-engineer"]
-
-    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
-    classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
-    class CPO exec
-    class TA,SDD,FE ext
+    class ceo exec
+    class chief_of_staff,orchestrator staff
 ```
 
 ### Marketing & Content (CMO)
 
 ```mermaid
 flowchart TD
-    CMO["CMO"] --> BD["brand-designer"]
-    CMO --> SEO["seo-specialist"]
-    CMO --> ED["editor ★<br/><small>managing editor</small>"]
-    ED --> WR["writer"]
-    ED --> CE["copy-editor"]
+    cmo["CMO"]
+    subgraph T_Content_Studio["Content Studio"]
+        editor["editor ★<br/><small>managing editor</small>"]
+        copy_editor["copy-editor"]
+        writer["writer"]
+    end
+    brand_designer["brand-designer"]
+    seo_specialist["seo-specialist"]
 
-    WR -.->|draft| ED
-    ED -.->|structurally sound| CE
-    CE -.->|clean copy| VER["verifier"]
-    SEO -.->|search brief| WR
-    BD -.->|voice guide| WR
-    BD -.->|voice guide| CE
+    cmo --> brand_designer
+    cmo --> editor
+    editor --> copy_editor
+    editor --> writer
+    cmo --> seo_specialist
+
+    verifier["verifier"]
+
+    brand_designer -.->|voice guide| writer
+    brand_designer -.->|voice guide| copy_editor
+    copy_editor -.->|clean copy| verifier
+    editor -.->|structurally sound| copy_editor
+    seo_specialist -.->|search brief| writer
+    writer -.->|draft| editor
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
-    class CMO exec
-    class VER ext
+    class cmo exec
+    class verifier ext
 ```
+
+★ = team lead.
 
 ### Operations & Assurance (COO)
 
 ```mermaid
 flowchart TD
-    COO["COO"] --> KAN["kanban-strategist<br/><small>flow, WIP, board design</small>"]
-    COO --> VER["verifier<br/><small>independent pass/fail gate</small>"]
-    VER -.->|gate| SDD["spec-driven-development"]
-    VER -.->|gate| CE["copy-editor"]
+    coo["COO"]
+    kanban_strategist["kanban-strategist<br/><small>flow, WIP, board design</small>"]
+    verifier["verifier<br/><small>independent pass/fail gate</small>"]
+
+    coo --> kanban_strategist
+    coo --> verifier
+
+    copy_editor["copy-editor"]
+    spec_driven_development["spec-driven-development"]
+
+    verifier -.->|gate| copy_editor
+    verifier -.->|gate| spec_driven_development
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
-    class COO exec
-    class SDD,CE ext
+    class coo exec
+    class copy_editor,spec_driven_development ext
+```
+
+### Product (CPO)
+
+```mermaid
+flowchart TD
+    cpo["CPO"]
+    product_manager["product-manager"]
+    ux_designer["ux-designer"]
+
+    cpo --> product_manager
+    cpo --> ux_designer
+
+    technical_architect["technical-architect"]
+    spec_driven_development["spec-driven-development"]
+    frontend_engineer["frontend-engineer"]
+
+    product_manager -.->|requirements| technical_architect
+    product_manager -.->|specs| spec_driven_development
+    ux_designer -.->|designs| frontend_engineer
+
+    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
+    classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
+    class cpo exec
+    class technical_architect,spec_driven_development,frontend_engineer ext
 ```
 
 ### Revenue (CRO)
 
 ```mermaid
 flowchart TD
-    CRO["CRO"] --> AE["account-executive<br/><small>new business, proposals, close</small>"]
-    CRO --> CSM["customer-success-manager<br/><small>onboarding, health, renewals</small>"]
+    cro["CRO"]
+    account_executive["account-executive<br/><small>new business, proposals, close</small>"]
+    customer_success_manager["customer-success-manager<br/><small>onboarding, health, renewals</small>"]
 
-    AE -.->|closed deal handoff| CSM
-    CSM -.->|expansion opportunity| AE
-    CMO["CMO"] -.->|positioning, battle cards| AE
-    AE -.->|feature gaps from deals| PM["product-manager"]
-    CSM -.->|customer feedback| PM
-    CSM -.->|onboarding, support workflows| COO["COO"]
-    SRE["site-reliability-engineer"] -.->|incident status| CSM
+    cro --> account_executive
+    cro --> customer_success_manager
+
+    cmo["CMO"]
+    product_manager["product-manager"]
+    coo["COO"]
+    site_reliability_engineer["site-reliability-engineer"]
+
+    account_executive -.->|closed deal handoff| customer_success_manager
+    cmo -.->|positioning, battle cards| account_executive
+    account_executive -.->|feature gaps from deals| product_manager
+    customer_success_manager -.->|customer feedback| product_manager
+    customer_success_manager -.->|onboarding, support workflows| coo
+    site_reliability_engineer -.->|incident status| customer_success_manager
+    customer_success_manager -.->|expansion opportunity| account_executive
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
-    class CRO exec
-    class CMO,PM,COO,SRE ext
+    class cro exec
+    class cmo,product_manager,coo,site_reliability_engineer ext
 ```
+
+### Technology (CTO)
+
+```mermaid
+flowchart TD
+    cto["CTO"]
+    subgraph T_Architecture___Planning["Architecture & Planning"]
+        technical_architect["technical-architect ★"]
+        implementation_planner["implementation-planner"]
+    end
+    subgraph T_Data___ML["Data & ML"]
+        data_architect["data-architect ★"]
+        data_engineer["data-engineer"]
+        data_scientist["data-scientist"]
+        ml_engineer["ml-engineer"]
+    end
+    subgraph T_Delivery["Delivery"]
+        spec_driven_development["spec-driven-development ★"]
+        backend_engineer["backend-engineer"]
+        debugger["debugger"]
+        frontend_engineer["frontend-engineer"]
+    end
+    subgraph T_Developer_Experience["Developer Experience"]
+        oss_contributor["oss-contributor"]
+        technical_writer["technical-writer"]
+    end
+    subgraph T_Platform___Reliability["Platform & Reliability"]
+        platform_engineer["platform-engineer"]
+        site_reliability_engineer["site-reliability-engineer"]
+    end
+    subgraph T_Quality___Security["Quality & Security"]
+        qa_engineer["qa-engineer"]
+        reviewer["reviewer"]
+        security_engineer["security-engineer"]
+    end
+
+    cto --> data_architect
+    data_architect --> data_engineer
+    data_architect --> data_scientist
+    data_architect --> ml_engineer
+    cto --> oss_contributor
+    cto --> platform_engineer
+    cto --> qa_engineer
+    cto --> reviewer
+    cto --> security_engineer
+    cto --> site_reliability_engineer
+    cto --> spec_driven_development
+    spec_driven_development --> backend_engineer
+    spec_driven_development --> debugger
+    spec_driven_development --> frontend_engineer
+    cto --> technical_architect
+    technical_architect --> implementation_planner
+    cto --> technical_writer
+
+    data_architect -.->|data constraints| technical_architect
+    data_scientist -.->|models to productionize| ml_engineer
+    implementation_planner -.->|milestone plan| spec_driven_development
+    platform_engineer -.-> site_reliability_engineer
+    qa_engineer -.->|test strategy| backend_engineer
+    qa_engineer -.->|test strategy| frontend_engineer
+    reviewer -.->|review| spec_driven_development
+    reviewer -.->|design-level security issues| security_engineer
+    security_engineer -.->|threat model| technical_architect
+    technical_architect -.->|architecture pyramid| implementation_planner
+    technical_architect -.-> platform_engineer
+
+    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
+    class cto exec
+```
+
+★ = team lead.
 
 ### Executive cross-links
 
-Solid lines are the CEO's mandates; dotted lines are the handoffs the executive profiles declare between each other in their `AGENTS.md`.
+Solid lines are the CEO's mandates; dotted lines are the labelled handoffs the executives declare between each other.
 
 ```mermaid
 flowchart LR
-    CEO --> CTO & CPO & CMO & COO & CFO & CLO & CHRO & CRO
-    CPO -.->|market analysis| CMO
-    CPO -.->|opportunity sizing| CFO
-    CPO -.->|roadmap bets| CTO
-    CMO -.->|CAC / LTV| CFO
-    CLO -.->|regulatory limits| CPO
-    CLO -.->|license / IP risk| CTO
-    CLO -.->|compliance costs| CFO
-    CLO -.->|employment law| CHRO
-    CHRO -.->|headcount, comp| CFO
-    CHRO -.->|capability gaps| CPO
-    COO -.->|ops costs| CFO
-    COO -.->|deployment ops| CTO
-    CFO -.->|tech investment ROI, TCO| CTO
-    CMO -.->|pipeline targets| CRO
-    CRO -.->|forecast, discount guardrails| CFO
-    CRO -.->|win/loss, customer feedback| CPO
-    CRO -.->|order-to-cash, onboarding| COO
-    CRO -.->|contract terms| CLO
+    ceo["CEO"] --> cfo["CFO"] & chro["CHRO"] & clo["CLO"] & cmo["CMO"] & coo["COO"] & cpo["CPO"] & cro["CRO"] & cto["CTO"]
+    cfo -.->|tech investment ROI, TCO| cto
+    chro -.->|headcount, comp| cfo
+    chro -.->|capability gaps| cpo
+    clo -.->|regulatory limits| cpo
+    clo -.->|license / IP risk| cto
+    clo -.->|compliance costs| cfo
+    clo -.->|employment law| chro
+    cmo -.->|CAC / LTV| cfo
+    cmo -.->|pipeline targets| cro
+    coo -.->|deployment ops| cto
+    coo -.->|ops costs| cfo
+    cpo -.->|market analysis| cmo
+    cpo -.->|opportunity sizing| cfo
+    cpo -.->|roadmap bets| cto
+    cro -.->|forecast, discount guardrails| cfo
+    cro -.->|win/loss, customer feedback| cpo
+    cro -.->|order-to-cash, onboarding| coo
+    cro -.->|contract terms| clo
 ```
+
+<!-- END GENERATED: divisions -->
 
 ## Main workflows
 
@@ -286,52 +352,56 @@ flowchart LR
 
 ## Roster
 
-This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org Position** section (division, reports to, direct reports, works with) that mirrors its row here. Dotted lines are two-way: list a link on one row and the script shows it on both profiles. After changing a row, run `python3 scripts/sync_org_positions.py` to regenerate those sections. Don't edit them by hand.
+<!-- BEGIN GENERATED: roster -->
+
+Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted lines are two-way: a link declared on one profile shows on both. To change the org, edit those blocks and run `uv run --with pyyaml python scripts/sync_org.py`, which also rewrites the **Org Position** section at the end of every profile's `AGENTS.md`. Don't edit generated regions by hand.
 
 | Profile | Division | Reports to | Dotted lines (handoffs, consults) |
 |---|---|---|---|
-| ceo | Office of the CEO | Human principal | all executives |
-| chief-of-staff | Office of the CEO | CEO (staff) | CTO, CPO, CFO, COO, CHRO, orchestrator; human principal |
-| orchestrator | Office of the CEO | CEO (staff) | routes to any specialist |
-| researcher | Research & Knowledge | Chief of Staff | orchestrator, wonderer, writer |
-| wonderer | Research & Knowledge | Chief of Staff | researcher, debugger, writer, product-manager, editor |
-| curator | Research & Knowledge | Chief of Staff | researcher, orchestrator |
-| cto | Technology | CEO | CFO, COO, CLO, platform-engineer, SRE |
-| technical-architect | Technology · Architecture & Planning (lead) | CTO | product-manager, data-architect, implementation-planner |
-| implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, data-architect, product-manager |
-| spec-driven-development | Technology · Delivery (lead) | CTO | orchestrator, product-manager, verifier |
-| backend-engineer | Technology · Delivery | spec-driven-development | frontend-engineer, data-engineer |
-| frontend-engineer | Technology · Delivery | spec-driven-development | ux-designer, backend-engineer |
-| debugger | Technology · Delivery | spec-driven-development | orchestrator, SRE |
-| data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner |
-| data-engineer | Technology · Data & ML | data-architect | backend-engineer, platform-engineer |
-| data-scientist | Technology · Data & ML | data-architect | CPO, CFO, product-manager |
-| ml-engineer | Technology · Data & ML | data-architect | platform-engineer, data-scientist |
-| platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer, implementation-planner, product-manager, data-architect |
-| site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO, technical-architect, implementation-planner, product-manager, data-architect, researcher |
-| qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
-| reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, platform-engineer, CLO, reviewer |
-| technical-writer | Technology · Developer Experience | CTO | writer, editor |
-| oss-contributor | Technology · Developer Experience | CTO | CLO (licensing), reviewer |
-| cpo | Product | CEO | CMO, CFO, CTO, technical-architect |
-| product-manager | Product | CPO | technical-architect, data-architect, spec-driven-development |
-| ux-designer | Product | CPO | frontend-engineer, brand-designer |
-| cmo | Marketing & Content | CEO | CPO, CFO |
+| ceo | Office of the CEO | Human principal | mandates to every executive |
+| chief-of-staff | Office of the CEO | CEO (staff) | cto, cpo, cfo, coo, chro, orchestrator, the human principal |
+| orchestrator | Office of the CEO | CEO (staff) | routes to any profile |
+| curator | Research & Knowledge | chief-of-staff | orchestrator, researcher |
+| researcher | Research & Knowledge | chief-of-staff | orchestrator, wonderer, writer, curator, account-executive, site-reliability-engineer |
+| wonderer | Research & Knowledge | chief-of-staff | researcher, debugger, writer, product-manager, editor |
+| cfo | Finance | CEO | cto, coo, cpo, cmo, chro, clo, product-manager, account-executive, chief-of-staff, cro, data-scientist |
+| chro | People | CEO | clo, cfo, cpo, chief-of-staff |
+| clo | Legal | CEO | cpo, cto, cfo, chro, account-executive, cro, oss-contributor (licensing), security-engineer |
+| cmo | Marketing & Content | CEO | cpo, cfo, cro, account-executive |
 | brand-designer | Marketing & Content | CMO | ux-designer, writer, copy-editor |
 | seo-specialist | Marketing & Content | CMO | writer, editor |
-| editor | Marketing & Content · Content Studio (lead) | CMO | writer, copy-editor |
-| writer | Marketing & Content · Content Studio | editor | researcher, editor |
-| copy-editor | Marketing & Content · Content Studio | editor | editor, verifier, writer (author queries) |
-| coo | Operations & Assurance | CEO | CTO, CFO, product-manager, SRE |
+| editor | Marketing & Content · Content Studio (lead) | CMO | seo-specialist, technical-writer, wonderer |
+| copy-editor | Marketing & Content · Content Studio | editor | verifier, writer (author queries), brand-designer |
+| writer | Marketing & Content · Content Studio | editor | brand-designer, copy-editor (author queries), researcher, seo-specialist, technical-writer, wonderer |
+| coo | Operations & Assurance | CEO | cto, cfo, product-manager, site-reliability-engineer, chief-of-staff, cro, customer-success-manager |
 | kanban-strategist | Operations & Assurance | COO | orchestrator |
-| verifier | Operations & Assurance | COO | reviewer, qa-engineer, copy-editor |
-| cfo | Finance | CEO | CTO, COO, CPO, CMO, CHRO, CLO, product-manager |
-| clo | Legal | CEO | CPO, CTO, CFO, CHRO |
-| chro | People | CEO | CLO, CFO, CPO |
-| cro | Revenue | CEO | CMO, CFO, CPO, COO, CLO |
-| account-executive | Revenue | CRO | customer-success-manager, CMO, product-manager, CLO, CFO, researcher |
-| customer-success-manager | Revenue | CRO | product-manager, COO, SRE, technical-writer, data-scientist |
+| verifier | Operations & Assurance | COO | copy-editor, spec-driven-development, qa-engineer, reviewer |
+| cpo | Product | CEO | cmo, cfo, cto, technical-architect, chief-of-staff, chro, clo, cro, data-scientist |
+| product-manager | Product | CPO | technical-architect, data-architect, spec-driven-development, account-executive, cfo, coo, customer-success-manager, data-scientist, implementation-planner, platform-engineer, site-reliability-engineer, wonderer |
+| ux-designer | Product | CPO | frontend-engineer, brand-designer |
+| cro | Revenue | CEO | cfo, cpo, coo, clo, cmo |
+| account-executive | Revenue | CRO | customer-success-manager, cmo, product-manager, clo, cfo, researcher |
+| customer-success-manager | Revenue | CRO | product-manager, coo, site-reliability-engineer, technical-writer, data-scientist, account-executive |
+| cto | Technology | CEO | cfo, chief-of-staff, clo, coo, cpo |
+| technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
+| implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
+| data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
+| data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
+| data-scientist | Technology · Data & ML | data-architect | cpo, cfo, product-manager, ml-engineer, customer-success-manager |
+| ml-engineer | Technology · Data & ML | data-architect | platform-engineer, data-scientist |
+| spec-driven-development | Technology · Delivery (lead) | CTO | orchestrator, implementation-planner, product-manager, reviewer, verifier |
+| backend-engineer | Technology · Delivery | spec-driven-development | frontend-engineer, data-engineer, qa-engineer |
+| debugger | Technology · Delivery | spec-driven-development | orchestrator, site-reliability-engineer, wonderer |
+| frontend-engineer | Technology · Delivery | spec-driven-development | ux-designer, backend-engineer, qa-engineer |
+| oss-contributor | Technology · Developer Experience | CTO | clo (licensing), reviewer |
+| technical-writer | Technology · Developer Experience | CTO | writer, editor, customer-success-manager |
+| platform-engineer | Technology · Platform & Reliability | CTO | site-reliability-engineer, security-engineer, implementation-planner, product-manager, data-architect, data-engineer, ml-engineer, technical-architect |
+| site-reliability-engineer | Technology · Platform & Reliability | CTO | technical-architect, implementation-planner, product-manager, data-architect, researcher, coo, customer-success-manager, debugger, platform-engineer |
+| qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
+| reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, platform-engineer, reviewer |
+
+<!-- END GENERATED: roster -->
 
 ## Where to start
 

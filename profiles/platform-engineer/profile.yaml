@@ -9,3 +9,14 @@ skills:
     - tailscale
     - implementation-planning
     - mermaid-diagrams
+org:
+  division: "Technology"
+  team: "Platform & Reliability"
+  reports_to: cto
+  works_with:
+    - to: site-reliability-engineer
+      draw: true
+    - security-engineer
+    - implementation-planner
+    - product-manager
+    - data-architect

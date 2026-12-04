@@ -34,4 +34,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Data & ML
 - **Reports to:** `data-architect`
-- **Works with:** `backend-engineer`, `platform-engineer`
+- **Works with:** `platform-engineer`, `backend-engineer`

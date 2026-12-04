@@ -84,5 +84,5 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Marketing & Content
 - **Reports to:** `ceo`
-- **Direct reports:** `brand-designer`, `seo-specialist`, `editor`
+- **Direct reports:** `brand-designer`, `editor`, `seo-specialist`
 - **Works with:** `cpo`, `cfo`, `cro`, `account-executive`

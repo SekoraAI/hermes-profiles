@@ -134,7 +134,7 @@ duplicating content.
 
 ## Org Chart
 
-[`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task.
+[`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task. Its charts and roster are generated from the `org:` block in each profile's `profile.yaml` by `scripts/sync_org.py`.
 
 ## Using a Profile
 

@@ -8,3 +8,10 @@ skills:
   recommended:
     - architecture
     - mermaid-diagrams
+org:
+  division: "Technology"
+  reports_to: ceo
+  tagline: "technology"
+  works_with:
+    - platform-engineer
+    - site-reliability-engineer

@@ -117,4 +117,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Revenue
 - **Reports to:** `ceo`
 - **Direct reports:** `account-executive`, `customer-success-manager`
-- **Works with:** `cmo`, `cfo`, `cpo`, `coo`, `clo`
+- **Works with:** `cfo`, `cpo`, `coo`, `clo`, `cmo`

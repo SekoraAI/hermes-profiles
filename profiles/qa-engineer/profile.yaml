@@ -3,3 +3,14 @@ skills:
   required:
     - artifact-pyramids
     - qa-methodology
+org:
+  division: "Technology"
+  team: "Quality & Security"
+  reports_to: cto
+  works_with:
+    - reviewer
+    - verifier
+    - to: backend-engineer
+      label: "test strategy"
+    - to: frontend-engineer
+      label: "test strategy"

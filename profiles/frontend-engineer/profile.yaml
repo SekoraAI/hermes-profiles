@@ -3,3 +3,9 @@ skills:
   required:
     - artifact-pyramids
     - frontend-engineering
+org:
+  division: "Technology"
+  team: "Delivery"
+  reports_to: spec-driven-development
+  works_with:
+    - ux-designer

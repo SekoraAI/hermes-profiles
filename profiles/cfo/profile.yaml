@@ -5,3 +5,16 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - financial-modeling
+org:
+  division: "Finance"
+  reports_to: ceo
+  tagline: "finance"
+  works_with:
+    - to: cto
+      label: "tech investment ROI, TCO"
+    - coo
+    - cpo
+    - cmo
+    - chro
+    - clo
+    - product-manager

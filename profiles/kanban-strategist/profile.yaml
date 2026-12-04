@@ -3,3 +3,9 @@ skills:
   required:
     - artifact-pyramids
     - kanban-guru
+org:
+  division: "Operations & Assurance"
+  reports_to: coo
+  tagline: "flow, WIP, board design"
+  works_with:
+    - orchestrator

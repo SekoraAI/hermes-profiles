@@ -3,3 +3,18 @@ skills:
   required:
     - artifact-pyramids
     - sales-methodology
+org:
+  division: "Revenue"
+  reports_to: cro
+  tagline: "new business, proposals, close"
+  works_with:
+    - to: customer-success-manager
+      label: "closed deal handoff"
+    - to: cmo
+      label: "positioning, battle cards"
+      direction: in
+    - to: product-manager
+      label: "feature gaps from deals"
+    - clo
+    - cfo
+    - researcher

@@ -7,3 +7,10 @@ skills:
     - sdd-work-decomposition
     - sdd-verification
     - sdd-review
+org:
+  division: "Technology"
+  team: "Delivery"
+  lead: true
+  reports_to: cto
+  works_with:
+    - orchestrator

@@ -4,3 +4,13 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - go-to-market
+org:
+  division: "Marketing & Content"
+  reports_to: ceo
+  tagline: "go-to-market"
+  works_with:
+    - cpo
+    - to: cfo
+      label: "CAC / LTV"
+    - to: cro
+      label: "pipeline targets"

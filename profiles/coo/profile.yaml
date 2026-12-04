@@ -5,3 +5,14 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - operational-design
+org:
+  division: "Operations & Assurance"
+  reports_to: ceo
+  tagline: "operations"
+  works_with:
+    - to: cto
+      label: "deployment ops"
+    - to: cfo
+      label: "ops costs"
+    - product-manager
+    - site-reliability-engineer

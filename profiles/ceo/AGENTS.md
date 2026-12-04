@@ -78,5 +78,5 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Office of the CEO
 - **Reports to:** the human principal
-- **Direct reports:** `cto`, `cpo`, `cmo`, `coo`, `cfo`, `clo`, `chro`, `cro`
+- **Direct reports:** `cfo`, `chro`, `clo`, `cmo`, `coo`, `cpo`, `cro`, `cto`
 - **Staff:** `chief-of-staff`, `orchestrator`

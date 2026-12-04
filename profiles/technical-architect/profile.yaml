@@ -8,3 +8,13 @@ skills:
     - architect-pyramid
     - mermaid-diagrams
     - software-architecture-analysis
+org:
+  division: "Technology"
+  team: "Architecture & Planning"
+  lead: true
+  reports_to: cto
+  works_with:
+    - to: implementation-planner
+      label: "architecture pyramid"
+    - to: platform-engineer
+      draw: true

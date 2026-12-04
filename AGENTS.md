@@ -23,11 +23,12 @@ hermes-profiles/
 │   └── site-reliability-engineer/
 ├── scripts/
 │   ├── validate_profiles.py         ← Profile and skill validator
-│   └── sync_org_positions.py        ← Writes each AGENTS.md "Org Position" from ORG-CHART.md
+│   └── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
+├── .githooks/pre-commit             ← Regenerates the org chart when it is stale
 ├── .github/ISSUE_TEMPLATE/
 ├── CONTRIBUTING.md
 ├── LICENSE
-├── ORG-CHART.md                     ← Org chart; its roster is the source of truth
+├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
 └── README.md
 ```
 
@@ -50,7 +51,7 @@ Each profile is a directory containing:
 | File | Purpose |
 |---|---|
 | `SOUL.md` | Identity document — first principles, methodology, output contract |
-| `profile.yaml` | Metadata — description, required/recommended skills |
+| `profile.yaml` | Metadata — description, required/recommended skills, and the `org:` block (place in the org chart) |
 | `README.md` | Human-facing usage guide |
 | `AGENTS.md` | Agent-facing trigger patterns and handoff protocol, ending with a generated **Org Position** section |
 
@@ -58,11 +59,13 @@ Keep `skills.required` and `skills.recommended` lists aligned with the shared po
 
 ## Org Chart and Org Position
 
-`ORG-CHART.md` places every profile in one organization. Its **Roster** table (profile, division, reports to, works with) is the source of truth. `scripts/sync_org_positions.py` turns each row into an `## Org Position` section at the end of that profile's `AGENTS.md`: division, reports to, direct reports (worked out from the other rows), and works with. Dotted lines are two-way, so a link listed on one row also shows on the other profile.
+Each profile's place in the organization lives in the `org:` block of its `profile.yaml`: division, optional team and `lead`, `reports_to` (a profile, or `principal` for the CEO), optional `staff` and `tagline`, and `works_with` dotted lines. A `works_with` entry is a profile name, or a mapping with `to` plus an optional `label` (draws the link in that profile's chart), `note`, `direction: in` or `draw: true`. Dotted lines are two-way: declare a link on one profile and it shows on both. The full schema is in the docstring of `scripts/sync_org.py`.
 
-- Change the roster, then run `python3 scripts/sync_org_positions.py` from the repo root. Never edit an Org Position section by hand; the next run overwrites it.
-- The script stops with an error if the roster and `profiles/` don't list the same profiles, so add or remove the roster row in the same change as the profile.
-- If the change moves a profile between teams or adds a team, also update the matching Mermaid charts in `ORG-CHART.md`. The script does not touch them.
+`uv run --with pyyaml python scripts/sync_org.py` validates the blocks and regenerates:
+- the overview, division and executive cross-link charts and the roster in `ORG-CHART.md` (the regions between `<!-- BEGIN GENERATED -->` / `<!-- END GENERATED -->` markers), and
+- the `## Org Position` section at the end of every profile's `AGENTS.md`.
+
+Never edit generated regions or Org Position sections by hand; the next run overwrites them. The hand-written parts of `ORG-CHART.md` (design principles, main workflows, where to start) are not generated, so update them when a change affects them. Three things catch a forgotten run: `scripts/validate_profiles.py` fails on stale output, the `.githooks/pre-commit` hook regenerates and stops the commit (enable once per clone with `git config core.hooksPath .githooks`), and the Profile Checks workflow runs `sync_org.py --check`.
 
 ## Skill Conventions
 
@@ -89,7 +92,7 @@ for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/n
 1. Branch from `main`
 2. Add or modify profile files
 3. If adding a new skill, place the skill directory in `skills/` first, then bundle it in each profile that declares it. Update the `README.md` trees when adding or removing profiles or shared skills.
-4. If adding, removing or moving a profile, update its row in the `ORG-CHART.md` roster (and any affected charts), then run `python3 scripts/sync_org_positions.py`
+4. Give a new profile an `org:` block in its `profile.yaml` (or edit the block when moving one), then run `uv run --with pyyaml python scripts/sync_org.py`
 5. Ensure any symlinks resolve — check with `test -e`
 6. Open a PR with a clear description of what the profile does and what skills it needs
 
@@ -101,7 +104,7 @@ Before submitting a PR, run the local checks above and verify:
 - [ ] `profile.yaml` exists — valid YAML, required skills listed
 - [ ] `README.md` exists — installation, quick start, skill reference
 - [ ] `AGENTS.md` exists — trigger patterns, loading order, handoff
-- [ ] The profile has a row in the `ORG-CHART.md` roster, and running `python3 scripts/sync_org_positions.py` leaves `git status` unchanged
+- [ ] `profile.yaml` has a valid `org:` block, and `uv run --with pyyaml python scripts/sync_org.py --check` passes
 - [ ] Any symlinks in `skills/` resolve to real files in the shared pool
 - [ ] No absolute paths in symlinks
 - [ ] No drift between bundled skills and their canonical copies in the shared pool

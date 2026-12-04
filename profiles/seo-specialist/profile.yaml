@@ -4,3 +4,10 @@ skills:
     - artifact-pyramids
     - seo-audit
     - seo-content-optimization
+org:
+  division: "Marketing & Content"
+  reports_to: cmo
+  works_with:
+    - to: writer
+      label: "search brief"
+    - editor

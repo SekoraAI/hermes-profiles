@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Regenerate ORG-CHART.md and the AGENTS.md "Org Position" sections when they are stale.
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+script="$root/scripts/sync_org.py"
+
+run() {
+    if command -v uv >/dev/null 2>&1; then
+        uv run -q --with pyyaml python "$@"
+    else
+        python3 "$@"   # needs PyYAML installed
+    fi
+}
+
+if run "$script" --check >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Stale or invalid: try to regenerate, then stop so the result can be reviewed and staged.
+if run "$script"; then
+    echo >&2
+    echo "pre-commit: the org chart was out of date and has been regenerated." >&2
+    echo "Review the changes (git diff), stage them, and commit again." >&2
+else
+    echo >&2
+    echo "pre-commit: fix the org: blocks above, then commit again." >&2
+fi
+exit 1

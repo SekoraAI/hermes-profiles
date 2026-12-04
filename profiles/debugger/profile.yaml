@@ -4,3 +4,10 @@ skills:
     - artifact-pyramids
     - debugging-methodology
     - systematic-debugging
+org:
+  division: "Technology"
+  team: "Delivery"
+  reports_to: spec-driven-development
+  works_with:
+    - orchestrator
+    - site-reliability-engineer

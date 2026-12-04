@@ -3,3 +3,13 @@ skills:
   required:
     - artifact-pyramids
     - copy-editor-methodology
+org:
+  division: "Marketing & Content"
+  team: "Content Studio"
+  reports_to: editor
+  works_with:
+    - editor
+    - to: verifier
+      label: "clean copy"
+    - to: writer
+      note: "author queries"

@@ -4,3 +4,13 @@ skills:
     - artifact-pyramids
     - editor-methodology
     - editor-review-methodology
+org:
+  division: "Marketing & Content"
+  team: "Content Studio"
+  lead: true
+  reports_to: cmo
+  tagline: "managing editor"
+  works_with:
+    - writer
+    - to: copy-editor
+      label: "structurally sound"

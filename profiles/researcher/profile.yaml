@@ -4,3 +4,13 @@ skills:
     - artifact-pyramids
     - research-methodology
     - researcher-workflow
+org:
+  division: "Research & Knowledge"
+  reports_to: chief-of-staff
+  tagline: "evidence, synthesis"
+  works_with:
+    - orchestrator
+    - wonderer
+    - writer
+    - to: curator
+      label: "findings to file"

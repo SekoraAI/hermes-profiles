@@ -7,3 +7,15 @@ skills:
   recommended:
     - product-methodology
     - mermaid-diagrams
+org:
+  division: "Product"
+  reports_to: ceo
+  tagline: "product"
+  works_with:
+    - to: cmo
+      label: "market analysis"
+    - to: cfo
+      label: "opportunity sizing"
+    - to: cto
+      label: "roadmap bets"
+    - technical-architect

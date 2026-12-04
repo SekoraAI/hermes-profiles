@@ -3,3 +3,11 @@ skills:
   required:
     - artifact-pyramids
     - security-audit-methodology
+org:
+  division: "Technology"
+  team: "Quality & Security"
+  reports_to: cto
+  works_with:
+    - to: technical-architect
+      label: "threat model"
+    - clo

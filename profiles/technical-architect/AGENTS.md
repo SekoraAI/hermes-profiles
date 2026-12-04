@@ -114,4 +114,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Technology · Architecture & Planning (lead)
 - **Reports to:** `cto`
 - **Direct reports:** `implementation-planner`
-- **Works with:** `product-manager`, `data-architect`, `platform-engineer`, `site-reliability-engineer`, `security-engineer`, `cpo`
+- **Works with:** `platform-engineer`, `cpo`, `data-architect`, `product-manager`, `security-engineer`, `site-reliability-engineer`

@@ -4,3 +4,13 @@ skills:
     - artifact-pyramids
     - executive-methodology
     - org-design
+org:
+  division: "People"
+  reports_to: ceo
+  tagline: "people"
+  works_with:
+    - clo
+    - to: cfo
+      label: "headcount, comp"
+    - to: cpo
+      label: "capability gaps"
