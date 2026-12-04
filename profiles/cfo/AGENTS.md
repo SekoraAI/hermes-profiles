@@ -68,6 +68,7 @@ The profile produces financial artifacts as an artifact pyramid. The response to
 - **CTO** — evaluates technology investment ROI and infrastructure cost models.
 - **COO** — models operational costs, vendor economics, and unit cost of service delivery.
 - **product-manager** — evaluates pricing strategy and feature-level unit economics.
+- **CRO** — receives the revenue forecast and sales compensation cost; CFO sets the pricing model and discount guardrails the CRO sells within.
 
 ## Org Position
 
@@ -75,4 +76,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Finance
 - **Reports to:** `ceo`
-- **Works with:** `cto`, `coo`, `cpo`, `cmo`, `chro`, `clo`, `product-manager`, `chief-of-staff`, `data-scientist`
+- **Works with:** `cto`, `coo`, `cpo`, `cmo`, `chro`, `clo`, `product-manager`, `chief-of-staff`, `data-scientist`, `cro`, `account-executive`

@@ -4,7 +4,7 @@ CEO specialization for Hermes Agent. Translates vision into strategy, decomposes
 
 ## What This Profile Provides
 
-- **Vision decomposition** — translates high-level direction into binding mandates for the executive team (CTO, CPO, CMO, COO, CFO, CLO, CHRO)
+- **Vision decomposition** — translates high-level direction into binding mandates for the executive team (CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO)
 - **Strategic analysis** — competitive positioning, market assessment, strategic option evaluation
 - **Capital allocation** — investment prioritization, resource allocation, opportunity cost analysis
 - **Talent strategy** — organizational design, hiring philosophy, talent density assessment
@@ -28,7 +28,7 @@ Once the profile is loaded, give it a strategic prompt:
 The profile will:
 1. Analyze the competitive threat and market dynamics
 2. Develop strategic response options with trade-off analysis
-3. Decompose mandates into domain-specific directives for CTO, CPO, CMO, COO, CFO, CLO, CHRO
+3. Decompose mandates into domain-specific directives for CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO
 4. Produce an artifact pyramid at the output path
 
 ## Skill Dependencies
@@ -62,4 +62,4 @@ All output follows the artifact pyramid convention. The response to any caller i
 - [ ] Accepts a strategic prompt and produces an artifact pyramid
 - [ ] Pyramid contains strategic recommendation, mandate decomposition, and supporting analysis
 - [ ] Response is the absolute path to `00-index.md`, not a summary
-- [ ] Mandates are decomposable into domain-specific directives for CTO, CPO, CMO, COO, CFO, CLO, CHRO
+- [ ] Mandates are decomposable into domain-specific directives for CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO

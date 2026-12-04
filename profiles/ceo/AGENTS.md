@@ -36,7 +36,7 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 ├── 00-index.md                       ← Navigation index with SOURCES
 ├── 01-summary/
 │   ├── strategic-recommendation.md   ← Primary recommendation with rationale
-│   └── mandate-decomposition.md     ← Mandates for CTO, CPO, CMO, COO, CFO, CLO, CHRO
+│   └── mandate-decomposition.md     ← Mandates for CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO
 ├── 02-analysis/
 │   ├── scenario-analysis.md         ← Strategic option evaluation and trade-offs
 │   ├── competitive-assessment.md    ← Competitive positioning and threat analysis
@@ -57,7 +57,7 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 ## Handoff Protocol
 
 1. **The pyramid IS the handoff.** Close with the path. Do not summarize.
-2. **Mandates are directional inputs** for the executive profiles (CTO, CPO, CMO, COO, CFO, CLO, CHRO). Each domain executive receives the CEO's mandate decomposition and produces their own pyramid in response.
+2. **Mandates are directional inputs** for the executive profiles (CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO). Each domain executive receives the CEO's mandate decomposition and produces their own pyramid in response.
 3. **Multi-phase engagements** produce one pyramid per phase. Strategic direction is refined as analysis deepens.
 
 ## Related Profiles
@@ -69,6 +69,7 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 - **CMO** — receives market priorities and positioning direction. Handoff: CEO mandate → CMO's go-to-market plan.
 - **CLO** — receives the risk appetite and regulatory priorities. Handoff: CEO mandate → CLO's legal risk assessment.
 - **CHRO** — receives the capabilities and headcount the strategy needs. Handoff: CEO mandate → CHRO's talent and org plan.
+- **CRO** — receives revenue targets and priority segments. Handoff: CEO mandate → CRO's revenue plan and forecast.
 - **chief-of-staff** and **orchestrator** — staff roles that coordinate cross-functional follow-through; see `ORG-CHART.md` at the repo root.
 
 ## Org Position
@@ -77,5 +78,5 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Office of the CEO
 - **Reports to:** the human principal
-- **Direct reports:** `cto`, `cpo`, `cmo`, `coo`, `cfo`, `clo`, `chro`
+- **Direct reports:** `cto`, `cpo`, `cmo`, `coo`, `cfo`, `clo`, `chro`, `cro`
 - **Staff:** `chief-of-staff`, `orchestrator`

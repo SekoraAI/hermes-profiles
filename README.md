@@ -32,6 +32,7 @@ hermes-profiles/
 │   ├── contribution-pipeline/
 │   ├── copy-editor-methodology/
 │   ├── curation-methodology/
+│   ├── customer-success-methodology/
 │   ├── data-architect/
 │   ├── data-engineering/
 │   ├── data-scientist/
@@ -59,7 +60,9 @@ hermes-profiles/
 │   ├── qa-methodology/
 │   ├── research-methodology/
 │   ├── researcher-workflow/
+│   ├── revenue-strategy/
 │   ├── review-methodology/
+│   ├── sales-methodology/
 │   ├── sdd-authoring/
 │   ├── sdd-review/
 │   ├── sdd-verification/
@@ -79,10 +82,12 @@ hermes-profiles/
 │   ├── verification-methodology/
 │   └── wonderer-methodology/
 └── profiles/
+    ├── account-executive/            ← New business: discovery, qualification, proposals, close
     ├── backend-engineer/             ← API implementation, service logic, database access
     ├── brand-designer/               ← Brand identity, visual systems
     ├── copy-editor/                  ← Line-level editing, proofreading
     ├── curator/                      ← Knowledge management, atomic notes
+    ├── customer-success-manager/     ← Onboarding, account health, renewals, expansion
     ├── data-architect/               ← Data modeling, pipelines, governance
     ├── data-engineer/                ← Database ops, ETL, migrations, data quality
     ├── data-scientist/               ← Stats, causal inference, ML
@@ -119,7 +124,8 @@ hermes-profiles/
     ├── cmo/                          ← Go-to-market, brand, customer acquisition
     ├── chief-of-staff/               ← Leader capacity amplification, gatekeeping, coordination
     ├── clo/                          ← Legal strategy, regulatory risk, IP
-    └── chro/                         ← Org design, talent strategy, culture
+    ├── chro/                         ← Org design, talent strategy, culture
+    └── cro/                          ← Revenue strategy, forecasting, sales and success model
 ```
 
 Profiles symlink to the shared `skills/` directory, so one copy of each
@@ -137,7 +143,7 @@ duplicating content.
 git clone https://github.com/magnus919/hermes-profiles.git ~/hermes-profiles
 
 # Symlink the profile you want into ~/.hermes/profiles/
-# (39 profiles available — pick one)
+# (42 profiles available — pick one)
 ln -s ~/hermes-profiles/profiles/researcher ~/.hermes/profiles/
 
 # Switch to profile (skills are bundled — no separate install needed)

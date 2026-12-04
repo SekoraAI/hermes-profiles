@@ -84,4 +84,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Product
 - **Reports to:** `ceo`
 - **Direct reports:** `product-manager`, `ux-designer`
-- **Works with:** `cmo`, `cfo`, `cto`, `technical-architect`, `chief-of-staff`, `data-scientist`, `clo`, `chro`
+- **Works with:** `cmo`, `cfo`, `cto`, `technical-architect`, `chief-of-staff`, `data-scientist`, `clo`, `chro`, `cro`

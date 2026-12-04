@@ -68,7 +68,9 @@ The profile produces operational artifacts as an artifact pyramid. The response 
 - **CEO** — receives operational assessments and process recommendations. Provides strategic direction.
 - **CTO** — coordinates on deployment operations, incident response, and service delivery infrastructure.
 - **CFO** — provides operational cost data and vendor economics. Receives financial constraints.
-- **product-manager** — coordinates on customer-facing operational workflows (onboarding, support, success).
+- **product-manager** — coordinates on product delivery workflows that touch operations.
+- **customer-success-manager** — runs the customer-facing onboarding and support processes on top of the workflows COO designs.
+- **CRO** — coordinates on order-to-cash and the revenue operations that sit on COO's processes.
 - **site-reliability-engineer** — aligns on service reliability processes and incident management.
 
 ## Org Position
@@ -78,4 +80,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Operations & Assurance
 - **Reports to:** `ceo`
 - **Direct reports:** `kanban-strategist`, `verifier`
-- **Works with:** `cto`, `cfo`, `product-manager`, `site-reliability-engineer`, `chief-of-staff`
+- **Works with:** `cto`, `cfo`, `product-manager`, `site-reliability-engineer`, `chief-of-staff`, `cro`, `customer-success-manager`

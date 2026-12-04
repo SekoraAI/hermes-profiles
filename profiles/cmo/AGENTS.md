@@ -69,7 +69,8 @@ The profile produces GTM artifacts as an artifact pyramid. The response to the c
 1. **CMO → CPO**: Product positioning and differentiation from CPO constrains CMO's messaging. CMO provides market feedback to CPO.
 2. **CMO → brand-designer**: Positioning brief and messaging architecture from CMO feeds creative brief for brand designer.
 3. **CMO → CFO**: CAC and LTV projections from CMO feed financial modeling and budget planning.
-4. **CMO → sales (human team)**: Positioning documents, battle cards, and case studies from CMO equip the sales team. There is no sales profile; deliver these to the human principal.
+4. **CMO → account-executive**: Positioning documents, battle cards, and case studies from CMO equip the account executive for individual deals.
+5. **CMO → CRO**: Pipeline targets and lead definitions are agreed with the CRO, who owns the revenue number from qualified pipeline onward.
 
 ## Related Profiles
 
@@ -84,4 +85,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Marketing & Content
 - **Reports to:** `ceo`
 - **Direct reports:** `brand-designer`, `seo-specialist`, `editor`
-- **Works with:** `cpo`, `cfo`
+- **Works with:** `cpo`, `cfo`, `cro`, `account-executive`

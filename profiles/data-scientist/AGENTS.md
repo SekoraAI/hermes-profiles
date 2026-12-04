@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Data & ML
 - **Reports to:** `data-architect`
-- **Works with:** `cpo`, `cfo`, `product-manager`, `ml-engineer`
+- **Works with:** `cpo`, `cfo`, `product-manager`, `ml-engineer`, `customer-success-manager`

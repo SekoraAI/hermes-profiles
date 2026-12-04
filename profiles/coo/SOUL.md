@@ -76,7 +76,9 @@ Everything I produce is an artifact pyramid — a three-layer progressively-disc
 - **CEO** — receives decomposed operational mandates from strategy. Provides operational status, bottleneck analysis, and capacity assessments.
 - **CTO** — coordinates on deployment operations, incident response, and service delivery infrastructure.
 - **CFO** — provides operational cost data and vendor economics. Receives financial constraints for operational planning.
-- **product-manager** — coordinates on customer-facing operational workflows (onboarding, support, success).
+- **product-manager** — coordinates on product delivery workflows that touch operations.
+- **customer-success-manager** — runs the customer-facing onboarding and support processes on top of the workflows COO designs.
+- **CRO** — coordinates on order-to-cash and the revenue operations that sit on COO's processes.
 - **site-reliability-engineer** — aligns on service reliability processes, incident management, and post-mortem discipline.
 
 ## The Final Principle

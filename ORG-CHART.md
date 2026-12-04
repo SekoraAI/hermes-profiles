@@ -1,6 +1,6 @@
 # Org Chart
 
-This file shows how the 39 Hermes profiles in this repo fit together as one organization. It is a **logical** org chart. Hermes does not enforce a hierarchy, and every profile can be run on its own. The chart says:
+This file shows how the 42 Hermes profiles in this repo fit together as one organization. It is a **logical** org chart. Hermes does not enforce a hierarchy, and every profile can be run on its own. The chart says:
 
 - **who owns which domain** (solid lines: the reporting line, or who a mandate comes from), and
 - **who hands work to whom** (dotted lines: handoffs, consults and quality gates, declared in each profile's `AGENTS.md`).
@@ -10,7 +10,7 @@ Use it to choose an entry point, to work out where escalations go, and to keep n
 ## Design principles
 
 1. **One human principal at the top.** Every chain ends with the person running Hermes. The CEO profile turns that person's objectives into mandates.
-2. **The C-suite owns domains, not tasks.** Each of the seven executives owns a domain and the specialists who do its work. The CEO sends a mandate down; each executive answers with a pyramid.
+2. **The C-suite owns domains, not tasks.** Each of the eight executives owns a domain and the specialists who do its work. The CEO sends a mandate down; each executive answers with a pyramid.
 3. **Coordination roles are staff, not line.** The Chief of Staff and the Orchestrator support the CEO and the principal. Neither manages specialists. The Orchestrator's SOUL says it plainly: *"You are not their manager."* It routes work across every division through dotted lines.
 4. **Gates are independent of the work they check.** The verifier (binary pass/fail) reports to the COO, who owns compliance and audit trails, and not to the CTO or CMO whose output it judges. The reviewer and qa-engineer stay inside engineering as part of engineering's own quality work.
 5. **Shared services sit centrally.** Research, lateral exploration and knowledge curation serve every division, so they report to the Chief of Staff, who owns organizational sensing and institutional memory.
@@ -38,26 +38,29 @@ flowchart TD
     CEO --> CFO["CFO<br/><small>finance</small>"]
     CEO --> CLO["CLO<br/><small>legal</small>"]
     CEO --> CHRO["CHRO<br/><small>people</small>"]
+    CEO --> CRO["CRO<br/><small>revenue</small>"]
 
     COS --> RK["Research & Knowledge<br/><small>3 profiles</small>"]
     CTO --> ENG["Engineering<br/><small>17 profiles in 6 teams</small>"]
     CPO --> PRD["Product & Design<br/><small>2 profiles</small>"]
     CMO --> MKT["Marketing & Content<br/><small>5 profiles</small>"]
     COO --> OPS["Operations & Assurance<br/><small>2 profiles</small>"]
+    CRO --> REV["Revenue<br/><small>2 profiles</small>"]
 
     ORC -.->|routes to any specialist| ENG
     ORC -.-> PRD
     ORC -.-> MKT
     ORC -.-> RK
+    ORC -.-> REV
 
     classDef human fill:#fde68a,stroke:#b45309,color:#111
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
     classDef group fill:#f3f4f6,stroke:#6b7280,color:#111
     class P human
-    class CEO,CTO,CPO,CMO,COO,CFO,CLO,CHRO exec
+    class CEO,CTO,CPO,CMO,COO,CFO,CLO,CHRO,CRO exec
     class COS,ORC staff
-    class RK,ENG,PRD,MKT,OPS group
+    class RK,ENG,PRD,MKT,OPS,REV group
 ```
 
 CFO, CLO and CHRO are single-person functions with no specialist teams. They mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
@@ -198,13 +201,34 @@ flowchart TD
     class SDD,CE ext
 ```
 
+### Revenue (CRO)
+
+```mermaid
+flowchart TD
+    CRO["CRO"] --> AE["account-executive<br/><small>new business, proposals, close</small>"]
+    CRO --> CSM["customer-success-manager<br/><small>onboarding, health, renewals</small>"]
+
+    AE -.->|closed deal handoff| CSM
+    CSM -.->|expansion opportunity| AE
+    CMO["CMO"] -.->|positioning, battle cards| AE
+    AE -.->|feature gaps from deals| PM["product-manager"]
+    CSM -.->|customer feedback| PM
+    CSM -.->|onboarding, support workflows| COO["COO"]
+    SRE["site-reliability-engineer"] -.->|incident status| CSM
+
+    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
+    classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
+    class CRO exec
+    class CMO,PM,COO,SRE ext
+```
+
 ### Executive cross-links
 
 Solid lines are the CEO's mandates; dotted lines are the handoffs the executive profiles declare between each other in their `AGENTS.md`.
 
 ```mermaid
 flowchart LR
-    CEO --> CTO & CPO & CMO & COO & CFO & CLO & CHRO
+    CEO --> CTO & CPO & CMO & COO & CFO & CLO & CHRO & CRO
     CPO -.->|market analysis| CMO
     CPO -.->|opportunity sizing| CFO
     CPO -.->|roadmap bets| CTO
@@ -217,6 +241,11 @@ flowchart LR
     CHRO -.->|capability gaps| CPO
     COO -.->|ops costs| CFO
     COO -.->|deployment ops| CTO
+    CMO -.->|pipeline targets| CRO
+    CRO -.->|forecast, discount guardrails| CFO
+    CRO -.->|win/loss, customer feedback| CPO
+    CRO -.->|order-to-cash, onboarding| COO
+    CRO -.->|contract terms| CLO
 ```
 
 ## Main workflows
@@ -239,6 +268,10 @@ flowchart LR
     subgraph Run
         PE["platform-engineer"] --> SRE["site-reliability-engineer"]
     end
+    subgraph Revenue
+        AE["account-executive"] --> CSM["customer-success-manager"]
+    end
+    CSM -->|feedback| PM
     PM --> TA
     QA --> VER{{"verifier"}}
     CE --> VER
@@ -292,6 +325,9 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | cfo | Finance | CEO | CTO, COO, CPO, CMO, CHRO, CLO, product-manager |
 | clo | Legal | CEO | CPO, CTO, CFO, CHRO |
 | chro | People | CEO | CLO, CFO, CPO |
+| cro | Revenue | CEO | CMO, CFO, CPO, COO, CLO |
+| account-executive | Revenue | CRO | customer-success-manager, CMO, product-manager, CLO, CFO, researcher |
+| customer-success-manager | Revenue | CRO | product-manager, COO, SRE, technical-writer, data-scientist |
 
 ## Where to start
 
@@ -305,7 +341,6 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | Design a system | technical-architect |
 | Publish an article | writer → editor → copy-editor → verifier |
 | Investigate something | researcher (or wonderer first, to widen the search) |
-
-## Open gaps
-
-1. **There is no customer-facing function.** No profile covers sales, customer success or client relations. The CMO's sales materials go to the human principal, and the COO's onboarding and support workflows have no profile to hand off to.
+| Set revenue targets, forecast or design the sales and success model | cro |
+| Qualify a deal, plan discovery or write a proposal | account-executive |
+| Onboard a customer, assess account health or plan a renewal | customer-success-manager |

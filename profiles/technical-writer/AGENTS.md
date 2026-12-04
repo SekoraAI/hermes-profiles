@@ -28,4 +28,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Developer Experience
 - **Reports to:** `cto`
-- **Works with:** `writer`, `editor`
+- **Works with:** `writer`, `editor`, `customer-success-manager`
