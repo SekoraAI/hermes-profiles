@@ -243,12 +243,12 @@ flowchart LR
 
 ## Roster
 
-This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org Position** section (division, reports to, direct reports, works with) that mirrors its row here. After changing a row, run `python3 scripts/sync_org_positions.py` to regenerate those sections. Don't edit them by hand.
+This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org Position** section (division, reports to, direct reports, works with) that mirrors its row here. Dotted lines are two-way: list a link on one row and the script shows it on both profiles. After changing a row, run `python3 scripts/sync_org_positions.py` to regenerate those sections. Don't edit them by hand.
 
 | Profile | Division | Reports to | Dotted lines (handoffs, consults) |
 |---|---|---|---|
 | ceo | Office of the CEO | Human principal | all executives |
-| chief-of-staff | Office of the CEO | CEO (staff) | CTO, CFO, COO; human principal |
+| chief-of-staff | Office of the CEO | CEO (staff) | CTO, CPO, CFO, COO, CHRO, orchestrator; human principal |
 | orchestrator | Office of the CEO | CEO (staff) | routes to any specialist |
 | researcher | Research & Knowledge | Chief of Staff | orchestrator, wonderer, writer |
 | wonderer | Research & Knowledge | Chief of Staff | researcher, debugger, writer |
@@ -264,8 +264,8 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | data-engineer | Technology · Data & ML | data-architect | backend-engineer, platform-engineer |
 | data-scientist | Technology · Data & ML | data-architect | CPO, CFO, product-manager |
 | ml-engineer | Technology · Data & ML | data-architect | platform-engineer |
-| platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer |
-| site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO |
+| platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer, implementation-planner, product-manager |
+| site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO, technical-architect, implementation-planner, product-manager |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier |
 | security-engineer | Technology · Quality & Security | CTO | technical-architect, platform-engineer, CLO |
@@ -283,7 +283,7 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | coo | Operations & Assurance | CEO | CTO, CFO, product-manager, SRE |
 | kanban-strategist | Operations & Assurance | COO | orchestrator |
 | verifier | Operations & Assurance | COO | reviewer, qa-engineer, copy-editor |
-| cfo | Finance | CEO | CTO, COO, CPO, CMO, CHRO, CLO |
+| cfo | Finance | CEO | CTO, COO, CPO, CMO, CHRO, CLO, product-manager |
 | clo | Legal | CEO | CPO, CTO, CFO, CHRO |
 | chro | People | CEO | CLO, CFO, CPO |
 

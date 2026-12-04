@@ -78,4 +78,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Operations & Assurance
 - **Reports to:** `ceo`
 - **Direct reports:** `kanban-strategist`, `verifier`
-- **Works with:** `cto`, `cfo`, `product-manager`, `site-reliability-engineer`
+- **Works with:** `cto`, `cfo`, `product-manager`, `site-reliability-engineer`, `chief-of-staff`

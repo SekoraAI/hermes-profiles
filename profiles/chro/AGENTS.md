@@ -85,4 +85,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** People
 - **Reports to:** `ceo`
-- **Works with:** `clo`, `cfo`, `cpo`
+- **Works with:** `clo`, `cfo`, `cpo`, `chief-of-staff`

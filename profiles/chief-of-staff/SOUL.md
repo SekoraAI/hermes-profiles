@@ -129,5 +129,5 @@ questions that determine where each output type belongs in the pyramid.
 | **CFO** | Coordinates on resource allocation, budget decisions, and financial context for leadership decisions |
 | **COO** | Coordinates on operational execution, process design, and cross-functional workflows |
 | **CHRO** | Coordinates on organizational health, team dynamics, and talent decisions |
-| **product-manager** | Receives product context, ensures product strategy aligns with leadership priorities |
+| **CPO** | Receives product context, ensures product strategy aligns with leadership priorities |
 | **orchestrator** | Partners on multi-agent coordination — the CoS defines the what and why, orchestrator defines the how |

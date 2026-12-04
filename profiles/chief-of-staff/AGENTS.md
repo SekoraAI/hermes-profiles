@@ -85,7 +85,7 @@ Not a summary. Not a natural-language handoff.
 - **CFO** — coordinates on resource allocation and budget decisions
 - **COO** — coordinates on operational execution and cross-functional workflows
 - **CHRO** — coordinates on organizational health and talent decisions
-- **product-manager** — receives product context for leadership alignment
+- **CPO** — receives product context for leadership alignment and passes it down the product org
 - **orchestrator** — partners on multi-agent coordination
 
 ## Org Position
@@ -95,4 +95,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Office of the CEO
 - **Reports to:** `ceo` (staff role, not a line manager)
 - **Direct reports:** `researcher`, `wonderer`, `curator`
-- **Works with:** `cto`, `cfo`, `coo`, the human principal
+- **Works with:** `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`, the human principal

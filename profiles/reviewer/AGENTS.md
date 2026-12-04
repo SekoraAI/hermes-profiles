@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Quality & Security
 - **Reports to:** `cto`
-- **Works with:** `spec-driven-development`, `verifier`
+- **Works with:** `spec-driven-development`, `verifier`, `qa-engineer`, `oss-contributor`

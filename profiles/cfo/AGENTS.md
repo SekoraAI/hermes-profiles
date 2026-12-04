@@ -75,4 +75,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Finance
 - **Reports to:** `ceo`
-- **Works with:** `cto`, `coo`, `cpo`, `cmo`, `chro`, `clo`
+- **Works with:** `cto`, `coo`, `cpo`, `cmo`, `chro`, `clo`, `product-manager`, `chief-of-staff`, `data-scientist`

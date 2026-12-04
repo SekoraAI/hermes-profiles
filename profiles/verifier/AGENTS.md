@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Operations & Assurance
 - **Reports to:** `coo`
-- **Works with:** `reviewer`, `qa-engineer`, `copy-editor`
+- **Works with:** `reviewer`, `qa-engineer`, `copy-editor`, `spec-driven-development`

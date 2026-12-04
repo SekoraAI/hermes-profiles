@@ -70,7 +70,6 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 - **CLO** — receives the risk appetite and regulatory priorities. Handoff: CEO mandate → CLO's legal risk assessment.
 - **CHRO** — receives the capabilities and headcount the strategy needs. Handoff: CEO mandate → CHRO's talent and org plan.
 - **chief-of-staff** and **orchestrator** — staff roles that coordinate cross-functional follow-through; see `ORG-CHART.md` at the repo root.
-- **product-manager** — receives strategic context for product roadmap decisions.
 
 ## Org Position
 

@@ -25,4 +25,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Research & Knowledge
 - **Reports to:** `chief-of-staff`
-- **Works with:** `orchestrator`, `wonderer`, `writer`
+- **Works with:** `orchestrator`, `wonderer`, `writer`, `curator`

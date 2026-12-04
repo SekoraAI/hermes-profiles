@@ -69,4 +69,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Technology · Delivery (lead)
 - **Reports to:** `cto`
 - **Direct reports:** `backend-engineer`, `frontend-engineer`, `debugger`
-- **Works with:** `orchestrator`, `product-manager`, `verifier`
+- **Works with:** `orchestrator`, `product-manager`, `verifier`, `implementation-planner`, `reviewer`

@@ -48,4 +48,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Architecture & Planning
 - **Reports to:** `technical-architect`
-- **Works with:** `spec-driven-development`, `data-architect`
+- **Works with:** `spec-driven-development`, `data-architect`, `platform-engineer`, `site-reliability-engineer`

@@ -28,3 +28,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Marketing & Content · Content Studio (lead)
 - **Reports to:** `cmo`
 - **Direct reports:** `writer`, `copy-editor`
+- **Works with:** `technical-writer`, `seo-specialist`

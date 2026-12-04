@@ -73,10 +73,9 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 
 ## Related Profiles
 
-- **product-manager** — consumes strategic direction as execution constraints. Handoff: pyramid path L1-L2 → PM's problem definition.
+- **product-manager** — consumes strategic direction as execution constraints. Handoff: pyramid path L1-L2 → PM's problem definition. PM also carries product analytics requirements to the data team, where they shape data model and instrumentation decisions.
 - **cmo** — receives product positioning and target segments for go-to-market strategy.
 - **cto** — strategic roadmap informs architecture investment decisions and platform bets.
-- **data-architect** — product analytics requirements shape data model and instrumentation decisions.
 
 ## Org Position
 
@@ -85,4 +84,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Product
 - **Reports to:** `ceo`
 - **Direct reports:** `product-manager`, `ux-designer`
-- **Works with:** `cmo`, `cfo`, `cto`, `technical-architect`
+- **Works with:** `cmo`, `cfo`, `cto`, `technical-architect`, `chief-of-staff`, `data-scientist`, `clo`, `chro`

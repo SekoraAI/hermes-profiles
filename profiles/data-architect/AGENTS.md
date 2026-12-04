@@ -49,4 +49,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Technology · Data & ML (lead)
 - **Reports to:** `cto`
 - **Direct reports:** `data-engineer`, `data-scientist`, `ml-engineer`
-- **Works with:** `technical-architect`, `implementation-planner`
+- **Works with:** `technical-architect`, `implementation-planner`, `product-manager`

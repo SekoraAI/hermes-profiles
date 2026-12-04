@@ -47,18 +47,30 @@ for p, r in rows.items():
 def fmt(name):
     return name if name.startswith("the ") else f"`{name}`"
 
-def dotted_list(p):
-    d = rows[p]["dotted"]
-    if p == "ceo":
-        return None
-    if p == "orchestrator":
-        return "any profile; routes work across every division without managing it"
-    out = []
-    for part in re.split(r"[,;]", d):
+# Rows whose dotted-line cell is prose rather than a list of profiles.
+SPECIAL = {"ceo": None, "orchestrator": "any profile; routes work across every division without managing it"}
+
+# Dotted lines are two-way: a link listed on one profile's row shows on both profiles.
+# Each profile lists its own row's entries first, then reverse links in roster order.
+links = {p: {} for p in profiles}  # profile -> {name: note}, insertion-ordered
+for p in rows:
+    if p in SPECIAL:
+        continue
+    for part in re.split(r"[,;]", rows[p]["dotted"]):
         name, note = norm(part)
-        if not name or name in reports_of[p] or name == rows[p]["reports"][0]:
-            continue
-        out.append(fmt(name) + (f" ({note})" if note else ""))
+        if name:
+            links[p].setdefault(name, note)
+for p in rows:
+    for name, note in list(links[p].items()):
+        if name in links and name not in SPECIAL:
+            links[name].setdefault(p, note)
+
+def dotted_list(p):
+    if p in SPECIAL:
+        return SPECIAL[p]
+    out = [fmt(name) + (f" ({note})" if note else "")
+           for name, note in links[p].items()
+           if name not in reports_of[p] and name != rows[p]["reports"][0]]
     return ", ".join(out)
 
 for p in profiles:
