@@ -124,4 +124,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology · Platform & Reliability
 - **Reports to:** `cto`
-- **Works with:** `technical-architect`, `site-reliability-engineer`, `security-engineer`, `implementation-planner`, `product-manager`, `data-engineer`, `ml-engineer`
+- **Works with:** `technical-architect`, `site-reliability-engineer`, `security-engineer`, `implementation-planner`, `product-manager`, `data-architect`, `data-engineer`, `ml-engineer`

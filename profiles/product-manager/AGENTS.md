@@ -82,4 +82,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Product
 - **Reports to:** `cpo`
-- **Works with:** `technical-architect`, `data-architect`, `spec-driven-development`, `data-scientist`, `platform-engineer`, `site-reliability-engineer`, `coo`, `cfo`, `account-executive`, `customer-success-manager`
+- **Works with:** `technical-architect`, `data-architect`, `spec-driven-development`, `wonderer`, `implementation-planner`, `data-scientist`, `platform-engineer`, `site-reliability-engineer`, `coo`, `cfo`, `account-executive`, `customer-success-manager`

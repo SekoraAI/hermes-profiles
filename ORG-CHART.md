@@ -290,11 +290,11 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | chief-of-staff | Office of the CEO | CEO (staff) | CTO, CPO, CFO, COO, CHRO, orchestrator; human principal |
 | orchestrator | Office of the CEO | CEO (staff) | routes to any specialist |
 | researcher | Research & Knowledge | Chief of Staff | orchestrator, wonderer, writer |
-| wonderer | Research & Knowledge | Chief of Staff | researcher, debugger, writer |
+| wonderer | Research & Knowledge | Chief of Staff | researcher, debugger, writer, product-manager, editor |
 | curator | Research & Knowledge | Chief of Staff | researcher, orchestrator |
 | cto | Technology | CEO | CFO, COO, CLO, platform-engineer, SRE |
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | product-manager, data-architect, implementation-planner |
-| implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, data-architect |
+| implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, data-architect, product-manager |
 | spec-driven-development | Technology · Delivery (lead) | CTO | orchestrator, product-manager, verifier |
 | backend-engineer | Technology · Delivery | spec-driven-development | frontend-engineer, data-engineer |
 | frontend-engineer | Technology · Delivery | spec-driven-development | ux-designer, backend-engineer |
@@ -303,8 +303,8 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | data-engineer | Technology · Data & ML | data-architect | backend-engineer, platform-engineer |
 | data-scientist | Technology · Data & ML | data-architect | CPO, CFO, product-manager |
 | ml-engineer | Technology · Data & ML | data-architect | platform-engineer, data-scientist |
-| platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer, implementation-planner, product-manager |
-| site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO, technical-architect, implementation-planner, product-manager |
+| platform-engineer | Technology · Platform & Reliability | CTO | technical-architect, SRE, security-engineer, implementation-planner, product-manager, data-architect |
+| site-reliability-engineer | Technology · Platform & Reliability | CTO | platform-engineer, debugger, COO, technical-architect, implementation-planner, product-manager, data-architect, researcher |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier |
 | security-engineer | Technology · Quality & Security | CTO | technical-architect, platform-engineer, CLO, reviewer |
@@ -318,7 +318,7 @@ This table is the source of truth. Each profile's `AGENTS.md` ends with an **Org
 | seo-specialist | Marketing & Content | CMO | writer, editor |
 | editor | Marketing & Content · Content Studio (lead) | CMO | writer, copy-editor |
 | writer | Marketing & Content · Content Studio | editor | researcher, editor |
-| copy-editor | Marketing & Content · Content Studio | editor | editor, verifier |
+| copy-editor | Marketing & Content · Content Studio | editor | editor, verifier, writer (author queries) |
 | coo | Operations & Assurance | CEO | CTO, CFO, product-manager, SRE |
 | kanban-strategist | Operations & Assurance | COO | orchestrator |
 | verifier | Operations & Assurance | COO | reviewer, qa-engineer, copy-editor |
