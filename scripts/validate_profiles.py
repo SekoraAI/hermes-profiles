@@ -157,7 +157,7 @@ def main() -> int:
 
     for profile_dir in sorted(p for p in profiles_dir.iterdir() if p.is_dir()):
         rel = profile_dir.relative_to(root)
-        for required_file in ("SOUL.md", "profile.yaml", "README.md", "AGENTS.md"):
+        for required_file in ("SOUL.md", "profile.yaml", "README.md", "AGENTS.md", "CLAUDE.md"):
             if not (profile_dir / required_file).is_file():
                 errors.append(f"{rel}: missing {required_file}")
 

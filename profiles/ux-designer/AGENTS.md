@@ -13,6 +13,7 @@
 
 ```python
 skill_view('artifact-pyramids')  # 1. Output format
+skill_view('ux-methodology')     # 2. Methodology
 ```
 
 ## Output Contract

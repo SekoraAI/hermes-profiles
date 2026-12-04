@@ -1,77 +1,194 @@
 # Contributing to Hermes Profiles
 
-Thanks for considering adding a profile to the collection. Here's what makes a good profile.
+This repository holds Hermes Agent profiles (role identities) and a shared pool of skills (methodology packages). It is Sekora AI's fork of [`magnus919/hermes-profiles`](https://github.com/magnus919/hermes-profiles). Changes go to `main` of [`SekoraAI/hermes-profiles`](https://github.com/SekoraAI/hermes-profiles) through a pull request.
 
-## Profile Requirements
+The content is Markdown and YAML. The only code is two Python scripts in `scripts/`.
 
-Every profile directory must contain these four files:
+## Setup
+
+You need `git`, [`uv`](https://docs.astral.sh/uv/) and, for pull requests, the GitHub CLI (`gh`). There is no build step and no project virtualenv; `uv` supplies PyYAML when it runs the scripts.
+
+```sh
+git clone git@github.com:SekoraAI/hermes-profiles.git
+cd hermes-profiles
+
+# Once per clone: check the org chart before every commit
+git config core.hooksPath .githooks
+```
+
+## Checks
+
+Run these from the repo root before you commit. The Profile Checks workflow (`.github/workflows/profile-checks.yml`) runs checks 1 and 2.
+
+```sh
+# 1. Profile metadata, skill wiring, org blocks, and stale generated output
+uv run --with pyyaml python scripts/validate_profiles.py
+
+# 2. README trees list every profile and every top-level skill entry
+ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" README.md
+ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
+
+# 3. Bundled skill copies match the shared pool
+for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
+```
+
+- Check 1 must end with `Profile validation passed`.
+- In check 2, the two numbers in each pair must be equal.
+- Check 3 must print nothing. Neither the validator nor the workflow runs this check, so run it by hand.
+
+## What a profile contains
+
+Each profile is a directory under `profiles/` with these files:
 
 | File | Purpose |
 |---|---|
-| `SOUL.md` | Identity document — first principles, output contract, methodology mandate |
-| `profile.yaml` | Metadata — description, required skills, recommended skills |
-| `README.md` | Usage guide — installation, quick start, skill reference |
-| `AGENTS.md` | Agent guidance — trigger patterns, loading order, handoff protocol |
+| `SOUL.md` | Identity: first principles, methodology, output contract |
+| `profile.yaml` | Metadata: `description`, `skills.required` / `skills.recommended`, and the `org:` block |
+| `README.md` | Usage guide for people: installation, quick start, skill reference |
+| `AGENTS.md` | Guidance for agents: trigger patterns, loading order, handoff protocol. It ends with a generated `## Org Position` section |
+| `CLAUDE.md` | Pointer for Claude Code. It imports `AGENTS.md` with the line `@AGENTS.md` and is identical in every profile. Put guidance in `AGENTS.md`, not here |
+| `skills/` | A copy of every skill the profile declares |
 
-## Skill Sharing
+The validator fails if any of the five files is missing.
 
-Profiles share skills through the root-level `skills/` directory. Each profile's
-`skills/` directory contains **relative symlinks** back to the shared pool:
+## How skills are shared
+
+`skills/` at the repo root is the shared pool and holds the canonical version of every skill. Each profile's `skills/` directory holds **committed copies** of the skills it declares. They are not symlinks.
 
 ```
-skills/                          ← Actual skill files (one copy)
+skills/                          ← Shared pool (canonical)
 └── some-skill/
     ├── SKILL.md
     └── references/
-profiles/some-profile/skills/    ← Symlinks
-    └── some-skill -> ../../../skills/some-skill
+profiles/some-profile/skills/    ← Copies of the pool entries this profile declares
+└── some-skill/
 ```
 
-- **Do not** copy skill files into a profile directory. Use symlinks.
-- **Do not** use absolute symlink paths. Use relative paths from the profile's
-  `skills/` directory back to the repo root `skills/` directory.
-- If a profile needs a skill that doesn't exist in the shared pool, add the
-  skill to `skills/` first, then symlink from the profile.
+Rules:
 
-## Skill Design Guidelines
+- Edit a skill in `skills/` first, never only in a profile's copy.
+- After editing a pool skill, refresh every copy of it, then run check 3:
 
-Skills in the shared pool should:
+  ```sh
+  skill=some-skill
+  for d in profiles/*/skills/"$skill"; do rm -rf "$d" && cp -R "skills/$skill" "$d"; done
+  ```
 
-- Have a clear, single responsibility
-- Be Hermes-native (artifact-pyramid output, skill-based methodology loading)
-- Use progressive disclosure — SKILL.md as thin index, methodology in references/
-- Not depend on agent-specific infrastructure (council, cashew, etc.)
-- Work on a vanilla Hermes install
+- Do not convert the copies to symlinks without approval from the maintainer.
+- `skills/architecture/` is a category directory that holds several skills. Profiles bundle the whole directory as `skills/architecture/` and declare the individual skill names (`c4-diagramming`, `adr-authoring`, and so on) in `profile.yaml`.
 
-## Profile Design Guidelines
+## Add a profile
 
-- Each profile should have a clear role with distinct first principles
-- SOUL.md should capture what makes this role think differently from others
-- The output contract should be artifact-pyramid format (path-as-handoff)
-- Cross-reference related profiles in SOUL.md (e.g., "works alongside technical-architect")
+1. Create a branch from `main`.
 
-## Getting Started
+   ```sh
+   git checkout -b add-your-profile main
+   ```
 
-```bash
-# Fork the repo
-gh repo fork magnus919/hermes-profiles --clone
+2. Create the directory and the five files. Copying an existing profile gives you the structure to edit.
 
-# Create your profile
-mkdir -p profiles/your-profile/skills
-cp -r profiles/technical-architect/SOUL.md profiles/your-profile/
-# ... edit SOUL.md, profile.yaml, README.md, AGENTS.md ...
+   ```sh
+   mkdir -p profiles/your-profile/skills
+   cp profiles/qa-engineer/{SOUL.md,profile.yaml,README.md,AGENTS.md,CLAUDE.md} profiles/your-profile/
+   ```
 
-# Link shared skills
-ln -s ../../../skills/artifact-pyramids profiles/your-profile/skills/
+   Leave the `## Org Position` section at the end of the copied `AGENTS.md` alone; step 5 replaces it. Use the copied `CLAUDE.md` as it is.
 
-# Commit and PR
-git checkout -b feat/your-profile
-git add profiles/your-profile
-git commit -m "feat: add your-profile"
-gh pr create
-```
+3. Declare the skills in `profile.yaml` and bundle a copy of each. Entries under `skills.required` and `skills.recommended` use the `name` from the skill's `SKILL.md` frontmatter.
+
+   ```sh
+   cp -R skills/artifact-pyramids profiles/your-profile/skills/
+   ```
+
+   If the profile needs a skill that is not in the pool, add it to `skills/` first (see [Add or change a skill](#add-or-change-a-skill)).
+
+4. Write the `org:` block in `profile.yaml`. It places the profile in the org chart.
+
+   ```yaml
+   org:
+     division: "Technology"        # required
+     team: "Quality & Security"    # optional
+     reports_to: cto               # required: a profile name
+     works_with:                   # optional dotted lines; each shows on both profiles
+       - reviewer
+       - to: backend-engineer
+         label: "test strategy"
+   ```
+
+   The full schema is in the docstring of `scripts/sync_org.py`.
+
+5. Regenerate the org chart and the Org Position sections.
+
+   ```sh
+   uv run --with pyyaml python scripts/sync_org.py
+   ```
+
+   This rewrites the generated regions of `ORG-CHART.md` and the `## Org Position` section of every affected `AGENTS.md`, including those of profiles the new one works with. Commit all of the files it changes.
+
+6. Add the profile to the `profiles/` tree in the root `README.md`. The line needs the directory name with a trailing `/` and a `←` description, or check 2 does not count it:
+
+   ```
+       ├── your-profile/                 ← One-line description
+   ```
+
+7. If the profile changes a design principle, a main workflow or the where-to-start table in `ORG-CHART.md`, update those sections by hand. They are not generated.
+
+8. Run the [checks](#checks).
+
+## Change a profile
+
+- Edits to `SOUL.md`, `README.md` and the hand-written part of `AGENTS.md` need no regeneration.
+- After any change to an `org:` block, run `scripts/sync_org.py` and commit the regenerated files.
+- When you add or remove a skill in `profile.yaml`, add or remove its copy in the profile's `skills/` directory in the same change.
+- When you remove a profile, delete its directory, remove its line from the README tree, remove references to it from other profiles' `org:` blocks, and run `scripts/sync_org.py`.
+
+## Add or change a skill
+
+1. Create or edit the skill in `skills/<skill-name>/`. `SKILL.md` needs YAML frontmatter with a non-empty `name` and a `description` of at most 1024 characters, followed by a body.
+2. For a new top-level entry in `skills/`, add a line to the `skills/` tree in the root `README.md`. Nested skills inside a category directory are not counted.
+3. Copy the skill into each profile that declares it, or refresh the existing copies (see [How skills are shared](#how-skills-are-shared)).
+4. Run the [checks](#checks).
+
+## Generated content
+
+Do not edit these by hand. The next run of `scripts/sync_org.py` overwrites them.
+
+- The regions of `ORG-CHART.md` between `<!-- BEGIN GENERATED: ... -->` and `<!-- END GENERATED: ... -->` markers.
+- The `## Org Position` section at the end of each profile's `AGENTS.md`.
+
+To change them, edit the `org:` block in the relevant `profile.yaml` and rerun the script. With the pre-commit hook enabled, a commit with stale output is stopped and the files are regenerated; review the changes, stage them and commit again.
+
+## Design guidelines
+
+Profiles:
+
+- Give each profile one clear role with first principles that differ from the other profiles.
+- In `SOUL.md`, capture what makes this role think differently, and name the related profiles it works with.
+- Use the artifact-pyramid output contract (`skills/artifact-pyramids`): the agent's reply is the absolute path to the pyramid's `00-index.md`, not a summary.
+
+Skills:
+
+- Give each skill a single responsibility.
+- Use progressive disclosure: `SKILL.md` is a thin index with trigger conditions and loading instructions, and the detailed method lives in `references/`, loaded on demand with `skill_view(name, file_path=path)`.
+- Profiles and skills must work on a vanilla Hermes install. Do not depend on agent-specific infrastructure such as council or cashew.
+
+## Commits and pull requests
+
+- Write the commit subject as a short sentence that says what changed, for example `Add Revenue division: cro, account-executive, customer-success-manager`.
+- Keep one topic per pull request, and say in the description what the profile or skill does and which skills it needs.
+
+  ```sh
+  git push -u origin add-your-profile
+  gh pr create --base main
+  ```
+
+- Profile Checks runs on pull requests that touch `profiles/`, `skills/`, `scripts/`, `ORG-CHART.md`, `README.md` or the workflow file, and on every push to `main`. It must pass before the merge.
+- To propose a profile without building it, open an issue with the **New profile** template.
+
+## Out of scope
+
+Installing a profile into a running Hermes deployment and configuring its gateway keys are covered by that deployment's own setup docs. For local use, see "Using a Profile" in `README.md`.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the
-project's MIT license.
+By contributing, you agree that your contributions are licensed under the project's MIT license (see `LICENSE`).

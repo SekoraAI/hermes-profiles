@@ -23,7 +23,7 @@ For the current list, run `ls profiles` and `ls skills`, or read the trees in `R
 
 ## Setup and Local Checks
 
-No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). Run the checks from `.github/workflows/profile-checks.yml` locally (the fork's workflows only run once GitHub Actions is enabled for it):
+No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). Run the checks from `.github/workflows/profile-checks.yml` locally before pushing (GitHub Actions is enabled on the fork and runs them on pushes to `main` and on pull requests):
 
 ```sh
 uv run --with pyyaml python scripts/validate_profiles.py
@@ -43,6 +43,7 @@ Each profile is a directory containing:
 | `profile.yaml` | Metadata — description, required/recommended skills, and the `org:` block (place in the org chart) |
 | `README.md` | Human-facing usage guide |
 | `AGENTS.md` | Agent-facing trigger patterns and handoff protocol, ending with a generated **Org Position** section |
+| `CLAUDE.md` | Pointer for Claude Code: imports the profile's `AGENTS.md` with `@AGENTS.md` and has no content of its own |
 
 Keep `skills.required` and `skills.recommended` lists aligned with the shared pool and the profile's own `skills/` directory. Entries use the `SKILL.md` frontmatter name or a category name such as `architecture`.
 
@@ -65,7 +66,7 @@ Skills in the shared pool follow progressive disclosure:
 
 ## Skill Copies and Symlink Rules
 
-This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md` and `CONTRIBUTING.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval. The validator does not check copy drift; use:
+This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval. The validator does not check copy drift; use:
 
 ```sh
 for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
@@ -93,6 +94,7 @@ Before submitting a PR, run the local checks above and verify:
 - [ ] `profile.yaml` exists — valid YAML, required skills listed
 - [ ] `README.md` exists — installation, quick start, skill reference
 - [ ] `AGENTS.md` exists — trigger patterns, loading order, handoff
+- [ ] `CLAUDE.md` exists — the pointer that imports `AGENTS.md` (copy it from any profile)
 - [ ] `profile.yaml` has a valid `org:` block, and `uv run --with pyyaml python scripts/sync_org.py --check` passes
 - [ ] Any symlinks in `skills/` resolve to real files in the shared pool
 - [ ] No absolute paths in symlinks

@@ -12,7 +12,9 @@
 ## Loading Order
 
 ```python
-skill_view('artifact-pyramids')  # 1. Output format
+skill_view('artifact-pyramids')     # 1. Output format
+skill_view('research-methodology')  # 2. Methodology
+skill_view('researcher-workflow')   # 3. Research pipeline for assigned missions
 ```
 
 ## Output Contract

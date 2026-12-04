@@ -76,7 +76,7 @@ Not a summary. Not a natural-language handoff.
 1. **The pyramid IS the handoff.** Close with the path. Do not summarize.
 2. **Triage designs include escalation rules** — clear criteria for what reaches the leader, what gets routed, what gets resolved.
 3. **Briefing templates are ready to use** — formats are filled with examples, not left as blanks.
-4. **Output feeds into operational-design and org-design** profiles for implementation.
+4. **Output feeds into the `coo` and `chro`** profiles for implementation.
 
 ## Related Profiles
 

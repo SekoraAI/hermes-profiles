@@ -12,7 +12,9 @@
 ## Loading Order
 
 ```python
-skill_view('artifact-pyramids')  # 1. Output format
+skill_view('artifact-pyramids')      # 1. Output format
+skill_view('debugging-methodology')  # 2. Methodology
+skill_view('systematic-debugging')   # 3. 4-phase root cause protocol
 ```
 
 ## Output Contract

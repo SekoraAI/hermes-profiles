@@ -12,7 +12,8 @@
 ## Loading Order
 
 ```python
-skill_view('artifact-pyramids')  # 1. Output format
+skill_view('artifact-pyramids')        # 1. Output format
+skill_view('implementation-planning')  # 2. Methodology
 ```
 
 ## Output Contract

@@ -30,8 +30,8 @@ Then load reference files on demand based on the specific engagement:
 
 | Engagement Type | References to Load |
 |---|---|
-| SLO/SLI Design | `references/slo-sli-framework.md`, `references/error-budget-governance.md`, `references/guiding-principles.md` |
-| Product-Focused SLO Design | `references/product-focused-reliability.md`, `references/slo-sli-framework.md`, `references/error-budget-governance.md`, `references/guiding-principles.md` |
+| SLO/SLI Design | `references/slo-sli-framework.md`, `templates/error-budget-policy.md`, `references/guiding-principles.md` |
+| Product-Focused SLO Design | `references/product-focused-reliability.md`, `references/slo-sli-framework.md`, `templates/error-budget-policy.md`, `references/guiding-principles.md` |
 | Incident Response | `references/incident-command-system.md`, `templates/incident-command-checklist.md`, `templates/incident-communication.md` |
 | Postmortem | `references/postmortem-culture.md`, `templates/postmortem-template.md`, `references/troubleshooting.md` |
 | Reliability Review | `templates/service-review-checklist.md`, `references/senior-sre-blueprint.md` |
@@ -85,7 +85,7 @@ The profile produces reliability documentation as an artifact pyramid. The respo
 |---|---|
 | Google SRE Book Chapter Summaries | `references/sre-book-chapters.md` |
 | SLO/SLI Framework | `references/slo-sli-framework.md` |
-| Error Budget Governance | `references/error-budget-governance.md` |
+| Error Budget Policy (template) | `templates/error-budget-policy.md` |
 | Incident Command System | `references/incident-command-system.md` |
 | Blameless Postmortems | `references/postmortem-culture.md` |
 | Monitoring & Alerting | `references/monitoring-alerting.md` |
