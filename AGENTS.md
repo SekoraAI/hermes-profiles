@@ -1,12 +1,12 @@
 # Hermes Profiles — Agent Guide
 
-This file helps AI agents understand how to interact with this repository.
+This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills.
 
 ## Repository Structure
 
 ```
 hermes-profiles/
-├── skills/                          ← Shared skill pool (actual files)
+├── skills/                          ← Shared skill pool (canonical files)
 │   ├── artifact-pyramids/
 │   ├── architecture/
 │   │   ├── adr-authoring/
@@ -16,7 +16,7 @@ hermes-profiles/
 │   ├── chief-of-staff-methodology/
 │   ├── mermaid-diagrams/
 │   └── product-methodology/
-├── profiles/                        ← Agent profiles (symlinks to skills)
+├── profiles/                        ← Agent profiles with bundled skill copies
 │   ├── chief-of-staff/
 │   ├── technical-architect/
 │   ├── product-manager/
@@ -26,6 +26,18 @@ hermes-profiles/
 ├── LICENSE
 └── README.md
 ```
+
+## Setup and Local Checks
+
+No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). The GitLab origin does not run `.github/workflows/profile-checks.yml`; run its checks locally:
+
+```sh
+uv run --with pyyaml python scripts/validate_profiles.py
+ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" README.md
+ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
+```
+
+Each README count pair must match; the skills tree counts top-level entries, not nested skills. For local Hermes usage see `README.md` → Using a Profile (symlink the whole profile, not its skills); container setup is in `../hermes/PROFILE-SETUP.md`.
 
 ## How Profiles Work
 
@@ -38,10 +50,7 @@ Each profile is a directory containing:
 | `README.md` | Human-facing usage guide |
 | `AGENTS.md` | Agent-facing trigger patterns and handoff protocol |
 
-Profiles do NOT contain skill files directly. Each profile's `skills/`
-directory contains **relative symlinks** back to the shared `skills/`
-pool at the repo root. This means one copy of each skill serves every
-profile.
+Keep `skills.required` and `skills.recommended` lists aligned with the shared pool and the profile's own `skills/` directory. Entries use the `SKILL.md` frontmatter name or a category name such as `architecture`.
 
 ## Skill Conventions
 
@@ -50,7 +59,13 @@ Skills in the shared pool follow progressive disclosure:
 - Methodology detail lives in `references/` loaded on demand via `skill_view(name, file_path=path)`
 - Skills should work on a vanilla Hermes install — no dependencies on council, cashew, or agent-specific infrastructure
 
-## Symlink Rules
+## Skill Copies and Symlink Rules
+
+This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md` and `CONTRIBUTING.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval. The validator does not check copy drift; use:
+
+```sh
+for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
+```
 
 - All symlinks must be **relative**, not absolute
 - From `profiles/<name>/skills/`, target is `../../../skills/<skill-name>`
@@ -61,24 +76,24 @@ Skills in the shared pool follow progressive disclosure:
 
 1. Branch from `main`
 2. Add or modify profile files
-3. If adding a new skill, place the skill directory in `skills/` first, then symlink from the profile
-4. Ensure all symlinks resolve — check with `test -e`
+3. If adding a new skill, place the skill directory in `skills/` first, then bundle it in each profile that declares it. Update the `README.md` trees when adding or removing profiles or shared skills.
+4. Ensure any symlinks resolve — check with `test -e`
 5. Open a PR with a clear description of what the profile does and what skills it needs
 
 ## Verifying a Profile
 
-Before submitting a PR, check:
+Before submitting a PR, run the local checks above and verify:
 
 - [ ] `SOUL.md` exists — first principles, output contract
 - [ ] `profile.yaml` exists — valid YAML, required skills listed
 - [ ] `README.md` exists — installation, quick start, skill reference
 - [ ] `AGENTS.md` exists — trigger patterns, loading order, handoff
-- [ ] All symlinks in `skills/` resolve to real files in the shared pool
+- [ ] Any symlinks in `skills/` resolve to real files in the shared pool
 - [ ] No absolute paths in symlinks
-- [ ] No duplicate skill files — use symlinks to the shared pool
+- [ ] No drift between bundled skills and their canonical copies in the shared pool
 
 ## Related Repositories
 
-- https://github.com/magnus919/hermes-profiles — this repo
+- https://github.com/magnus919/hermes-profiles — upstream repo
 - https://github.com/groktopus/artifact-pyramids — artifact pyramid specification
 - https://github.com/architecture-decision-record/architecture-decision-record — ADR community standards

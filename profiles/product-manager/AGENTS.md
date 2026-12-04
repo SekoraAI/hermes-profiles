@@ -75,3 +75,11 @@ The profile produces product artifacts as an artifact pyramid. The response to t
 
 - **technical-architect** — consumes product requirements as architectural constraints. Handoff: pyramid path L2 analysis → technical-architect's constraint discovery.
 - **data-architect** — receives prioritized feature list to design data model implications.
+
+## Org Position
+
+Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
+
+- **Division:** Product
+- **Reports to:** `cpo`
+- **Works with:** `technical-architect`, `data-architect`, `spec-driven-development`

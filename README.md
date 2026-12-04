@@ -126,6 +126,10 @@ Profiles symlink to the shared `skills/` directory, so one copy of each
 skill serves every profile. Git tracks symlinks by reference, not by
 duplicating content.
 
+## Org Chart
+
+[`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task.
+
 ## Using a Profile
 
 ```bash

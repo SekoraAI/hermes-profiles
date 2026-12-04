@@ -106,3 +106,12 @@ The technical-architect profile is designed to work alongside:
 - **data-architect** — owns data model and pipeline architecture. Handoff: pyramid path. The technical-architect's constraint envelope feeds the data model.
 - **product-manager** — translates product requirements into architectural constraints. Receives pyramid L1 as input; provides requirements as constraints for L2.
 - **implementation-planner** — consumes the architecture pyramid to produce implementation plans. Receives the full pyramid path as input.
+
+## Org Position
+
+Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
+
+- **Division:** Technology · Architecture & Planning (lead)
+- **Reports to:** `cto`
+- **Direct reports:** `implementation-planner`
+- **Works with:** `product-manager`, `data-architect`
