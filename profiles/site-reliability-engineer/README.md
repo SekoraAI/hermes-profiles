@@ -55,7 +55,7 @@ The skill bundles extensive reference material accessible via `skill_view()`:
 
 - **SRE Book Chapters** — complete summaries of the Google SRE book (`site-reliability-engineering` skill, `references/sre-book-chapters.md`)
 - **SLO/SLI Framework** — SLI patterns, SLO setting methodology, burn rate formulas (`references/slo-sli-framework.md`)
-- **Error Budget Governance** — budget mechanics, consumption thresholds, release gating (`references/error-budget-governance.md`)
+- **Error Budget Governance** — budget mechanics, consumption thresholds, release gating (`templates/error-budget-policy.md`)
 - **Incident Command System** — roles, hierarchy, handoff protocols, severity classification (`references/incident-command-system.md`)
 - **Blameless Postmortems** — culture, structure, 5 Whys, language transformation (`references/postmortem-culture.md`)
 - **Monitoring & Alerting** — Four Golden Signals, alert design, PromQL examples (`references/monitoring-alerting.md`)

@@ -20,11 +20,14 @@ jobs:
       - name: Install dependencies
         run: pip install pyyaml
 
-      - name: Validate profile metadata, skill wiring and org chart
+      - name: Validate profile metadata, skill wiring, skill copies and org chart
         run: python3 scripts/validate_profiles.py
 
       - name: Check ORG-CHART.md and Org Position sections are current
         run: python3 scripts/sync_org.py --check
+
+      - name: Check skill copies match the shared pool
+        run: python3 scripts/sync_skill_copies.py --check
 
       - name: Check README.md reflects current profiles and skills
         run: |

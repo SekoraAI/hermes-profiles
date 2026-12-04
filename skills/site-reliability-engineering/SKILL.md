@@ -38,7 +38,6 @@ A comprehensive methodology for designing, operating, and improving reliable pro
 |---|---|---|
 | SRE Book Chapter Summaries | `references/sre-book-chapters.md` | Design engagement, first principles review |
 | SLO/SLI Framework | `references/slo-sli-framework.md` | Defining reliability targets |
-| Error Budget Governance | `references/error-budget-governance.md` | Policy design, burn rate alerts |
 | Incident Command System | `references/incident-command-system.md` | During/after incident, training |
 | Blameless Postmortems | `references/postmortem-culture.md` | After incident, process design |
 | Monitoring & Alerting | `references/monitoring-alerting.md` | Observability design, alert rules |

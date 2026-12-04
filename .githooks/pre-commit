@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Regenerate ORG-CHART.md and the AGENTS.md "Org Position" sections when they are stale.
+# Before each commit, bring two kinds of derived content up to date when they are stale:
+#   1. ORG-CHART.md and the AGENTS.md "Org Position" sections (scripts/sync_org.py)
+#   2. the skill copies in profiles/*/skills/ (scripts/sync_skill_copies.py)
+# When something was stale, the commit is stopped so the result can be reviewed and staged.
 # Enable once per clone:  git config core.hooksPath .githooks
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
-script="$root/scripts/sync_org.py"
+org="$root/scripts/sync_org.py"
+copies="$root/scripts/sync_skill_copies.py"
+status=0
+changed=0
 
 run() {
     if command -v uv >/dev/null 2>&1; then
@@ -14,17 +20,34 @@ run() {
     fi
 }
 
-if run "$script" --check >/dev/null 2>&1; then
-    exit 0
+# 1. Org chart. Stale or invalid: try to regenerate, then stop.
+if ! run "$org" --check >/dev/null 2>&1; then
+    status=1
+    if run "$org"; then
+        changed=1
+        echo >&2
+        echo "pre-commit: the org chart was out of date and has been regenerated." >&2
+    else
+        echo >&2
+        echo "pre-commit: fix the org: blocks above, then commit again." >&2
+    fi
 fi
 
-# Stale or invalid: try to regenerate, then stop so the result can be reviewed and staged.
-if run "$script"; then
-    echo >&2
-    echo "pre-commit: the org chart was out of date and has been regenerated." >&2
-    echo "Review the changes (git diff), stage them, and commit again." >&2
-else
-    echo >&2
-    echo "pre-commit: fix the org: blocks above, then commit again." >&2
+# 2. Skill copies. The sync refuses to replace a copy that has uncommitted changes;
+#    this hook never passes --force, so an edit made in a copy is not lost.
+if ! python3 "$copies" --check >/dev/null 2>&1; then
+    status=1
+    if python3 "$copies"; then
+        changed=1
+        echo >&2
+        echo "pre-commit: skill copies differed from skills/ and have been refreshed." >&2
+    else
+        echo >&2
+        echo "pre-commit: skill copies differ from skills/ and were not changed. Follow the message above, then commit again." >&2
+    fi
 fi
-exit 1
+
+if [ "$changed" -ne 0 ]; then
+    echo "Review the changes (git diff), stage them, and commit again." >&2
+fi
+exit "$status"

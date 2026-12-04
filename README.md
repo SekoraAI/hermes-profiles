@@ -128,9 +128,10 @@ hermes-profiles/
     └── cro/                          ← Revenue strategy, forecasting, sales and success model
 ```
 
-Profiles symlink to the shared `skills/` directory, so one copy of each
-skill serves every profile. Git tracks symlinks by reference, not by
-duplicating content.
+Each profile carries a committed copy of the skills it declares, under its own
+`skills/` directory. The shared `skills/` directory holds the canonical version.
+After a skill changes, `python3 scripts/sync_skill_copies.py` refreshes the copies,
+and the validator fails when a copy differs from the shared version.
 
 ## Org Chart
 

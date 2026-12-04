@@ -5,7 +5,8 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - duplicate YAML keys
 - profile.yaml structure
 - declared skills that do not exist in the shared skill pool
-- declared skills that are not reachable through the profile's skills/ symlinks
+- declared skills that are not reachable from the profile's own skills/ directory
+- bundled skill copies under profiles/*/skills/ that differ from the shared pool
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
@@ -190,6 +191,11 @@ def main() -> int:
     from sync_org import check as check_org
 
     errors.extend(check_org(root))
+
+    # Skill copies: every profiles/*/skills/<entry> is identical to skills/<entry>.
+    from sync_skill_copies import check as check_skill_copies
+
+    errors.extend(check_skill_copies(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

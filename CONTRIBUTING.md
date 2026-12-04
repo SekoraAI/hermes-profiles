@@ -2,7 +2,7 @@
 
 This repository holds Hermes Agent profiles (role identities) and a shared pool of skills (methodology packages). It is Sekora AI's fork of [`magnus919/hermes-profiles`](https://github.com/magnus919/hermes-profiles). Changes go to `main` of [`SekoraAI/hermes-profiles`](https://github.com/SekoraAI/hermes-profiles) through a pull request.
 
-The content is Markdown and YAML. The only code is two Python scripts in `scripts/`.
+The content is Markdown and YAML. The only code is three Python scripts in `scripts/`.
 
 ## Setup
 
@@ -12,29 +12,25 @@ You need `git`, [`uv`](https://docs.astral.sh/uv/) and, for pull requests, the G
 git clone git@github.com:SekoraAI/hermes-profiles.git
 cd hermes-profiles
 
-# Once per clone: check the org chart before every commit
+# Once per clone: check the org chart and the skill copies before every commit
 git config core.hooksPath .githooks
 ```
 
 ## Checks
 
-Run these from the repo root before you commit. The Profile Checks workflow (`.github/workflows/profile-checks.yml`) runs checks 1 and 2.
+Run these from the repo root before you commit. The Profile Checks workflow (`.github/workflows/profile-checks.yml`) runs the same checks.
 
 ```sh
-# 1. Profile metadata, skill wiring, org blocks, and stale generated output
+# 1. Profile metadata, skill wiring, org blocks, stale generated output, and skill copies
 uv run --with pyyaml python scripts/validate_profiles.py
 
 # 2. README trees list every profile and every top-level skill entry
 ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" README.md
 ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
-
-# 3. Bundled skill copies match the shared pool
-for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
 ```
 
 - Check 1 must end with `Profile validation passed`.
 - In check 2, the two numbers in each pair must be equal.
-- Check 3 must print nothing. Neither the validator nor the workflow runs this check, so run it by hand.
 
 ## What a profile contains
 
@@ -67,12 +63,14 @@ profiles/some-profile/skills/    ← Copies of the pool entries this profile dec
 Rules:
 
 - Edit a skill in `skills/` first, never only in a profile's copy.
-- After editing a pool skill, refresh every copy of it, then run check 3:
+- After editing a pool skill, refresh every copy of it:
 
   ```sh
-  skill=some-skill
-  for d in profiles/*/skills/"$skill"; do rm -rf "$d" && cp -R "skills/$skill" "$d"; done
+  python3 scripts/sync_skill_copies.py          # add --check to only report
   ```
+
+  The validator (check 1) fails while any copy differs from the pool.
+- The script refuses to replace a copy that has uncommitted changes, so an edit made in a copy by mistake is not lost. Move the edit to `skills/` and run it again. If the changes are only the result of an earlier run, pass `--force`.
 
 - Do not convert the copies to symlinks without approval from the maintainer.
 - `skills/architecture/` is a category directory that holds several skills. Profiles bundle the whole directory as `skills/architecture/` and declare the individual skill names (`c4-diagramming`, `adr-authoring`, and so on) in `profile.yaml`.
@@ -146,7 +144,7 @@ Rules:
 
 1. Create or edit the skill in `skills/<skill-name>/`. `SKILL.md` needs YAML frontmatter with a non-empty `name` and a `description` of at most 1024 characters, followed by a body.
 2. For a new top-level entry in `skills/`, add a line to the `skills/` tree in the root `README.md`. Nested skills inside a category directory are not counted.
-3. Copy the skill into each profile that declares it, or refresh the existing copies (see [How skills are shared](#how-skills-are-shared)).
+3. Copy the skill into each profile that newly declares it (`cp -R skills/<skill-name> profiles/<profile>/skills/`), and refresh the existing copies with `python3 scripts/sync_skill_copies.py` (see [How skills are shared](#how-skills-are-shared)).
 4. Run the [checks](#checks).
 
 ## Generated content
@@ -157,6 +155,8 @@ Do not edit these by hand. The next run of `scripts/sync_org.py` overwrites them
 - The `## Org Position` section at the end of each profile's `AGENTS.md`.
 
 To change them, edit the `org:` block in the relevant `profile.yaml` and rerun the script. With the pre-commit hook enabled, a commit with stale output is stopped and the files are regenerated; review the changes, stage them and commit again.
+
+The hook treats skill copies the same way: when a copy differs from `skills/`, it runs `scripts/sync_skill_copies.py` and stops the commit. It never passes `--force`, so if the difference is an uncommitted edit inside a copy, the hook leaves the copy alone and tells you to move the edit to `skills/`.
 
 ## Design guidelines
 

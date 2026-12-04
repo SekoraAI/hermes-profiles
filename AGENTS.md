@@ -1,6 +1,6 @@
 # Hermes Profiles — Agent Guide
 
-This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the two scripts in `scripts/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`, and `README.md` still names the upstream repo in its clone command.
+This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the three scripts in `scripts/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`, and `README.md` still names the upstream repo in its clone command.
 
 ## Repository Structure
 
@@ -10,11 +10,13 @@ hermes-profiles/
 ├── profiles/                        ← One directory per profile, each with bundled skill copies
 ├── scripts/
 │   ├── validate_profiles.py         ← Profile and skill validator
-│   └── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
-├── .githooks/pre-commit             ← Regenerates the org chart when it is stale
+│   ├── sync_org.py                  ← Builds ORG-CHART.md and each AGENTS.md "Org Position" from profile.yaml
+│   └── sync_skill_copies.py         ← Refreshes profiles/*/skills/ copies from the shared pool
+├── .githooks/pre-commit             ← Regenerates the org chart and refreshes skill copies when they are stale
 ├── .github/                         ← Issue templates and the profile-checks workflow
 ├── CLAUDE.md                        ← Pointer for Claude Code: imports this file with @AGENTS.md
 ├── CONTRIBUTING.md
+├── INSTALL.md                       ← What each profile adds to a Hermes instance, and the manual install steps
 ├── LICENSE
 ├── ORG-CHART.md                     ← Org chart; generated regions come from each profile's org: block
 └── README.md                        ← Full profile and skill trees, count-checked by the workflow
@@ -32,9 +34,9 @@ ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" 
 ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 ```
 
-Each README count pair must match; the skills tree counts top-level entries, not nested skills. For local Hermes usage see `README.md` → Using a Profile (symlink the whole profile, not its skills); installing into a containerized Hermes deployment is covered by that deployment's own setup docs.
+Each README count pair must match; the skills tree counts top-level entries, not nested skills. To install profiles into a Hermes instance, native or Docker, see `INSTALL.md`; `README.md` → Using a Profile still shows upstream's symlink method. Gateway keys, memory and tool permissions are covered by each deployment's own setup docs.
 
-The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md`, `AGENTS.md` or `CLAUDE.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; and a missing or invalid `org:` block in `profile.yaml`, or an `ORG-CHART.md` / Org Position section that is out of date.
+The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md`, `AGENTS.md` or `CLAUDE.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; a bundled skill copy that differs from the shared pool; and a missing or invalid `org:` block in `profile.yaml`, or an `ORG-CHART.md` / Org Position section that is out of date.
 
 ## How Profiles Work
 
@@ -70,26 +72,26 @@ Skills in the shared pool follow progressive disclosure:
 - Some skills also have `scripts/`, `templates/`, `assets/` or nested sub-skills (e.g. `researcher-workflow/skills/`)
 - Skills should work on a vanilla Hermes install — no dependencies on council, cashew, or agent-specific infrastructure
 
-## Skill Copies and Symlink Rules
+## Skill Copies
 
-This checkout commits copies under `profiles/<name>/skills/`, despite the upstream symlink instructions in `README.md`. Edit the shared skill first, then update every bundled copy. Do not convert the copies to symlinks without approval; ask the user first, because copies may be deliberate (profiles are copied into the Hermes container's volume). The validator does not check copy drift; use:
+This checkout commits copies under `profiles/<name>/skills/`; upstream uses symlinks. Edit the shared skill in `skills/` first, never only a copy, then refresh every bundled copy. Do not convert the copies to symlinks without approval; ask the user first, because copies may be deliberate (profiles are copied into the Hermes container's volume).
 
 ```sh
-for p in profiles/*/skills/*; do diff -rq "$p" "skills/$(basename "$p")" >/dev/null || echo "DRIFT $p"; done
+python3 scripts/sync_skill_copies.py          # replace copies that differ from skills/
+python3 scripts/sync_skill_copies.py --check  # only report; exit 1 if any copy differs
 ```
 
-- All symlinks must be **relative**, not absolute
-- From `profiles/<name>/skills/`, target is `../../../skills/<skill-name>`
-- From `profiles/<name>/skills/<category>/`, target is `../../../../skills/<category>/<skill-name>` (or make the category itself a symlink)
-- Symlinks are tracked by git (mode 120000). They recreate correctly on `git clone` (macOS/Linux).
+- The validator fails while any copy differs, the pre-commit hook runs the sync and stops the commit, and the Profile Checks workflow runs `--check`.
+- The sync refuses to replace a copy that has uncommitted changes, so an edit made in a copy is not lost. Move the edit to `skills/` and rerun; pass `--force` only when the changes come from an earlier sync. The hook never passes `--force`.
+- The sync refreshes copies a profile already bundles. To bundle a skill in a profile for the first time, copy it: `cp -R skills/<skill-name> profiles/<name>/skills/`.
 
 ## Contribution Workflow
 
 1. Branch from `main`
 2. Add or modify profile files
-3. If adding a new skill, place the skill directory in `skills/` first, then bundle it in each profile that declares it. Update the `README.md` trees when adding or removing profiles or shared skills.
+3. If adding a new skill, place the skill directory in `skills/` first, then bundle it in each profile that declares it. After changing a skill, run `python3 scripts/sync_skill_copies.py`. Update the `README.md` trees when adding or removing profiles or shared skills.
 4. Give a new profile an `org:` block in its `profile.yaml` (or edit the block when moving one), then run `uv run --with pyyaml python scripts/sync_org.py`
-5. Ensure any symlinks resolve — check with `test -e`
+5. Run the local checks above
 6. Open a PR with a clear description of what the profile does and what skills it needs
 
 ## Verifying a Profile
@@ -102,9 +104,7 @@ Before submitting a PR, run the local checks above and verify:
 - [ ] `AGENTS.md` exists — trigger patterns, loading order, handoff
 - [ ] `CLAUDE.md` exists — the pointer that imports `AGENTS.md` (copy it from any profile)
 - [ ] `profile.yaml` has a valid `org:` block, and `uv run --with pyyaml python scripts/sync_org.py --check` passes
-- [ ] Any symlinks in `skills/` resolve to real files in the shared pool
-- [ ] No absolute paths in symlinks
-- [ ] No drift between bundled skills and their canonical copies in the shared pool
+- [ ] No drift between bundled skills and the shared pool: `python3 scripts/sync_skill_copies.py --check` passes
 
 ## Related Repositories
 
