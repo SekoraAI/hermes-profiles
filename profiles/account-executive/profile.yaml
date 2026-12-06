@@ -1,6 +1,7 @@
 description: "Owns new business deals from qualified opportunity to signed contract — account research, discovery, MEDDICC qualification, mutual action plans, proposals, SOWs and business cases, objection handling and negotiation within discount guardrails, honest forecasting, and clean handoff to customer success."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - sales-methodology
 org:

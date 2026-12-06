@@ -1,6 +1,7 @@
 description: "Brand identity specialist — creates comprehensive brand documentation covering strategy, visual identity (logo, color, typography, imagery), voice/tone, and usage guidelines."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - brand-designer
 org:

@@ -1,6 +1,6 @@
 # Installing the profiles into a Hermes instance
 
-This guide lists what each profile adds to a Hermes instance and how to add all of them, or a chosen few, with `scripts/install_profiles.sh`. It works the same for a native install and for Hermes in a container, because the script asks Hermes where its profiles live.
+This guide lists what each profile adds to a Hermes instance and how to add all of them, or a chosen few, with `scripts/install_profiles.sh`. The installer also sets the instance up so the profiles work as one organization on the Kanban board ([Org workflow](#org-workflow)). It works the same for a native install and for Hermes in a container, because the script asks Hermes where its profiles live.
 
 **Tested with:** on 2026-12-04, with the installer run under `dash`.
 
@@ -9,17 +9,30 @@ This guide lists what each profile adds to a Hermes instance and how to add all 
 
 A chat was run for one profile only, and `--model-from` with a profile other than `default` was not run.
 
+The org workflow was tested on 2026-12-05 with Hermes Agent v0.23.6 on macOS, in a separate empty Hermes home, with `ceo`, `cto`, `technical-architect` and `security-engineer` on `claude-haiku-5-5`. `org-setup` and `check` passed, and:
+
+- **A card for the CTO:** the CTO split it into cards for technical-architect and security-engineer, waited on them, and combined their results. Every pyramid path in the handoffs still existed afterwards.
+- **An unassigned card:** it went to the CEO. The CEO asked for the missing decisions with options and blocked the card with `needs_input`.
+- **Human channels:** the plugin subscribed the CEO's human channel when the CEO claimed a card, before its worker ran.
+
+Not tested:
+
+- The test ran the dispatcher with `hermes kanban dispatch` on a timer, because a second gateway would not start on a machine whose own gateway was running.
+- No message was actually delivered to a chat platform.
+- A manager prompted in a gateway or TUI chat was not tested.
+- Nothing was tested in Docker.
+
 ## What each profile adds to the instance
 
 Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/` on a native install. Installing a profile from this repo means creating that directory with Hermes and then adding three things from `profiles/<name>/`:
 
 | From this repo | Goes to | What Hermes does with it |
 |---|---|---|
-| `SOUL.md` | `<profile dir>/SOUL.md` | Loads it as the profile's identity at the start of every session. |
+| `SOUL.md` | `<profile dir>/SOUL.md` | Loads it as the profile's identity at the start of every session. It ends with the profile's generated **Org Position**: manager, reports, escalation path and who it may assign cards to. |
 | `skills/` (every entry) | `<profile dir>/skills/` | Lists each skill for the agent, which loads one with `skill_view('<skill>')`. A category directory such as `architecture/` is copied whole. |
 | `profile.yaml` | `<profile dir>/profile.yaml` | Reads `description`, which the Kanban decomposer uses to route tasks by role. Hermes ignores the `skills:` and `org:` blocks. |
 
-For all 42 profiles this is 42 profile directories and 119 skill directories, about 12 MB.
+Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 42 profiles this is 42 profile directories and 161 skill directories.
 
 `hermes profile create` adds the rest of the directory itself: an empty `.env`, the session database, and folders for memories, sessions, logs and cron jobs.
 
@@ -35,7 +48,7 @@ These files in `profiles/<name>/` are for people and for coding agents working i
 Two consequences:
 
 - The **Loading Order** and **Trigger Patterns** in a profile's `AGENTS.md` do not reach the installed agent. It still sees its skills by name and description, and each `SOUL.md` states the output contract.
-- The **Org Position** section (who the profile reports to and works with) does not reach the installed agent either. Whether to carry that into the instance is an open question; see [Open questions](#open-questions).
+- The org position does reach the installed agent, through the generated section at the end of `SOUL.md`.
 
 ## What the instance must supply
 
@@ -109,7 +122,7 @@ hermes -p ceo chat -q "In one line, what is your role? Then list the skills you 
 
 Run the chat from a directory that is not a git checkout, so no project `AGENTS.md` is loaded.
 
-Expected: `check` ends with `0 problems`, the skills list shows the profile's skills from this repo plus `hermes-agent`, and the reply describes the profile's role.
+Expected: `check` ends with `0 problems` (it also checks the org setup), the skills list shows the profile's skills from this repo plus `hermes-agent`, and the reply describes the profile's role.
 
 If the reply is "Hermes is not connected to any AI provider yet", or says the provider rejected the API key (HTTP 401), the profile cannot read the key the default profile uses. Remove the test profile and install it again with the default profile's credentials, then use the same option in Step 4:
 
@@ -127,6 +140,66 @@ hermes profile list
 ```
 
 The install is safe to run again: it skips every profile that already exists. It exits with status 1 if any profile failed.
+
+## Org workflow
+
+`install` ends by running `org-setup`, which configures the instance so the profiles work as one organization. Run it on its own with `scripts/install_profiles.sh org-setup`; it is safe to run again. `--no-org-setup` skips it during `install`.
+
+### What it changes
+
+| Change | Why |
+|---|---|
+| Creates the shared work directory (default `<Hermes home>/org-work`, or `--workdir <absolute path>`) and writes its path to `<profile dir>/org-workdir` in every installed profile | Profiles write their artifact pyramids there. A card's own scratch workspace is deleted when the card completes, which would break the paths profiles hand to each other. |
+| `hermes kanban init`, and sets the default board's work directory to the same path | Creates the board. Cards created with workspace kind `dir` then work in the shared directory. |
+| `kanban.auto_decompose false` | Hermes' built-in decomposer routes triage cards by description and ignores the org chart. The managers split work instead. |
+| `kanban.default_assignee ceo`, `kanban.orchestrator_profile ceo` | Work without an owner goes to the CEO, the top of the chart. |
+| `hermes -p <name> tools enable kanban` for each profile in `scripts/org-managers.txt`, on each platform in `--platforms` (default `cli`) | A manager prompted in a chat can then create cards. Profiles started by the dispatcher for a card get the Kanban tools automatically. |
+| Installs the `org-human-channels` plugin from `plugins/` into `<Hermes home>/plugins/` and enables it | When a profile with a `human-channels.txt` claims a card, the plugin subscribes those chats to the card before the profile starts. A Kanban worker cannot subscribe chats itself. |
+| Writes `--human-channel` values to `<ceo profile dir>/human-channels.txt` | The chats where the CEO reaches the people who run Hermes. |
+
+`scripts/org-managers.txt` is generated from the org chart: every profile with direct reports or staff, plus the orchestrator.
+
+Add each gateway platform people use to prompt the managers, for example `--platforms "cli telegram"`. Each platform has its own toolset selection in Hermes.
+
+### How the profiles work together
+
+Every profile loads the `org-workflow` skill at the start of a prompt or card, and its Org Position says which loop to follow.
+
+- **Managers** split the work into what is theirs and what belongs to their reports or dotted-line peers. They create one card per part, link their own card behind those cards, and block on the dependency. When every card is done, Hermes starts the manager again with the results. It combines them, writes its own pyramid and completes its card, which in turn wakes whoever was waiting on it.
+- **Contributors** do the work and complete the card with the path to their pyramid. Work that is not theirs is completed with `status: returned`, so the manager can route it again.
+- **A chat prompt** that needs other profiles becomes a root card assigned to the profile that was prompted. A gateway, TUI or Desktop chat that creates a card is sent its completion. A classic CLI chat is not, so follow the card with `hermes kanban show <id>`.
+
+### Human channels
+
+The CEO asks people when no profile clearly owns the work, or when a decision belongs to the principal: it writes the question and options on its card and blocks the card with `needs_input`.
+
+The `org-human-channels` plugin has already subscribed the human channels to every card the CEO claims, so the gateway sends those chats both the question and, for every card that reaches the CEO, the final result. Restart the gateway after installing or updating the plugin.
+
+Give one `--human-channel` per chat, as `"<platform> <chat id> [<thread id>|-] [dm|group|channel|thread]"`:
+
+```sh
+scripts/install_profiles.sh org-setup --only ceo \
+  --human-channel "telegram 123456789" \
+  --human-channel "slack C0123456789 - channel"
+```
+
+Each run with `--human-channel` replaces the CEO's list. The platform must be connected to the instance's gateway; see each platform's Hermes setup guide. To answer a blocked card, a person comments and unblocks it:
+
+- from a gateway chat: `/kanban comment <id> <answer>`, then `/kanban unblock <id>`;
+- from a shell: `hermes kanban comment <id> "<answer>"`, then `hermes kanban unblock <id>`;
+- or from the Kanban dashboard.
+
+Without human channels, escalations show only on the board and the dashboard.
+
+### The gateway must run
+
+The Kanban dispatcher runs inside the gateway. Without a running gateway, cards stay in `ready` and nothing is worked. The gateway also runs the notifier that sends messages to the human channels, for the platforms connected to it. Check it with `hermes gateway status`, and start it as the deployment's own docs describe.
+
+### Give work to the org
+
+- **Assign a card to an entry point:** `hermes kanban create "<outcome>" --assignee cto --body "<request>"`. The "Where to start" table in `ORG-CHART.md` suggests the profile.
+- **Leave it unassigned:** it goes to the CEO.
+- **Prompt a manager in a chat:** it creates the root card itself.
 
 ## Model options
 
@@ -147,7 +220,7 @@ To change the model of a profile that is already installed, use `hermes -p <name
 
 ## What the installer runs
 
-For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:
+For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. Then it runs `org-setup` ([Org workflow](#org-workflow)). It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:
 
 - `--no-credentials`: without it, Hermes copies the API keys in the default profile's `.env` and its model settings into each new profile. With it, the profile gets an empty `.env` and still uses the default profile's logins. `--with-credentials` drops this flag.
 - `--no-skills`: without it, Hermes seeds its full set of bundled skills into the profile. With it, the profile has only the skills from this repo plus the built-in `hermes-agent` skill, and Hermes updates do not add more.
@@ -167,6 +240,7 @@ scripts/install_profiles.sh check
 - It does not copy `profile.yaml` again, because Hermes stores its own data in that file after install (for example a display name). If a description changed, set it with `hermes profile describe <name> --text "<new description>"`.
 - It does not remove a skill that a profile no longer bundles. Delete `<profile dir>/skills/<skill>` by hand.
 - A profile added to the repo since the last install shows as `not installed`; run `install` to add it.
+- When the org chart changed (a new profile, or a manager gaining its first report), run `org-setup` again so new managers get the Kanban tools.
 
 ## Remove
 
@@ -178,5 +252,5 @@ This deletes the profile directory, including its memories and sessions. Hermes 
 
 ## Open questions
 
-- **Org chart and loading order.** Nothing installed tells a profile who it reports to, who it works with, or the order to load its skills in. Options are to add that text to each `SOUL.md`, or to generate it into a skill each profile bundles.
+- **Loading order.** The skill loading order in each profile's `AGENTS.md` does not reach the installed agent. The org position does, through `SOUL.md`.
 - **Profile distributions.** Hermes can install and update a profile with `hermes profile install <directory>` when the directory has a `distribution.yaml`. Adding one per profile would give `hermes profile update`, but that install does not copy `profile.yaml` (so no description), and it seeds bundled skills unless the profile is set to opt out.

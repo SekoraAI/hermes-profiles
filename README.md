@@ -54,6 +54,7 @@ hermes-profiles/
 │   ├── operational-design/
 │   ├── orchestration-methodology/
 │   ├── org-design/
+│   ├── org-workflow/
 │   ├── platform-engineering/
 │   ├── product-methodology/
 │   ├── product-strategy/
@@ -135,7 +136,7 @@ and the validator fails when a copy differs from the shared version.
 
 ## Org Chart
 
-[`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task. Its charts and roster are generated from the `org:` block in each profile's `profile.yaml` by `scripts/sync_org.py`, which also writes [`ORG-CHART.yaml`](ORG-CHART.yaml), the same org as structured data for AI agents.
+[`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task. Its charts and roster are generated from the `org:` block in each profile's `profile.yaml` by `scripts/sync_org.py`, which also writes [`ORG-CHART.yaml`](ORG-CHART.yaml), the same org as structured data for AI agents, and an Org Position section at the end of every `SOUL.md`. On a Hermes instance the profiles follow the chart: managers split work into Kanban cards for their reports, wait for the results and report back, using the shared `org-workflow` skill. `scripts/install_profiles.sh` sets this up; see [INSTALL.md](INSTALL.md#org-workflow).
 
 ## Using a Profile
 

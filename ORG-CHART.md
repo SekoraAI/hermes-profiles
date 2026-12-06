@@ -1,6 +1,6 @@
 # Org Chart
 
-This file shows how the Hermes profiles in this repo fit together as one organization. It is a **logical** org chart. Hermes does not enforce a hierarchy, and every profile can be run on its own. The chart says:
+This file shows how the Hermes profiles in this repo fit together as one organization. Hermes does not enforce a hierarchy, and every profile can be run on its own, but on an instance set up with `scripts/install_profiles.sh` the profiles follow this chart when they hand work to each other (see [How work flows on an instance](#how-work-flows-on-an-instance)). The chart says:
 
 - **who owns which domain** (solid lines: the reporting line, or who a mandate comes from), and
 - **who hands work to whom** (dotted lines: handoffs, consults and quality gates).
@@ -480,6 +480,39 @@ flowchart LR
     VER -->|pass| PE
     VER -->|pass| PUB(["publish"])
     VER -->|fail| SDD
+```
+
+## How work flows on an instance
+
+On an instance set up with `scripts/install_profiles.sh` (see [INSTALL.md](INSTALL.md#org-workflow)), the chart becomes the routing rule for Hermes Kanban cards:
+
+- **Each profile knows its position.** Every `SOUL.md` ends with a generated **Org Position** section: who the profile reports to, its escalation path, its direct reports and the profiles it may assign cards to.
+- **Managers split, wait and combine.** A profile with reports (the CEO, the executives, the team leads, the chief of staff and the orchestrator) follows the manager loop of the `org-workflow` skill:
+  - it does the parts only its role can do;
+  - it assigns the rest as cards to its reports or dotted-line peers;
+  - it waits for their results, combines them and completes its own card.
+- **Contributors do the work.** A profile without reports does its own work and completes the card with its pyramid path. Work that is not its own goes back to the sender.
+- **Results flow back up.** Completing a card wakes the card that waits on it, all the way up to the root card. A chat that created the root card is sent the result.
+- **Unclear work goes to the CEO, then to people.** Unassigned cards go to the CEO. When no profile clearly owns the work, or the decision belongs to the principal, the CEO asks the people who run Hermes through the human channels set at install time.
+
+```mermaid
+sequenceDiagram
+    participant H as Human or chat
+    participant CEO as ceo
+    participant CTO as cto
+    participant TA as technical-architect
+    participant SE as security-engineer
+    H->>CEO: card (or unassigned card)
+    CEO->>CTO: card: technical part
+    Note over CEO: links own card behind the child, blocks on dependency
+    CTO->>TA: card
+    CTO->>SE: card
+    Note over CTO: waits on both
+    TA-->>CTO: complete: pyramid path
+    SE-->>CTO: complete: pyramid path
+    CTO-->>CEO: complete: combined pyramid
+    CEO-->>H: complete: answer (chat and human channels notified)
+    CEO--)H: if unclear: block needs_input, ask on human channels
 ```
 
 ## Roster

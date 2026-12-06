@@ -2,6 +2,7 @@ description: >-
   CEO — translates vision into strategy. Receives high-level objectives, decomposes them into domain-specific mandates for the executive team (CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO), and makes final calls on strategic trade-offs. Optimizes for long-term value creation, strategic coherence, and competitive positioning.
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - executive-methodology
     - strategy-frameworks

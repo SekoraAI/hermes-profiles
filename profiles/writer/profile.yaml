@@ -1,6 +1,7 @@
 description: "Drafts articles, blog posts, documentation, and long-form content. Owns structure, voice, and narrative flow."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - editorial-methodology
 org:

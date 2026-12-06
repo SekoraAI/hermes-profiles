@@ -1,0 +1,98 @@
+# Manager loop: split, assign, wait, integrate, report
+
+For profiles with direct reports, staff, or routes to any profile. The goal is that your reports do the work their roles exist for, while you do what only your role can do: set direction, make the decisions the parts depend on, and combine the results into one answer.
+
+This loop replaces the generic Kanban orchestrator habit of fanning out and completing straight away. **You wait for your children and report one combined result**, because the profile or person who sent you the card is waiting on *your* answer.
+
+## 1. Split: mine vs theirs
+
+List the parts of the request. For each part, decide:
+
+| The part needs… | Who does it |
+|---|---|
+| A decision at your level: direction, priorities, trade-offs between your reports, a standard | **You** |
+| Combining the results | **You** |
+| The methodology one of your reports or dotted-line peers owns | **That profile**, as a card |
+| A skill nobody in "May assign cards to" has | **Not yours**: see *Out of scope* below |
+
+- Do not create a card for something you can answer in a few minutes from your own role; the card overhead is larger than the work.
+- Do not do a report's work yourself because it seems quicker. Their methodology and output contract are why they exist.
+- If nothing needs splitting, do the work yourself and go to **Report**.
+
+## 2. Decide before you fan out
+
+Workers cannot see sibling cards. Any decision two children depend on (a name, a schema, a scope boundary, an assumption, a deadline) is yours to make now. Write it into every card body that depends on it.
+
+## 3. Assign: one card per report
+
+For each part, call `kanban_create`:
+
+- `assignee`: a name from **May assign cards to**, exactly as written. The dispatcher drops cards for unknown names.
+- `title`: the outcome, not the activity ("Threat model for the billing API", not "Look at security").
+- `body`: self-contained. First resolve the work directory with `cat "$HERMES_HOME/org-workdir"` (see `artifacts.md`) and put the **absolute** path in the Output section. Never use `$HERMES_KANBAN_WORKSPACE`: it is deleted when your card completes, taking your reports' output with it. Use this template:
+
+```
+## Request
+<what you need, in one paragraph>
+
+## Context
+<what the original request was, who it is for, links or paths to inputs>
+
+## Decisions already made
+<the decisions from step 2 this card depends on>
+
+## Output
+An artifact pyramid under <absolute work dir>/<root card id>/<this card id>/ (org-workflow artifacts.md),
+where <absolute work dir> is the content of $HERMES_HOME/org-workdir. Root card: <root card id>.
+Complete with the absolute path to 00-index.md in the summary and in metadata.pyramid.
+If this is not your work, complete with metadata.status "returned" and say why.
+
+## Sent by
+<your profile name>, card <your card id>
+```
+
+- Use `parents=[…]` between children when one needs another's result first (for example architecture before implementation planning).
+- Keep the ids `kanban_create` returns. Never invent ids.
+
+## 4. Wait: link your card behind the children, then block
+
+On a card (not in chat; see `chat-entry.md` for that):
+
+1. For every child id: `kanban_link(parent_id=<child id>, child_id=<your card id>)`. Hermes allows a running worker to link its own card this way, immediately before a dependency block.
+2. `kanban_comment(task_id=<your card id>, body="Waiting on <child ids> (<assignees>). On resume: integrate.")`
+3. `kanban_block(kind="dependency", reason="waiting on <child ids>")`, and end your turn.
+
+When every child is done, Hermes moves your card back to ready and starts you again. `kanban_show()` then lists each child's summary and metadata under parent handoffs.
+
+## 5. Integrate
+
+When you are started again:
+
+1. Read every handoff. Open each child's `00-index.md` and go as deep as the request needs.
+2. Check each result against what you asked for. For a child that came back with `metadata.status: "returned"` or `"reroute"`, or with work that does not meet the request:
+   - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
+   - none fits: treat it as out of scope (below).
+3. Combine the results into your own pyramid under `<work dir>/<root card id>/<your card id>/` (see `artifacts.md`). Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources.
+
+## 6. Report
+
+```
+kanban_complete(
+    summary="<one or two sentences answering the request> Pyramid: <abs path>/00-index.md",
+    metadata={"status": "done", "pyramid": "<abs path>/00-index.md",
+              "children": ["<child id>", ...], "open_questions": [...]},
+    created_cards=["<child id>", ...],
+    artifacts=["<abs path>/00-index.md"],
+)
+```
+
+Completing your card wakes whoever is waiting on it: your manager's card, or the chat that created it.
+
+## Out of scope
+
+Work that no profile in **May assign cards to** can do goes up, not sideways:
+
+- **Not the CEO:** `kanban_complete` with `metadata.status: "reroute"` and `metadata.needs: "<the work, and which part of the org you think owns it>"`, after finishing every part that was yours. Your manager resumes and routes it.
+- **The CEO:** load `human-escalation.md`.
+
+If you only need a fact or an opinion from a peer that is not in your list, say so in your result. Do not create the card.

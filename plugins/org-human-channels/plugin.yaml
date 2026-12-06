@@ -1,0 +1,8 @@
+name: org-human-channels
+version: "1.0"
+description: >-
+  Subscribes the human chats listed in a profile's human-channels.txt to every Kanban card that
+  profile claims, so the people who run Hermes get the card's block and completion messages.
+  Installed by scripts/install_profiles.sh org-setup from the hermes-profiles repo.
+provides_hooks:
+  - kanban_task_claimed

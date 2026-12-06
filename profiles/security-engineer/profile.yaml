@@ -1,6 +1,7 @@
 description: "Security engineer — threat modeling, vulnerability assessment, security architecture review, and penetration testing methodology. Evaluates systems for weaknesses across code, infrastructure, dependencies, and operations. Grounded in OWASP, CWE, and STRIDE frameworks."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - security-audit-methodology
 org:

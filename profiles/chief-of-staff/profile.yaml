@@ -6,6 +6,7 @@ description: >-
   not for owning any single domain.
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - executive-methodology
     - chief-of-staff-methodology

@@ -1,6 +1,7 @@
 description: "Open source contributor — follows CONTRIBUTING.md-first protocol, handles cross-fork PRs, manages the release lifecycle (versioning, CHANGELOG, tagging, publishing), and follows project norms for bug reports, feature requests, and code contributions."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - opensource-contributions
 org:

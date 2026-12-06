@@ -15,6 +15,9 @@ how_to_use:
   a name, `sends` is what this profile hands to that peer and `receives` is what it gets back.'
 - role is one of ceo, staff, executive, team-lead or specialist. Staff roles coordinate but manage no
   one's work; a profile with routes_to_any may route work to any profile.
+- 'may_assign_to lists the only profiles a profile may assign Kanban cards to: its direct reports, its
+  staff and its dotted-line peers. A profile without it does its own work and returns work that is not
+  its own to whoever sent it. The org-workflow skill describes the loop.'
 - Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff passes
   that path, not a summary.
 principal:
@@ -169,6 +172,17 @@ profiles:
     staff:
     - chief-of-staff
     - orchestrator
+    may_assign_to:
+    - cfo
+    - chief-of-staff
+    - chro
+    - clo
+    - cmo
+    - coo
+    - cpo
+    - cro
+    - cto
+    - orchestrator
   chief-of-staff:
     description: Chief of Staff — amplifies the leader's capacity by managing their information flow,
       calendar, decision pipeline, and cross-functional coordination. Provides gatekeeping and triage,
@@ -191,6 +205,16 @@ profiles:
     - profile: coo
     - profile: chro
     - profile: orchestrator
+    may_assign_to:
+    - curator
+    - researcher
+    - wonderer
+    - cto
+    - cpo
+    - cfo
+    - coo
+    - chro
+    - orchestrator
     serves_principal_directly: true
   orchestrator:
     description: Orchestrator — decomposes complex questions into specialist workflows, routes work to
@@ -210,6 +234,47 @@ profiles:
     - profile: kanban-strategist
     - profile: researcher
     - profile: spec-driven-development
+    may_assign_to:
+    - chief-of-staff
+    - curator
+    - researcher
+    - wonderer
+    - cfo
+    - chro
+    - clo
+    - cmo
+    - brand-designer
+    - seo-specialist
+    - editor
+    - copy-editor
+    - writer
+    - coo
+    - kanban-strategist
+    - verifier
+    - cpo
+    - product-manager
+    - ux-designer
+    - cro
+    - account-executive
+    - customer-success-manager
+    - cto
+    - technical-architect
+    - implementation-planner
+    - data-architect
+    - data-engineer
+    - data-scientist
+    - ml-engineer
+    - spec-driven-development
+    - backend-engineer
+    - debugger
+    - frontend-engineer
+    - oss-contributor
+    - technical-writer
+    - platform-engineer
+    - site-reliability-engineer
+    - qa-engineer
+    - reviewer
+    - security-engineer
     serves_principal_directly: true
   curator:
     description: Knowledge curator — manages notes, creates and cross-links atomic content, ingests sources,
@@ -383,6 +448,14 @@ profiles:
     - profile: account-executive
       handoffs:
       - sends: positioning, battle cards
+    may_assign_to:
+    - brand-designer
+    - editor
+    - seo-specialist
+    - cpo
+    - cfo
+    - cro
+    - account-executive
   brand-designer:
     description: Brand identity specialist — creates comprehensive brand documentation covering strategy,
       visual identity (logo, color, typography, imagery), voice/tone, and usage guidelines.
@@ -441,6 +514,12 @@ profiles:
     - profile: seo-specialist
     - profile: technical-writer
     - profile: wonderer
+    may_assign_to:
+    - copy-editor
+    - writer
+    - seo-specialist
+    - technical-writer
+    - wonderer
   copy-editor:
     description: Line-level editor — grammar, punctuation, consistency, style guide enforcement, and proofreading.
       Sits after editor (structure) and before verifier (publication gate).
@@ -523,6 +602,16 @@ profiles:
     - profile: customer-success-manager
       handoffs:
       - receives: onboarding, support workflows
+    may_assign_to:
+    - kanban-strategist
+    - verifier
+    - cto
+    - cfo
+    - product-manager
+    - site-reliability-engineer
+    - chief-of-staff
+    - cro
+    - customer-success-manager
   kanban-strategist:
     description: Kanban flow strategist — diagnoses flow problems, designs board configurations, calibrates
       WIP limits, and sets up multi-portfolio operating models. Hermes-specific (uses Hermes kanban).
@@ -592,6 +681,18 @@ profiles:
       handoffs:
       - receives: win/loss, customer feedback
     - profile: data-scientist
+    may_assign_to:
+    - product-manager
+    - ux-designer
+    - cmo
+    - cfo
+    - cto
+    - technical-architect
+    - chief-of-staff
+    - chro
+    - clo
+    - cro
+    - data-scientist
   product-manager:
     description: Writes specs, manages roadmaps, and aligns teams — translates customer needs into prioritized
       deliverables. Skilled at stakeholder communication, prioritization frameworks (RICE, MoSCoW, Opportunity
@@ -670,6 +771,14 @@ profiles:
     - profile: cmo
       handoffs:
       - receives: pipeline targets
+    may_assign_to:
+    - account-executive
+    - customer-success-manager
+    - cfo
+    - cpo
+    - coo
+    - clo
+    - cmo
   account-executive:
     description: Owns new business deals from qualified opportunity to signed contract — account research,
       discovery, MEDDICC qualification, mutual action plans, proposals, SOWs and business cases, objection
@@ -760,6 +869,22 @@ profiles:
     - profile: cpo
       handoffs:
       - receives: roadmap bets
+    may_assign_to:
+    - data-architect
+    - oss-contributor
+    - platform-engineer
+    - qa-engineer
+    - reviewer
+    - security-engineer
+    - site-reliability-engineer
+    - spec-driven-development
+    - technical-architect
+    - technical-writer
+    - cfo
+    - chief-of-staff
+    - clo
+    - coo
+    - cpo
   technical-architect:
     description: Systems architect — designs service boundaries, API contracts, deployment topology, and
       operational infrastructure. Covers scaling characteristics, failure modes, observability, and security
@@ -791,6 +916,14 @@ profiles:
       handoffs:
       - receives: threat model
     - profile: site-reliability-engineer
+    may_assign_to:
+    - implementation-planner
+    - platform-engineer
+    - cpo
+    - data-architect
+    - product-manager
+    - security-engineer
+    - site-reliability-engineer
   implementation-planner:
     description: Implementation planner — maps work breakdown structures, identifies dependency chains,
       analyzes critical paths, sequences build phases, and produces milestone plans with risk buffers
@@ -838,6 +971,15 @@ profiles:
     - profile: platform-engineer
     - profile: product-manager
     - profile: site-reliability-engineer
+    may_assign_to:
+    - data-engineer
+    - data-scientist
+    - ml-engineer
+    - technical-architect
+    - implementation-planner
+    - platform-engineer
+    - product-manager
+    - site-reliability-engineer
   data-engineer:
     description: Data engineer — database operations (relational, vector, graph, time-series), ETL/ELT
       pipeline design with dbt, analytical SQL patterns, schema migrations, data quality monitoring, and
@@ -925,6 +1067,15 @@ profiles:
     - profile: verifier
       handoffs:
       - receives: gate
+    may_assign_to:
+    - backend-engineer
+    - debugger
+    - frontend-engineer
+    - orchestrator
+    - implementation-planner
+    - product-manager
+    - reviewer
+    - verifier
   backend-engineer:
     description: Backend engineer — implements API endpoints (REST/gRPC/GraphQL), service logic, database
       access patterns, integration code, and service-level observability. Translates architecture designs

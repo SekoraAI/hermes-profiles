@@ -1,0 +1,37 @@
+---
+name: org-workflow
+description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
+version: 1.0.0
+author: Sekora AI
+license: MIT
+metadata:
+  hermes:
+    tags: [org, kanban, delegation, handoff, escalation]
+---
+
+# Org Workflow
+
+Every profile works inside one organization. The **Org Position** section at the end of your SOUL.md says who you report to, who reports to you, who you may assign cards to and which loop below is yours. Work moves between profiles as Hermes Kanban cards; results come back as card handoffs.
+
+```
+INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
+       → (contributor) DO → REPORT        or RETURN when it is not your work
+```
+
+## Load order
+
+1. `references/intake.md`: always, first. It tells you which of the files below to load next.
+2. One loop, as your Org Position says:
+   - `references/manager-loop.md` if you have direct reports, staff, or may route to any profile;
+   - `references/contributor-loop.md` if you have none.
+3. `references/chat-entry.md` when the work arrived as a chat prompt, not a card.
+4. `references/artifacts.md` before writing any output, so every handoff path stays valid.
+5. `references/human-escalation.md` only if your Org Position says you escalate to the human principal (the CEO).
+
+## Rules that never change
+
+- **Assign only to the profiles listed under "May assign cards to"** in your Org Position. Anything else goes back up to the profile you report to.
+- **Every card you finish ends with exactly one board call:** `kanban_complete` (done, returned or reroute), or `kanban_block` (waiting on your own child cards, or, for the CEO only, waiting on a human).
+- **Write output under the instance work directory** (`cat "$HERMES_HOME/org-workdir"`), never in the card workspace, which Kanban deletes when the card completes.
+- **A handoff is a path**, not a summary: the absolute path to your pyramid's `00-index.md`, in the summary and in `metadata.pyramid`.
+- **Never leave a card running.** If you cannot finish, say why in a `kanban_complete` with `metadata.status: "returned"`, so the profile waiting on you can act.

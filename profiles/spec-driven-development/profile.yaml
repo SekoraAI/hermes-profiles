@@ -2,6 +2,7 @@ description: "Spec-Driven Development specialist — authors formal specificatio
 description_auto: false
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - sdd-authoring
     - sdd-work-decomposition

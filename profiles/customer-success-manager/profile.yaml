@@ -1,6 +1,7 @@
 description: "Owns the customer relationship after the sale for SaaS and services accounts — onboarding and success plans, adoption and value reviews, health scoring and save plans, renewal runway, escalation communication, and voice of the customer. Gets customers to the outcome they paid for and proves it."
 skills:
   required:
+    - org-workflow
     - artifact-pyramids
     - customer-success-methodology
 org:
