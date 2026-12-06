@@ -23,6 +23,17 @@ The **Org Position** section at the end of your SOUL.md gives:
 - **Manager** (you have reports, staff, or route to any profile): load `manager-loop.md`. You still do the parts that are yours; the loop is about deciding which parts those are.
 - **Individual contributor**: load `contributor-loop.md`.
 
-## 4. The work-directory convention
+## 4. Create your output directory now, before any other work
 
-Before writing anything, load `artifacts.md`. Kanban deletes a card's scratch workspace when the card completes, so output written there disappears before anyone reads it. Pyramids go to the instance work directory named in `$HERMES_HOME/org-workdir`.
+Your current directory on a card is the card's scratch workspace, which Kanban **deletes when the card completes**. Anything written there with a relative path is lost, and every path you hand on breaks. So, as your first terminal command on every card (also when you are started again on a card you were waiting on):
+
+```sh
+work=$(cat "$HERMES_HOME/org-workdir" 2>/dev/null || echo "$HERMES_HOME/work")
+out="$work/<root card id>/<your card id>"; mkdir -p "$out" && echo "$out"
+```
+
+- `<your card id>` is `$HERMES_KANBAN_TASK`. `<root card id>` is the one named in the card body's **Output** section; if the card has none (a person or a chat created it), it is your own card id.
+- The printed absolute path is **your output directory**. Write every file with an absolute path that starts with it, and never with a relative path.
+- In chat (no card), use `$work/chat/<yyyy-mm-dd>-<short slug>` instead.
+
+`artifacts.md` has the rest: what goes in the directory and the check to run before you report.

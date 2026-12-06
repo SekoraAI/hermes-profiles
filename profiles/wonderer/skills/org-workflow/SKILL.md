@@ -1,7 +1,7 @@
 ---
 name: org-workflow
 description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
-version: 1.0.0
+version: 1.2.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -32,6 +32,6 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 
 - **Assign only to the profiles listed under "May assign cards to"** in your Org Position. Anything else goes back up to the profile you report to.
 - **Every card you finish ends with exactly one board call:** `kanban_complete` (done, returned or reroute), or `kanban_block` (waiting on your own child cards, or, for the CEO only, waiting on a human).
-- **Write output under the instance work directory** (`cat "$HERMES_HOME/org-workdir"`), never in the card workspace, which Kanban deletes when the card completes.
+- **Create your output directory first and write only there**, with absolute paths (`intake.md`, step 4): `<work dir>/<root card id>/<your card id>/`, where the work dir is `cat "$HERMES_HOME/org-workdir"`. Your current directory is the card workspace, which Kanban deletes when the card completes. Run the check in `artifacts.md` before you report.
 - **A handoff is a path**, not a summary: the absolute path to your pyramid's `00-index.md`, in the summary and in `metadata.pyramid`.
 - **Never leave a card running.** If you cannot finish, say why in a `kanban_complete` with `metadata.status: "returned"`, so the profile waiting on you can act.

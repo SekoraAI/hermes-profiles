@@ -293,9 +293,11 @@ class Org:
             f"- **Reports to:** {self.boss_text(p)}" + (" (staff role, not a line manager)" if o.get("staff") else ""),
             "- **Escalation path:** " + " → ".join(ref(n) for n in self.chain(p)),
             "- **Where output goes:** the instance work directory, `$(cat \"$HERMES_HOME/org-workdir\")`, as "
-            "`<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Never the card workspace "
-            "(`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it when the card completes, and every path you hand on "
-            "breaks.",
+            "`<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your "
+            "first command on every card, including when you resume one, and write every file with an absolute path "
+            "inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it "
+            "when the card completes, and every path you hand on breaks. Before `kanban_complete`, check that "
+            "`00-index.md` and the files it links to are in the work directory.",
         ]
         if p == self.ceo:
             lines.append("- **Mode:** manager, and the top of the org. Follow `org-workflow` manager-loop; unassigned "

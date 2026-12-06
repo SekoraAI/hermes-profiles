@@ -19,6 +19,8 @@ Compare the request with your role (SOUL.md) and your skills.
 
 ## 3. Report
 
+First run the check in `artifacts.md` ("Check before you report") on your output directory. Then complete, always with `metadata.status` and `metadata.pyramid`:
+
 ```
 kanban_complete(
     summary="<the answer in one or two sentences> Pyramid: <abs path>/00-index.md",

@@ -51,16 +51,19 @@ If this is not your work, complete with metadata.status "returned" and say why.
 <your profile name>, card <your card id>
 ```
 
-- Use `parents=[…]` between children when one needs another's result first (for example architecture before implementation planning).
+- **Never put your own card id in `parents`.** `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`.
+- Use `parents=[…]` only between your children, when one needs another's result first (for example architecture before implementation planning). For independent children, leave `parents` out.
 - Keep the ids `kanban_create` returns. Never invent ids.
 
 ## 4. Wait: link your card behind the children, then block
 
 On a card (not in chat; see `chat-entry.md` for that):
 
-1. For every child id: `kanban_link(parent_id=<child id>, child_id=<your card id>)`. Hermes allows a running worker to link its own card this way, immediately before a dependency block.
+1. For every child id: `kanban_link(parent_id=<child id>, child_id=<your card id>)`. The child is the parent here, because your card waits for it. Hermes allows a running worker to link its own card this way, immediately before a dependency block. Check with `kanban_show()`: your card lists the children under parents, and no child lists your card as its parent.
 2. `kanban_comment(task_id=<your card id>, body="Waiting on <child ids> (<assignees>). On resume: integrate.")`
 3. `kanban_block(kind="dependency", reason="waiting on <child ids>")`, and end your turn.
+
+Use `kind="dependency"`, never `needs_input`, for this wait: a `needs_input` block waits for a human and is not woken by your children. Hermes turns a `dependency` block on a card with no open parents into `needs_input`, so the links in step 1 must be in place first. If a child was created with your card in `parents`, you cannot remove that link: create a replacement card for it without `parents`, link it as in step 1, and add a `kanban_comment` naming the wrong card so a person can archive it. Then block.
 
 When every child is done, Hermes moves your card back to ready and starts you again. `kanban_show()` then lists each child's summary and metadata under parent handoffs.
 
@@ -72,9 +75,12 @@ When you are started again:
 2. Check each result against what you asked for. For a child that came back with `metadata.status: "returned"` or `"reroute"`, or with work that does not meet the request:
    - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
    - none fits: treat it as out of scope (below).
-3. Combine the results into your own pyramid under `<work dir>/<root card id>/<your card id>/` (see `artifacts.md`). Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources.
+3. Make sure your output directory exists in this new run: run the command in `intake.md` step 4 again (it is the same path as before). You are in a fresh scratch workspace.
+4. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by absolute path.
 
 ## 6. Report
+
+First run the check in `artifacts.md` ("Check before you report") on your output directory. Then complete, always with `metadata.status` and `metadata.pyramid`:
 
 ```
 kanban_complete(

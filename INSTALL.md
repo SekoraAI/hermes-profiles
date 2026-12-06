@@ -15,12 +15,18 @@ The org workflow was tested on 2026-12-05 with Hermes Agent v0.23.6 on macOS, in
 - **An unassigned card:** it went to the CEO. The CEO asked for the missing decisions with options and blocked the card with `needs_input`.
 - **Human channels:** the plugin subscribed the CEO's human channel when the CEO claimed a card, before its worker ran.
 
+On 2026-12-06 it was installed in the official Docker image, Hermes Agent v0.23.2, with all 42 profiles on `claude-haiku-4-5` (`install --with-credentials`; `check` reported 0 problems), and the dispatcher running in the gateway. A card for the CTO went through the whole loop in about 10 minutes: two child cards, link and dependency block, promotion when both were done, then a resumed CTO that completed with a combined result. That first run found two problems, fixed in `org-workflow` 1.2.0:
+
+- The CTO wrote its combined pyramid in its scratch workspace, so only the `00-index.md` it passed in `artifacts` survived (Hermes copies those to `kanban/attachments/<card>/`). Each card now creates its output directory as its first command, writes only with absolute paths, and checks the pyramid before it reports.
+- On a second run the CTO created its child cards with its own card in `parents`, which deadlocks: Hermes turned its dependency block into `needs_input`. The manager loop now forbids that, and says how to recover, since workers cannot unlink cards.
+
+With 1.2.0 a third run (card `t_b98ec2ea`, about 9 minutes) worked: correct links, and all three pyramids complete in the work directory. Still open: the CTO linked to its children's pyramids with relative paths one level off, and no card set `metadata.status` or `metadata.pyramid`, both with `claude-haiku-4-5`.
+
 Not tested:
 
-- The test ran the dispatcher with `hermes kanban dispatch` on a timer, because a second gateway would not start on a machine whose own gateway was running.
 - No message was actually delivered to a chat platform.
 - A manager prompted in a gateway or TUI chat was not tested.
-- Nothing was tested in Docker.
+- An unassigned card and the CEO's `needs_input` escalation were not repeated in Docker.
 
 ## What each profile adds to the instance
 
