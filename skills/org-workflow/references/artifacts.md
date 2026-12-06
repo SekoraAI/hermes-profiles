@@ -27,20 +27,28 @@ Create the directory first (`intake.md`, step 4, gives the command) and write ev
 
 ## Check before you report
 
-Run this before `kanban_complete`, with your output directory:
+On an instance set up with the org workflow, `kanban_complete` checks your handoff before it changes the card (the `org-handoff-check` plugin). It refuses the call, with a list of what to fix, when:
 
-```sh
-ls -R "<your output directory>" && test -f "<your output directory>/00-index.md" && echo PYRAMID_OK
-```
+- `metadata` is missing or has no valid `status`;
+- `metadata.pyramid` is missing (for `done`), or is not `<work dir>/<root card id>/<your card id>/00-index.md`, or does not exist;
+- a link in any `.md` file of your pyramid does not resolve;
+- `summary` contains the text of other arguments.
 
-If it does not print `PYRAMID_OK`, or files your `00-index.md` links to are missing, your pyramid is somewhere else (usually the workspace, `pwd`). Move it into the output directory (`mv`) and check again. Never report a path outside the work directory.
+A refusal leaves your card unchanged and still yours. Fix what it lists and call `kanban_complete` again:
+
+- **Not in the work directory, or wrong directory name:** your pyramid is somewhere else, usually the workspace (`pwd`). Move it to your output directory (`mv`).
+- **Broken link:** correct the path. Link to another profile's pyramid by its **absolute** path; relative links between pyramids are easy to get wrong by a directory level.
+
+Never report a path outside the work directory.
 
 ## What to pass on
 
-- In `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`.
-- In `metadata`: always `status` (`"done"`, `"returned"` or `"reroute"`) and `pyramid` (the same absolute path). The profile waiting on you reads these to decide what to do next.
-- In `artifacts`: `00-index.md`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
+Call `kanban_complete` with exactly these arguments:
+
+- `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. Plain text only: no JSON, lists of files or other arguments.
+- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`, nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
+- `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
 
 ## Reading other profiles' output
 
-A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs → summary or metadata). Read `00-index.md` and the L1 summary first, and go deeper only when the request needs it. Never copy a child's files into your pyramid; link to them as sources.
+A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs → `metadata.pyramid`, or the `Pyramid:` path in the summary). Read `00-index.md` and the L1 summary first, and go deeper only when the request needs it. Never copy a child's files into your pyramid; link to them as sources, by absolute path.

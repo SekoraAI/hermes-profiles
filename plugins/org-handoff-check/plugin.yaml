@@ -1,0 +1,9 @@
+name: org-handoff-check
+version: "1.0"
+description: >-
+  Refuses a Kanban worker's kanban_complete until its handoff is usable: metadata with status and
+  the absolute path of a pyramid in the org work directory, under the card's own id, with no broken
+  links. Installed in every profile by scripts/install_profiles.sh org-setup from the
+  hermes-profiles repo.
+provides_hooks:
+  - pre_tool_call

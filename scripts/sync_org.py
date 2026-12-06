@@ -296,8 +296,10 @@ class Org:
             "`<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your "
             "first command on every card, including when you resume one, and write every file with an absolute path "
             "inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it "
-            "when the card completes, and every path you hand on breaks. Before `kanban_complete`, check that "
-            "`00-index.md` and the files it links to are in the work directory.",
+            "when the card completes, and every path you hand on breaks. Complete with "
+            "`metadata={\"status\": \"done\", \"pyramid\": \"<output directory>/00-index.md\"}` as its own argument; "
+            "`kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and "
+            "call it again.",
         ]
         if p == self.ceo:
             lines.append("- **Mode:** manager, and the top of the org. Follow `org-workflow` manager-loop; unassigned "

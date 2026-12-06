@@ -66,6 +66,7 @@ platforms=cli
 channels=""
 ORG_ENTRY=ceo
 PLUGIN=org-human-channels
+CHECK_PLUGIN=org-handoff-check
 NL='
 '
 
@@ -311,6 +312,26 @@ kanban_enabled() {  # profile platform
   "$HERMES" -p "$1" tools list --platform "$2" </dev/null 2>/dev/null | grep -qE "enabled +kanban( |$)"
 }
 
+# Copy a plugin from this repo into a profile's plugins directory and enable it there.
+install_plugin() {  # plugin profile
+  plugin_dest="$(profile_dir "$2")/plugins/$1"
+  if [ "$dry_run" -eq 1 ]; then echo "  would install the $1 plugin to $plugin_dest and enable it"; return 0; fi
+  mkdir -p "$plugin_dest" && cp "$SRC/plugins/$1/plugin.yaml" "$SRC/plugins/$1/__init__.py" "$plugin_dest/" \
+    && "$HERMES" -p "$2" plugins enable "$1" </dev/null >/dev/null 2>&1
+}
+
+# Print each problem with a profile's copy of a plugin; return 1 if there is any.
+plugin_problems() {  # plugin profile
+  plugin_dest="$(profile_dir "$2")/plugins/$1"
+  ok=0
+  for f in plugin.yaml __init__.py; do
+    cmp -s "$SRC/plugins/$1/$f" "$plugin_dest/$f" || { echo "org: plugin $1 is missing or differs in $2: $f"; ok=1; }
+  done
+  "$HERMES" -p "$2" config get plugins.enabled </dev/null 2>/dev/null | grep -q "$1" \
+    || { echo "org: plugin $1 is not enabled in $2"; ok=1; }
+  return "$ok"
+}
+
 do_org_setup() {
   [ -f "$SRC/scripts/org-managers.txt" ] || die "scripts/org-managers.txt is missing; run scripts/sync_org.py"
   work=$(org_workdir)
@@ -343,21 +364,24 @@ do_org_setup() {
   done
   echo "  kanban toolset enabled for managing profiles on: $platforms"
 
-  # 4. Every installed profile learns where the work directory is.
+  # 4. Every installed profile learns where the work directory is, and gets the plugin that
+  #    refuses a kanban_complete whose handoff the next profile could not use. Workers load
+  #    plugins from their own profile, so it goes into each one.
+  checked=0
   for name in $(selected); do
     dest=$(profile_dir "$name") || continue
-    if [ "$dry_run" -eq 1 ]; then continue; fi
-    printf '%s\n' "$work" > "$dest/org-workdir" || { echo "  FAILED to write $dest/org-workdir"; errors=$((errors + 1)); }
+    if [ "$dry_run" -eq 0 ]; then
+      printf '%s\n' "$work" > "$dest/org-workdir" || { echo "  FAILED to write $dest/org-workdir"; errors=$((errors + 1)); }
+    fi
+    if install_plugin "$CHECK_PLUGIN" "$name" >/dev/null; then checked=$((checked + 1)); else
+      echo "  FAILED to install or enable the $CHECK_PLUGIN plugin in $name"; errors=$((errors + 1)); fi
   done
+  echo "  plugin $CHECK_PLUGIN in $checked profile(s): handoffs are checked before a card completes"
 
   # 5. The plugin that subscribes a profile's human channels to the cards it claims. A Kanban
-  #    worker cannot subscribe chats itself, so this runs in the dispatcher instead.
-  plugin_dest="$(profile_dir default)/plugins/$PLUGIN"
-  if [ "$dry_run" -eq 1 ]; then
-    echo "  would install the $PLUGIN plugin to $plugin_dest and enable it"
-  elif mkdir -p "$plugin_dest" && cp "$SRC/plugins/$PLUGIN/plugin.yaml" "$SRC/plugins/$PLUGIN/__init__.py" "$plugin_dest/" \
-      && "$HERMES" plugins enable "$PLUGIN" </dev/null >/dev/null 2>&1; then
-    echo "  plugin $PLUGIN installed and enabled (restart the gateway to load a new version)"
+  #    worker cannot subscribe chats itself, so this runs in the dispatcher (the default profile's gateway).
+  if install_plugin "$PLUGIN" default; then
+    [ "$dry_run" -eq 1 ] || echo "  plugin $PLUGIN installed and enabled (restart the gateway to load a new version)"
   else
     echo "  FAILED to install or enable the $PLUGIN plugin"; errors=$((errors + 1))
   fi
@@ -409,13 +433,9 @@ check_org() {
     elif [ ! -d "$(cat "$dest/org-workdir")" ]; then
       echo "org: work directory missing: $(cat "$dest/org-workdir") ($name)"; problems=$((problems + 1))
     fi
+    plugin_problems "$CHECK_PLUGIN" "$name" || problems=$((problems + 1))
   done
-  plugin_dest="$(profile_dir default)/plugins/$PLUGIN"
-  for f in plugin.yaml __init__.py; do
-    cmp -s "$SRC/plugins/$PLUGIN/$f" "$plugin_dest/$f" || { echo "org: plugin $PLUGIN is missing or differs: $f"; problems=$((problems + 1)); }
-  done
-  "$HERMES" config get plugins.enabled </dev/null 2>/dev/null | grep -q "$PLUGIN" \
-    || { echo "org: plugin $PLUGIN is not enabled"; problems=$((problems + 1)); }
+  plugin_problems "$PLUGIN" default || problems=$((problems + 1))
   if is_selected "$ORG_ENTRY" && ceo_dir=$(profile_dir "$ORG_ENTRY") && [ ! -f "$ceo_dir/human-channels.txt" ]; then
     echo "org: note: $ORG_ENTRY has no human channels (not counted as a problem)"
   fi

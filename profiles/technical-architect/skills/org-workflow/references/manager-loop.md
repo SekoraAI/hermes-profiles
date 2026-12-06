@@ -42,8 +42,8 @@ For each part, call `kanban_create`:
 <the decisions from step 2 this card depends on>
 
 ## Output
-An artifact pyramid under <absolute work dir>/<root card id>/<this card id>/ (org-workflow artifacts.md),
-where <absolute work dir> is the content of $HERMES_HOME/org-workdir. Root card: <root card id>.
+Root card: <root card id>. An artifact pyramid in <absolute work dir>/<root card id>/<your own card id>/
+(org-workflow artifacts.md). Use your own card id ($HERMES_KANBAN_TASK) as the last directory name.
 Complete with the absolute path to 00-index.md in the summary and in metadata.pyramid.
 If this is not your work, complete with metadata.status "returned" and say why.
 
@@ -76,21 +76,22 @@ When you are started again:
    - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
    - none fits: treat it as out of scope (below).
 3. Make sure your output directory exists in this new run: run the command in `intake.md` step 4 again (it is the same path as before). You are in a fresh scratch workspace.
-4. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by absolute path.
+4. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by their absolute paths (for example `[architecture](/abs/work/dir/<root>/<child id>/00-index.md)`), never with `../`.
 
 ## 6. Report
 
-First run the check in `artifacts.md` ("Check before you report") on your output directory. Then complete, always with `metadata.status` and `metadata.pyramid`:
+Complete with exactly these arguments. `kanban_complete` checks the handoff and refuses it with a list of problems when something is wrong (`artifacts.md`, "Check before you report"); fix them and call it again.
 
 ```
 kanban_complete(
     summary="<one or two sentences answering the request> Pyramid: <abs path>/00-index.md",
-    metadata={"status": "done", "pyramid": "<abs path>/00-index.md",
-              "children": ["<child id>", ...], "open_questions": [...]},
+    metadata={"status": "done", "pyramid": "<abs path>/00-index.md"},
     created_cards=["<child id>", ...],
     artifacts=["<abs path>/00-index.md"],
 )
 ```
+
+Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
 Completing your card wakes whoever is waiting on it: your manager's card, or the chat that created it.
 
