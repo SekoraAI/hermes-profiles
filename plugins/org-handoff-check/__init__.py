@@ -82,7 +82,8 @@ def problems(args: dict, task_id: str, work: Path) -> list[str]:
         found.append(f"metadata.pyramid must be an absolute path string (got {pyramid!r}).")
         return found
     path = Path(os.path.normpath(pyramid))
-    expected = f"{work}/<root card id>/{task_id}/00-index.md"
+    expected = (f"{work}/<root card id>/{task_id}/00-index.md (a card that no other card created is its own "
+                f"root: {work}/{task_id}/{task_id}/00-index.md)")
     if path.name != "00-index.md" or path.parent.name != task_id or path.parent.parent.parent != work:
         found.append(f"metadata.pyramid is {pyramid}; it must be {expected}, with your own card id "
                      f"({task_id}) as the directory name. Move the pyramid there (mv) and fix its links.")

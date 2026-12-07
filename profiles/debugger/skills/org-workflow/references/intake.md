@@ -32,7 +32,7 @@ work=$(cat "$HERMES_HOME/org-workdir" 2>/dev/null || echo "$HERMES_HOME/work")
 out="$work/<root card id>/<your card id>"; mkdir -p "$out" && echo "$out"
 ```
 
-- `<your card id>` is `$HERMES_KANBAN_TASK`. `<root card id>` is the one named in the card body's **Output** section; if the card has none (a person or a chat created it), it is your own card id.
+- `<your card id>` is `$HERMES_KANBAN_TASK`. `<root card id>` is the one named in the card body's **Output** section; if the card has none (a person or a chat created it), it is your own card id too. For such a root card the directory is therefore `<work dir>/<your card id>/<your card id>/`, the same id twice, and `00-index.md` goes inside the second one.
 - The printed absolute path is **your output directory**. Write every file with an absolute path that starts with it, and never with a relative path.
 - In chat (no card), use `$work/chat/<yyyy-mm-dd>-<short slug>` instead.
 

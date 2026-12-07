@@ -24,6 +24,8 @@ With 1.2.0 a third run (card `t_b98ec2ea`, about 9 minutes) worked: correct link
 
 1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (card `t_85f43672`, about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
 
+Shared company memory was set up on 2026-12-06 and 2026-12-07 in the same Docker instance, with all 42 profiles recalling from one Hindsight bank (`org-setup --memory-bank sekora-ai --memory-url ...`; `check` reported 0 problems). On a throwaway bank, a card's result was stored by the `org-memory` plugin, and a later card in another profile recalled it; the bank was then deleted. The real bank was not written to during testing. Rolling it out to 42 profiles in one run, and later in batches of 5, was followed by a host crash of the Docker Desktop VM; batches of 3 finished, and the installer can be rerun safely after a crash. A weekly review of the bank by the curator profile is not set up.
+
 Not tested:
 
 - No message was actually delivered to a chat platform.
@@ -199,6 +201,32 @@ Each run with `--human-channel` replaces the CEO's list. The platform must be co
 - or from the Kanban dashboard.
 
 Without human channels, escalations show only on the board and the dashboard.
+
+### Shared company memory (optional)
+
+With a [Hindsight](https://github.com/vectorize-io/hindsight) server, the profiles can share one company memory bank. `org-setup` sets it up when you pass both options:
+
+```sh
+sh scripts/install_profiles.sh org-setup --memory-bank <company bank> --memory-url <Hindsight API URL>
+```
+
+The API key must be in Hermes' own environment as `HINDSIGHT_API_KEY`; nothing writes it to a file. In every selected profile, `org-setup`:
+
+| Change | Why |
+|---|---|
+| Installs the catalog `hindsight` memory provider (`hermes plugins install hindsight --yes-deps --enable`) and sets `memory.provider: hindsight` | Every turn, including Kanban card work, recalls relevant company memory. |
+| Writes `<profile dir>/hindsight/config.json`: the URL and bank, `auto_recall: true`, `recall_types: "observation,world,experience"`, `auto_retain: false`, `memory_mode: hybrid`, `retain_tags: ["profile:<name>"]` | The provider recalls only consolidated observations by default; Hindsight builds those in a later step that can lag by many minutes on a busy server, so a finished card would not be recalled until then. Raw facts are recalled at once. Chats do not flood the bank turn by turn. A profile can still store something on purpose with the `hindsight_retain` tool. `org-setup` owns this file and rewrites it on every run. |
+| Installs and enables the `org-memory` plugin | The provider never stores Kanban worker turns. When a card completes with `metadata.status: "done"`, the plugin stores one memory: title, profile, summary, write-up path and the opening of the write-up, tagged `profile:`, `card:`, `root:` and `kind:card-result`, with `document_id` `kanban-card-<id>` so a re-run card replaces its memory. |
+
+Before the first run, give the bank the missions in `plugins/org-memory/bank.json`, so Hindsight keeps decisions, standards and client facts and drops chatter, drafts and tests:
+
+```sh
+python3 -c "import json; d=json.load(open('plugins/org-memory/bank.json')); d['name']='<company bank>'; print(json.dumps(d))" |
+  curl -sS -X PUT -H "Content-Type: application/json" -H "Authorization: Bearer $HINDSIGHT_API_KEY" \
+    --data-binary @- "<Hindsight API URL>/v1/default/banks/<company bank>"
+```
+
+Use the server's internal address for `--memory-url` when Hermes and Hindsight share a network, not a public hostname. The default profile is not changed: its memory stays its own.
 
 ### The gateway must run
 

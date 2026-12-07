@@ -1,0 +1,5 @@
+{
+  "mission": "Shared memory of a company run with an organization of AI role profiles (CEO, executives, specialists) and the people who run it. Remember what the company knows and has decided, so every profile can build on it.",
+  "retain_mission": "Keep facts that stay useful across work: decisions and the reasons for them, priorities and goals, standards and conventions, facts about clients, partners and products, preferences of the people who run the company, commitments and deadlines, and where finished work is (write-up paths and card ids). Do not keep process chatter, intermediate drafts, tool output, generic advice that nobody decided to adopt, or anything described as a test.",
+  "observations_mission": "Consolidate into what the company currently believes and has decided: one observation per decision, standard, preference or fact. When newer evidence contradicts older evidence, the newer wins; say who decided (a profile or a person) and keep the write-up path or card id as the source."
+}

@@ -40,6 +40,13 @@
 #                         org-setup: a chat that gets the CEO's escalations and
 #                         results (through the org-human-channels plugin).
 #                         Repeat for more channels. Replaces the CEO's list.
+#   --memory-bank BANK    org-setup: give every profile shared Hindsight memory
+#                         in this bank (the company bank): the hindsight memory
+#                         provider recalls from it, and the org-memory plugin
+#                         stores one memory per finished card. Needs
+#                         --memory-url; the API key must be in Hermes'
+#                         environment as HINDSIGHT_API_KEY.
+#   --memory-url URL      org-setup: the Hindsight API URL for --memory-bank.
 #   --dry-run             Print what would happen and change nothing.
 #   -h, --help            Show this help.
 #
@@ -65,8 +72,11 @@ workdir=""
 platforms=cli
 channels=""
 ORG_ENTRY=ceo
+memory_bank=""
+memory_url=""
 PLUGIN=org-human-channels
 CHECK_PLUGIN=org-handoff-check
+MEMORY_PLUGIN=org-memory
 NL='
 '
 
@@ -81,6 +91,8 @@ while [ "$#" -gt 0 ]; do
     --workdir) need_value "$@"; workdir=$2; shift ;;
     --platforms) need_value "$@"; platforms=$2; shift ;;
     --human-channel) need_value "$@"; channels="$channels$2$NL"; shift ;;
+    --memory-bank) need_value "$@"; memory_bank=$2; shift ;;
+    --memory-url) need_value "$@"; memory_url=$2; shift ;;
     --only) need_value "$@"; only=$2; shift ;;
     --model-from) need_value "$@"; model_from=$2; shift ;;
     --provider) need_value "$@"; provider=$2; shift ;;
@@ -103,6 +115,12 @@ case "$workdir" in ''|/*) ;; *) die "--workdir must be an absolute path" ;; esac
 printf '%s' "$channels" | while read -r platform chat _rest; do
   [ -n "$chat" ] || die "--human-channel needs a platform and a chat id, for example \"telegram 12345678\""
 done || exit 2
+if [ -n "$memory_bank" ] || [ -n "$memory_url" ]; then
+  [ -n "$memory_bank" ] && [ -n "$memory_url" ] || die "--memory-bank and --memory-url go together"
+  case "$memory_bank" in *[!A-Za-z0-9._:-]*) die "--memory-bank may contain only letters, digits and . _ : -" ;; esac
+  case "$memory_url" in http://*|https://*) ;; *) die "--memory-url must start with http:// or https://" ;; esac
+  case "$memory_url" in *[\"\\\ ]*) die "--memory-url must not contain quotes, backslashes or spaces" ;; esac
+fi
 
 command -v "$HERMES" >/dev/null 2>&1 || die "'$HERMES' not found; run this where Hermes is installed"
 [ -d "$SRC/profiles" ] || die "no profiles directory in $SRC"
@@ -320,6 +338,52 @@ install_plugin() {  # plugin profile
     && "$HERMES" -p "$2" plugins enable "$1" </dev/null >/dev/null 2>&1
 }
 
+# Give a profile shared Hindsight memory: the hindsight provider (recall from the company bank;
+# no per-turn storage) and the org-memory plugin (one memory per finished card).
+setup_memory() {  # profile
+  dest=$(profile_dir "$1") || return 1
+  if [ "$dry_run" -eq 1 ]; then echo "  would give $1 the hindsight memory provider on bank $memory_bank"; return 0; fi
+  if [ ! -f "$dest/plugins/hindsight/plugin.yaml" ]; then
+    "$HERMES" -p "$1" plugins install hindsight --yes-deps --enable </dev/null >/dev/null 2>&1 || return 1
+  fi
+  mkdir -p "$dest/hindsight" || return 1
+  cat > "$dest/hindsight/config.json" <<EOF || return 1
+{
+  "mode": "local_external",
+  "api_url": "$memory_url",
+  "bank_id": "$memory_bank",
+  "auto_recall": true,
+  "recall_types": "observation,world,experience",
+  "auto_retain": false,
+  "memory_mode": "hybrid",
+  "retain_tags": ["profile:$1"],
+  "retain_source": "hermes-profile:$1",
+  "retain_indicator": false
+}
+EOF
+  "$HERMES" -p "$1" config set memory.provider hindsight </dev/null >/dev/null 2>&1 || return 1
+  set_memory_key "$dest/.env" || return 1
+  install_plugin "$MEMORY_PLUGIN" "$1"
+}
+
+# Kanban workers see only their own profile's secrets, not the gateway's environment, so the
+# Hindsight key goes into each profile's .env. The value is read from this script's environment
+# (never from a command line) and the file stays private.
+set_memory_key() {  # env file
+  if [ -z "${HINDSIGHT_API_KEY:-}" ]; then
+    grep -q '^HINDSIGHT_API_KEY=.' "$1" 2>/dev/null && return 0
+    echo "  no HINDSIGHT_API_KEY in this environment or in $1" >&2; return 1
+  fi
+  tmp="$1.org-setup.$$"
+  if (umask 077 && awk 'BEGIN { v = ENVIRON["HINDSIGHT_API_KEY"] }
+      /^HINDSIGHT_API_KEY=/ { if (!done) print "HINDSIGHT_API_KEY=" v; done = 1; next }
+      { print }
+      END { if (!done) print "HINDSIGHT_API_KEY=" v }' "$1" 2>/dev/null > "$tmp") && mv "$tmp" "$1"; then
+    return 0
+  fi
+  rm -f "$tmp"; return 1
+}
+
 # Print each problem with a profile's copy of a plugin; return 1 if there is any.
 plugin_problems() {  # plugin profile
   plugin_dest="$(profile_dir "$2")/plugins/$1"
@@ -378,6 +442,19 @@ do_org_setup() {
   done
   echo "  plugin $CHECK_PLUGIN in $checked profile(s): handoffs are checked before a card completes"
 
+  # 4b. Shared company memory (only with --memory-bank). The Hindsight provider never stores
+  #     Kanban worker turns, so org-memory stores each finished card instead.
+  if [ -n "$memory_bank" ]; then
+    [ -n "${HINDSIGHT_API_KEY:-}" ] || echo "  note: HINDSIGHT_API_KEY is not set here; profiles that do not already have it in their .env will fail"
+    remembered=0
+    for name in $(selected); do
+      profile_dir "$name" >/dev/null || continue
+      if setup_memory "$name" >/dev/null; then remembered=$((remembered + 1)); else
+        echo "  FAILED to set up shared memory for $name"; errors=$((errors + 1)); fi
+    done
+    echo "  shared memory in $remembered profile(s): bank $memory_bank at $memory_url (recall; one memory per finished card)"
+  fi
+
   # 5. The plugin that subscribes a profile's human channels to the cards it claims. A Kanban
   #    worker cannot subscribe chats itself, so this runs in the dispatcher (the default profile's gateway).
   if install_plugin "$PLUGIN" default; then
@@ -434,6 +511,17 @@ check_org() {
       echo "org: work directory missing: $(cat "$dest/org-workdir") ($name)"; problems=$((problems + 1))
     fi
     plugin_problems "$CHECK_PLUGIN" "$name" || problems=$((problems + 1))
+    # Shared memory: checked when --memory-bank is given or the profile has a provider config.
+    if [ -n "$memory_bank" ] || [ -f "$dest/hindsight/config.json" ]; then
+      if [ -n "$memory_bank" ] && ! grep -q "\"bank_id\": \"$memory_bank\"" "$dest/hindsight/config.json" 2>/dev/null; then
+        echo "org: $name does not use memory bank $memory_bank"; problems=$((problems + 1))
+      fi
+      [ "$("$HERMES" -p "$name" config get memory.provider </dev/null 2>/dev/null)" = hindsight ] \
+        || { echo "org: memory.provider is not hindsight in $name"; problems=$((problems + 1)); }
+      plugin_problems "$MEMORY_PLUGIN" "$name" || problems=$((problems + 1))
+      grep -q '^HINDSIGHT_API_KEY=.' "$dest/.env" 2>/dev/null \
+        || { echo "org: no HINDSIGHT_API_KEY in $name's .env (Kanban workers cannot reach Hindsight)"; problems=$((problems + 1)); }
+    fi
   done
   plugin_problems "$PLUGIN" default || problems=$((problems + 1))
   if is_selected "$ORG_ENTRY" && ceo_dir=$(profile_dir "$ORG_ENTRY") && [ ! -f "$ceo_dir/human-channels.txt" ]; then

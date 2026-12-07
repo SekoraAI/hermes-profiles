@@ -34,7 +34,8 @@ jobs:
       - name: Check the installer (POSIX sh) and the plugin
         run: |
           shellcheck -s sh scripts/install_profiles.sh
-          python3 -m py_compile plugins/org-human-channels/__init__.py plugins/org-handoff-check/__init__.py
+          python3 -m py_compile plugins/org-human-channels/__init__.py plugins/org-handoff-check/__init__.py plugins/org-memory/__init__.py
+          python3 -c "import json; json.load(open('plugins/org-memory/bank.json'))"
 
       - name: Check README.md reflects current profiles and skills
         run: |
