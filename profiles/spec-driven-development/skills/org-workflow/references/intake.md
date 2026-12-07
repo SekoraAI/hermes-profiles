@@ -28,9 +28,21 @@ The **Org Position** section at the end of your SOUL.md gives:
 Your current directory on a card is the card's scratch workspace, which Kanban **deletes when the card completes**. Anything written there with a relative path is lost, and every path you hand on breaks. So, as your first terminal command on every card (also when you are started again on a card you were waiting on):
 
 ```sh
-work=$(cat "$HERMES_HOME/org-workdir" 2>/dev/null || echo "$HERMES_HOME/work")
-out="$work/<root card id>/<your card id>"; mkdir -p "$out" && echo "$out"
+work=$(cat "$HERMES_HOME/org-workdir") && [ -d "$work" ] && [ -w "$work" ] \
+  && out="$work/<root card id>/<your card id>" && mkdir -p "$out" && echo "$out" \
+  || echo "WORK DIRECTORY UNUSABLE: ${work:-no org-workdir file}"
 ```
+
+If it prints `WORK DIRECTORY UNUSABLE`, do no other work. Do not write to another directory, do not create the directory somewhere else and do not edit `org-workdir` (yours or any other profile's): that file belongs to the operator, and every profile and check reads it. Return the card instead:
+
+```
+kanban_complete(
+    summary="Returned: the org work directory <path> is missing or not writable.",
+    metadata={"status": "returned", "needs": "an operator must fix the org work directory (<path>, <the error>)"},
+)
+```
+
+In a chat, tell the person the same thing instead.
 
 - `<your card id>` is `$HERMES_KANBAN_TASK`. `<root card id>` is the one named in the card body's **Output** section; if the card has none (a person or a chat created it), it is your own card id too. For such a root card the directory is therefore `<work dir>/<your card id>/<your card id>/`, the same id twice, and `00-index.md` goes inside the second one.
 - The printed absolute path is **your output directory**. Write every file with an absolute path that starts with it, and never with a relative path.

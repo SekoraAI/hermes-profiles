@@ -67,6 +67,7 @@ skill_view('strategy-frameworks', file_path='references/resource-allocation.md')
 |-----------|-----------|------|
 | Strategic Planning | You need to set OKRs, define M/V/V, or construct a strategic narrative | `references/strategic-planning.md` |
 | Competitive Analysis | You're assessing competitive position, moat durability, or market forces | `references/competitive-analysis.md` |
+| Secondary Market Evaluation | You're evaluating a small/regional market for pilot entry — research methodology and go/no-go framework | `references/secondary-market-evaluation.md` |
 | Growth Strategy | You're evaluating market entry, adjacencies, or horizon planning | `references/growth-strategy.md` |
 | Resource Allocation | You're building a capital allocation plan or evaluating an M&A target | `references/resource-allocation.md` |
 

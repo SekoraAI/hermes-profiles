@@ -41,7 +41,7 @@ Load the Molecular Notes topic MoC (`[[Molecular Notes]]`) before any curation s
 
 | Asset | What it produces |
 |-------|-----------------|
-| `assets/graph-diagnostics.sh` | Run diagnostics on the vault to identify orphans, dead ends, and cluster health |
+| `assets/graph-diagnostics.sh <vault path>` | Run diagnostics on the vault to identify orphans, dead ends, and cluster health |
 
 ## The First Principle
 

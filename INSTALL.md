@@ -24,7 +24,15 @@ With 1.2.0 a third run (card `t_b98ec2ea`, about 9 minutes) worked: correct link
 
 1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (card `t_85f43672`, about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
 
-Shared company memory was set up on 2026-12-06 and 2026-12-07 in the same Docker instance, with all 42 profiles recalling from one Hindsight bank (`org-setup --memory-bank sekora-ai --memory-url ...`; `check` reported 0 problems). On a throwaway bank, a card's result was stored by the `org-memory` plugin, and a later card in another profile recalled it; the bank was then deleted. The real bank was not written to during testing. Rolling it out to 42 profiles in one run, and later in batches of 5, was followed by a host crash of the Docker Desktop VM; batches of 3 finished, and the installer can be rerun safely after a crash. A weekly review of the bank by the curator profile is not set up.
+Shared company memory was set up on 2026-12-06 and 2026-12-07 in the same Docker instance, with all 42 profiles recalling from one Hindsight bank (`org-setup --memory-bank <company bank> --memory-url ...`; `check` reported 0 problems). On a throwaway bank, a card's result was stored by the `org-memory` plugin, and a later card in another profile recalled it; the bank was then deleted. The real bank was not written to during testing. Rolling it out to 42 profiles in one run, and later in batches of 5, was followed by a host crash of the Docker Desktop VM; batches of 3 finished, and the installer can be rerun safely after a crash. A weekly review of the bank by the curator profile is not set up.
+
+On 2026-12-07 the same 42 profiles ran a fan-out across all eight executives after the instance had been moved from Docker to a native install. The move left every `org-workdir` pointing at the container's path, which does not exist outside the container. That exposed gaps fixed in `org-workflow` 1.5.0 and `org-handoff-check` 1.1:
+
+- With no usable work directory, workers wrote to `$HERMES_HOME/work` (the skill's old fallback), to the card workspace or to directories of their own, and several rewrote their own and other profiles' `org-workdir` until the check passed. After three refusals the check let `done` through anyway, so broken handoffs were recorded and stored in company memory. Now there is no fallback, the check reads the work directory once when the worker starts, a `done` is refused while the directory is unusable, and after three refusals only `returned` is accepted. `check` reports profiles whose `org-workdir` differs or is not writable.
+- The CEO created one card per executive, blocked before linking them (so the block waited for a human), then created a second set of cards for the same work and linked those. The check now refuses `kanban_block`, and a `done`, while cards the worker created are not linked, and the manager loop says never to create a second set.
+- One executive reported direct reports that do not exist in the org chart. The skill now says to state only what the Org Position and the cards support.
+
+The 1.5.0 changes are not yet re-tested on an instance.
 
 Not tested:
 
@@ -165,7 +173,7 @@ The install is safe to run again: it skips every profile that already exists. It
 | `kanban.default_assignee ceo`, `kanban.orchestrator_profile ceo` | Work without an owner goes to the CEO, the top of the chart. |
 | `hermes -p <name> tools enable kanban` for each profile in `scripts/org-managers.txt`, on each platform in `--platforms` (default `cli`) | A manager prompted in a chat can then create cards. Profiles started by the dispatcher for a card get the Kanban tools automatically. |
 | Installs the `org-human-channels` plugin from `plugins/` into `<Hermes home>/plugins/` and enables it | When a profile with a `human-channels.txt` claims a card, the plugin subscribes those chats to the card before the profile starts. A Kanban worker cannot subscribe chats itself. |
-| Installs the `org-handoff-check` plugin into `<profile dir>/plugins/` of every installed profile and enables it there | Before a Kanban worker's `kanban_complete` runs, it checks the handoff: `metadata.status`, and a `metadata.pyramid` that exists at `<work dir>/<root card id>/<card id>/00-index.md` with no broken links. It refuses the call with a list of problems, so the model fixes them and tries again (after three refusals it lets the call through, so no card gets stuck). Workers load plugins from their own profile. |
+| Installs the `org-handoff-check` plugin into `<profile dir>/plugins/` of every installed profile and enables it there | Before a Kanban worker's `kanban_complete` runs, it checks the handoff: `metadata.status`, and a `metadata.pyramid` that exists at `<work dir>/<root card id>/<card id>/00-index.md` with no broken links. It refuses the call with a list of problems, so the model fixes them and tries again. A `done` is also refused while the work directory is missing or not writable, and while cards the worker created are not linked to its card; a `kanban_block` is refused in that second case too. After three refusals only `metadata.status: "returned"` is accepted, so a card can always leave the worker but never as a broken `done`. The work directory is read once when the worker starts, so editing `org-workdir` does not make a handoff pass. Workers load plugins from their own profile. |
 | Writes `--human-channel` values to `<ceo profile dir>/human-channels.txt` | The chats where the CEO reaches the people who run Hermes. |
 
 `scripts/org-managers.txt` is generated from the org chart: every profile with direct reports or staff, plus the orchestrator.
@@ -278,6 +286,17 @@ scripts/install_profiles.sh check
 - It does not remove a skill that a profile no longer bundles. Delete `<profile dir>/skills/<skill>` by hand.
 - A profile added to the repo since the last install shows as `not installed`; run `install` to add it.
 - When the org chart changed (a new profile, or a manager gaining its first report), run `org-setup` again so new managers get the Kanban tools.
+
+## Move the instance or its work directory
+
+`org-workdir` in every profile and the default board's work directory hold an absolute path. After moving Hermes to another machine, or from a container to a native install (or back), that path usually no longer exists, and workers can no longer hand off. Run `org-setup` again with the new location, then `check`:
+
+```sh
+scripts/install_profiles.sh org-setup --workdir <absolute path of the new work directory>
+scripts/install_profiles.sh check
+```
+
+Pass the same `--platforms`, `--human-channel` and `--memory-bank`/`--memory-url` as before; `org-setup` rewrites what it owns. Never edit `org-workdir` by hand or let an agent edit it: every profile and the handoff check must read the same path. Copy existing pyramids from the old work directory into the new one if you still need them; cards and memories that name old paths keep naming them.
 
 ## Remove
 

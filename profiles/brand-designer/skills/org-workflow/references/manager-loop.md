@@ -54,6 +54,7 @@ If this is not your work, complete with metadata.status "returned" and say why.
 - **Never put your own card id in `parents`.** `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`.
 - Use `parents=[…]` only between your children, when one needs another's result first (for example architecture before implementation planning). For independent children, leave `parents` out.
 - Keep the ids `kanban_create` returns. Never invent ids.
+- Create each card once. If a later call is refused (for example `kanban_block` because a card is not linked yet), fix that call for the cards you already have; never create a second set of cards for the same parts.
 
 ## 4. Wait: link your card behind the children, then block
 
@@ -62,6 +63,8 @@ On a card (not in chat; see `chat-entry.md` for that):
 1. For every child id: `kanban_link(parent_id=<child id>, child_id=<your card id>)`. The child is the parent here, because your card waits for it. Hermes allows a running worker to link its own card this way, immediately before a dependency block. Check with `kanban_show()`: your card lists the children under parents, and no child lists your card as its parent.
 2. `kanban_comment(task_id=<your card id>, body="Waiting on <child ids> (<assignees>). On resume: integrate.")`
 3. `kanban_block(kind="dependency", reason="waiting on <child ids>")`, and end your turn.
+
+Do the three steps in this order and nothing in between. On an instance with the org workflow, the handoff check refuses a `kanban_block` (and a `done`) while a card you created in this run is not linked yet, and lists the `kanban_link` calls that are missing.
 
 Use `kind="dependency"`, never `needs_input`, for this wait: a `needs_input` block waits for a human and is not woken by your children. Hermes turns a `dependency` block on a card with no open parents into `needs_input`, so the links in step 1 must be in place first. If a child was created with your card in `parents`, you cannot remove that link: create a replacement card for it without `parents`, link it as in step 1, and add a `kanban_comment` naming the wrong card so a person can archive it. Then block.
 

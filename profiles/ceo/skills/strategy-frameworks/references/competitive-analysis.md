@@ -136,8 +136,30 @@ A positioning map plots competitors on two dimensions that customers care about.
 | Scale vs Service | Enterprise scale + low service → Boutique + high service |
 | Speed vs Customization | Fast + standardized → Slow + bespoke |
 
+### Competitive Positioning Tables
+
+When analyzing a market with multiple direct competitors, structure the analysis as a matrix table that compares competitors across key factors. This enables quick visual scanning and reveals underserved positioning niches.
+
+**Table structure (facility/product/vendor by factor):**
+
+| Competitor | Price | Quality/Amenity X | Target Segment | Market Position | Threat Level |
+|------------|-------|-----------------|-----------------|-----------------|---------------|
+| Incumbent A | High | Premium | Segment 1 | Market leader | High |
+| Incumbent B | Medium | Standard | Segments 1–2 | Challenger | Medium |
+| Disruptor | Low | Basic | Segment 2 | Niche | Rising |
+
+**Procedure:**
+1. List every viable direct competitor (use market research/registry data to populate rows)
+2. Choose 4–6 factors that customers actually care about (avoid feature sprawl; focus on trade-offs: price, amenities/breadth, service level, accessibility)
+3. Fill each cell with observable data, not interpretation (prices from websites, features from spec sheets, target from their marketing)
+4. Scan for white space: underserved combinations (e.g., "low price + high service" or "premium + niche segment")
+5. Use the positioning matrix to identify your recommended positioning — the intersection that is accessible but not crowded
+
+**Example output:** "Recommended positioning is Budget outdoor storage ($50/mo) + Professional management, targeting Residents with HOA restrictions. Competitor gap: This positioning occupies space between Neighbor's cheap-but-unmanaged ($35/mo) and Premium RV parks' expensive-but-full-service ($175/night). Current occupant: None."
+
 ### Positioning Pitfalls
 
 - **Trying to be everything to everyone.** The most successful companies are the most narrowly focused in their positioning. They own a specific space.
 - **Feature-based differentiation.** Customers don't buy features. They buy outcomes. "We have 50 integrations" is a feature. "Your team can connect any tool in 5 minutes" is an outcome.
 - **Ignoring the competitive frame.** You don't choose your positioning in a vacuum. Your customers already categorize you. Understand their current frame before trying to change it.
+- **Static competitor analysis.** A positioning table is a snapshot from one research date. Revisit it quarterly or when market conditions shift (new entrant, pricing change, acquisition). The underserved positioning today may be crowded in six months.

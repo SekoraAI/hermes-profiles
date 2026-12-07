@@ -9,8 +9,10 @@ Kanban gives each card a workspace (`$HERMES_KANBAN_WORKSPACE`). By default that
 Write every pyramid under the instance work directory. The installer writes its absolute path into `$HERMES_HOME/org-workdir`:
 
 ```sh
-work=$(cat "$HERMES_HOME/org-workdir" 2>/dev/null || echo "$HERMES_HOME/work")
+work=$(cat "$HERMES_HOME/org-workdir")
 ```
+
+There is no fallback. If the file is missing, or the directory does not exist or is not writable, return the card as `intake.md` step 4 says; never write somewhere else or edit `org-workdir`. The handoff check reads the work directory once when your worker starts, so changing the file does not make a handoff pass.
 
 | You are working on | Write the pyramid to |
 |---|---|

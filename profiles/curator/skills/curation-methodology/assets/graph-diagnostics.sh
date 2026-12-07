@@ -1,8 +1,10 @@
 #!/bin/bash
-# Graph diagnostics for the Magnus v2 Obsidian vault
-# Run: bash assets/graph-diagnostics.sh
+# Graph diagnostics for an Obsidian vault laid out in the numbered folders below
+# (1 - Atoms, 2 - Molecules, 3 - Alloys, 5 - People, 7 - Companies, 8 - Topics).
+# Run: bash assets/graph-diagnostics.sh <vault path>   (or set VAULT)
 
-VAULT="/Users/magnus/Obsidian/Magnus v2"
+VAULT="${1:-${VAULT:-}}"
+[ -n "$VAULT" ] && [ -d "$VAULT" ] || { echo "usage: $0 <vault path>  (or set VAULT)" >&2; exit 2; }
 echo "=== Vault Graph Diagnostics ===
 "
 

@@ -503,12 +503,24 @@ check_org() {
       kanban_enabled "$name" "$platform" || { echo "org: kanban toolset not enabled: $name ($platform)"; problems=$((problems + 1)); }
     done
   done
+  first_work=""
   for name in $(selected); do
     dest=$(profile_dir "$name") || continue
     if [ ! -f "$dest/org-workdir" ]; then
       echo "org: no org-workdir file: $name"; problems=$((problems + 1))
-    elif [ ! -d "$(cat "$dest/org-workdir")" ]; then
-      echo "org: work directory missing: $(cat "$dest/org-workdir") ($name)"; problems=$((problems + 1))
+    else
+      this_work=$(cat "$dest/org-workdir")
+      if [ ! -d "$this_work" ]; then
+        echo "org: work directory missing: $this_work ($name)"; problems=$((problems + 1))
+      elif [ ! -w "$this_work" ]; then
+        echo "org: work directory not writable: $this_work ($name)"; problems=$((problems + 1))
+      fi
+      # Every profile must use the same directory, or handoff paths point where other profiles do not look.
+      # A profile with a different value was usually edited by hand or by an agent: run org-setup again.
+      if [ -z "$first_work" ]; then first_work=$this_work
+      elif [ "$this_work" != "$first_work" ]; then
+        echo "org: $name uses work directory $this_work, others use $first_work (run org-setup again)"; problems=$((problems + 1))
+      fi
     fi
     plugin_problems "$CHECK_PLUGIN" "$name" || problems=$((problems + 1))
     # Shared memory: checked when --memory-bank is given or the profile has a provider config.
