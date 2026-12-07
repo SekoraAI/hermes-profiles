@@ -133,7 +133,11 @@ def problems(args: dict, task_id: str, work: Path, unlinked: list[str] | None = 
     path = Path(os.path.normpath(pyramid))
     expected = (f"{work}/<root card id>/{task_id}/00-index.md (a card that no other card created is its own "
                 f"root: {work}/{task_id}/{task_id}/00-index.md)")
-    if path.name != "00-index.md" or path.parent.name != task_id or path.parent.parent.parent != work:
+    # Compare resolved paths: the work directory may be a symlink (for example into a synced
+    # drive), and a profile may report either the link or the resolved path.
+    real = Path(os.path.realpath(path))
+    if (real.name != "00-index.md" or real.parent.name != task_id
+            or real.parent.parent.parent != Path(os.path.realpath(work))):
         found.append(f"metadata.pyramid is {pyramid}; it must be {expected}, with your own card id "
                      f"({task_id}) as the directory name. Move the pyramid there (mv) and fix its links. "
                      f"Never edit org-workdir to make this check pass.")
