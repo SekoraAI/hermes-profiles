@@ -43,6 +43,18 @@ A human answers with:
 
 You are started again on the card. Read the answer in the comments and carry on with the manager loop.
 
+### When the human answers you in the chat
+
+Your question reaches the chat as a message that names the card id (for example "Kanban t_ab12cd34 blocked: ..."). A person will often just reply in that thread instead of typing a `/kanban` command. That reply is the answer, and nothing records it for you: replying in the chat does not change the card.
+
+When a message in a thread (or a direct reply) answers a blocked card whose id you can see in the thread:
+
+1. Call `kanban_comment(task_id=<that card id>, body="Human answer (<platform> thread): <their words>")`.
+2. Call `kanban_unblock(task_id=<that card id>)`.
+3. Tell them in one line that the card is unblocked and will continue. Do not do the card's work in the chat.
+
+If you do not have the `kanban_comment` and `kanban_unblock` tools in this chat, say so plainly and tell them to use `/kanban comment <id> <answer>` and `/kanban unblock <id>`. Never say a decision is recorded when the card has not changed.
+
 ## Waiting on children and on people at once
 
 A card blocked with `needs_input` is not woken by its children finishing; it waits for a human to unblock it. If you need both, block for input only after your children are done, or make the question part of your final report instead.

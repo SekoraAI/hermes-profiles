@@ -58,6 +58,19 @@ def _channels_for(profile: str) -> list[dict]:
     return parse_channels(path.read_text(encoding="utf-8"))
 
 
+def _has_own_platform(profile: str, platform: str) -> bool:
+    """True when the profile's own config.yaml enables this platform (it runs its own bot)."""
+    try:
+        import yaml
+        from hermes_cli.profiles import get_profile_dir
+
+        cfg = yaml.safe_load((Path(get_profile_dir(profile)) / "config.yaml").read_text(encoding="utf-8")) or {}
+        entry = (cfg.get("platforms") or {}).get(platform)
+        return isinstance(entry, dict) and entry.get("enabled") is True
+    except Exception:
+        return False
+
+
 def on_task_claimed(task_id: str = "", assignee: str = "", board: str = "", **kwargs) -> None:
     """Subscribe the assignee's human channels to the card it just claimed. Must stay fast."""
     try:
@@ -69,9 +82,12 @@ def on_task_claimed(task_id: str = "", assignee: str = "", board: str = "", **kw
 
         with connect_closing(board=board or None) as conn:
             for sub in channels:
-                # No notifier_profile: an unowned subscription is delivered by the gateway that
-                # serves the platform, whichever profile that gateway runs as.
-                add_notify_sub(conn, task_id=task_id, delivery_mode="notify", **sub)
+                # An unowned subscription is delivered by the primary adapter of the gateway. A
+                # profile with its own bot for the platform (platforms.<name>.enabled in its own
+                # config.yaml, multiplexed gateway) has no primary adapter behind it: the
+                # notifier drops such a subscription silently, so it must name its owner.
+                owner = {"notifier_profile": assignee} if _has_own_platform(assignee, sub["platform"]) else {}
+                add_notify_sub(conn, task_id=task_id, delivery_mode="notify", **owner, **sub)
         logger.info("org-human-channels: %d channel(s) subscribed to %s (%s)", len(channels), task_id, assignee)
     except Exception:  # never break dispatch over a notification
         logger.exception("org-human-channels: could not subscribe channels to %s", task_id)

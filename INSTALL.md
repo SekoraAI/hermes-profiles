@@ -34,6 +34,8 @@ On 2026-12-07 the same 42 profiles ran a fan-out across all eight executives aft
 
 The 1.5.0 changes are not yet re-tested on an instance.
 
+On 2026-12-08 a card for the CEO was escalated to a Slack channel on the native instance. The message first never arrived: the CEO runs its own Slack app, the subscription named no owner profile, and the gateway's notifier dropped it silently. The reply in the thread did not unblock the card either, because the CEO had Kanban tools only for the CLI. `org-human-channels` 1.1 now subscribes as the owning profile, `human-escalation.md` (`org-workflow` 1.5.1) tells the CEO to record a thread reply with `kanban_comment` and `kanban_unblock`, and the install notes say to pass `--platforms "cli slack"`. The Slack path after these changes is being re-tested.
+
 Not tested:
 
 - No message was actually delivered to a chat platform.
@@ -178,7 +180,7 @@ The install is safe to run again: it skips every profile that already exists. It
 
 `scripts/org-managers.txt` is generated from the org chart: every profile with direct reports or staff, plus the orchestrator.
 
-Add each gateway platform people use to prompt the managers, for example `--platforms "cli telegram"`. Each platform has its own toolset selection in Hermes.
+Add each gateway platform people use to prompt the managers, for example `--platforms "cli telegram"`. Each platform has its own toolset selection in Hermes. A profile that runs its own bot for a platform (for example the CEO with a Slack app of its own, `platforms.slack.enabled` in its config) needs that platform in `--platforms` too (`--platforms "cli slack"`), or in Slack it has no Kanban tools and can neither create cards nor unblock one when a person answers in a thread. For such a profile the `org-human-channels` plugin subscribes the human channels as owned by that profile; without that the gateway's notifier drops the message silently.
 
 ### How the profiles work together
 
