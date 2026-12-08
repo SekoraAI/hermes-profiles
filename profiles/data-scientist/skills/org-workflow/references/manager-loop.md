@@ -98,6 +98,15 @@ Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
 Completing your card wakes whoever is waiting on it: your manager's card, or the chat that created it.
 
+### Report what actually happened
+
+Your report is read by a person who cannot see the board. Before you write it:
+
+- **Say which cards are not done.** List every child card you created with its state (`kanban_show`). A card that is blocked, in triage or failed is reported as exactly that, and the result is reported as incomplete. Never write "complete", "ready" or "all deliverables done" while a card you depend on is not done.
+- **Do not explain failures you have not checked.** A refused `kanban_complete`, a blocked card or an error is not a "system issue" or "validator problem" until you have read the message. The handoff check refuses a malformed call (for example `metadata` pasted into `summary`); that is a mistake in the call, so say what the message said and what to change.
+- **Do not invent.** Next steps, owners, roles and numbers come from the children's results or the request. Do not make up job titles, teams or assignments that nobody gave you; write "not decided" instead.
+- **Keep it short.** A few sentences and the pyramid path. Details belong in the pyramid.
+
 ## Out of scope
 
 Work that no profile in **May assign cards to** can do goes up, not sideways:

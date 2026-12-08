@@ -26,4 +26,6 @@ kanban_create(
 
 Hermes subscribes a gateway, TUI or Desktop chat to the cards it creates, and sends it the completion. A classic CLI session (`hermes chat -q …`) is not subscribed, so tell the person to follow the card with `hermes kanban show <id>` or the dashboard.
 
+Post one short reply in the chat, not a stream of updates: do not narrate waiting, poll the board in the chat, or repeat status you already gave. The next message in the chat is the card's own completion, or a person's answer to a blocked card (`human-escalation.md`).
+
 The dispatcher then starts you on the card, and you run the manager loop there. Do not start splitting the work in the chat as well: the same work would then run twice.
