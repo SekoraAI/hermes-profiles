@@ -39,7 +39,7 @@ On an instance set up with the org workflow, `kanban_complete` checks your hando
 A refusal leaves your card unchanged and still yours. Fix what it lists and call `kanban_complete` again:
 
 - **Not in the work directory, or wrong directory name:** your pyramid is somewhere else, usually the workspace (`pwd`). Move it to your output directory (`mv`).
-- **Broken link:** correct the path. Link to another profile's pyramid by its **absolute** path; relative links between pyramids are easy to get wrong by a directory level.
+- **Broken link:** correct the path. Link to another profile's pyramid by its **absolute** path; relative links between pyramids are easy to get wrong by a directory level. A path that contains spaces must be written as `[text](</path with spaces/00-index.md>)` or with each space as `%20`; a bare path stops at the first space.
 
 Never report a path outside the work directory.
 

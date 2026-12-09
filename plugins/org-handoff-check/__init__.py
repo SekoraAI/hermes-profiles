@@ -34,12 +34,14 @@ import logging
 import os
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 logger = logging.getLogger(__name__)
 
 STATUSES = ("done", "returned", "reroute")
 MAX_REFUSALS = 3
-LINK = re.compile(r"\]\(([^)\s]+)(?:\s[^)]*)?\)")
+# A Markdown link target: `<...>` (may contain spaces) or a bare target without spaces, then an optional title.
+LINK = re.compile(r"\]\(\s*(<[^<>\n]*>|[^)\s]+)(?:\s[^)]*)?\)")
 _refusals: dict[str, int] = {}
 _created: dict[str, list[str]] = {}   # card id -> ids of cards it created in this worker
 _UNSET = object()
@@ -83,7 +85,7 @@ def broken_links(pyramid_dir: Path) -> list[str]:
         except OSError:
             continue
         for raw in LINK.findall(text):
-            link = raw.strip("<>").split("#", 1)[0]
+            link = unquote((raw[1:-1] if raw.startswith("<") else raw).split("#", 1)[0])
             if not link or re.match(r"^[a-z][a-z0-9+.-]*:", link, re.I):
                 continue
             target = Path(link) if link.startswith("/") else md.parent / link

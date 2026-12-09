@@ -1,5 +1,5 @@
 name: org-handoff-check
-version: "1.1.1"
+version: "1.1.2"
 description: >-
   Refuses Kanban board calls that leave the org workflow unusable: a kanban_complete whose handoff
   the next profile cannot read (metadata with status and the absolute path of a pyramid in the org

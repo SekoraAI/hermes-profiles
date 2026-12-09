@@ -265,6 +265,39 @@ By default each new profile gets the model settings of the instance's default pr
 
 To change the model of a profile that is already installed, use `hermes -p <name> model` or `hermes -p <name> config set model.default <model>`. The installer sets a model only when it creates a profile.
 
+### Which model for which profile
+
+The profiles do not pick a model; each installation decides. What the org workflow asks of a model depends on whether the profile assigns cards:
+
+| Tier | Profiles | What the model must do | Guidance |
+|---|---|---|---|
+| Managers | The profiles in `scripts/org-managers.txt` (reports, staff or `routes_to_any`) | Split a request into cards, create and link them, block on them, merge the children's results, and report honestly to a human. Every handoff is a tool call with nested `metadata`. | Use a strong model. `claude-sonnet-5-5` and `gpt-6.2-sol` (Codex) both ran the whole loop in the 2026-12-09 pilot. `claude-haiku-4-5` failed it on 2026-12-08: it put `metadata` inside `summary` again and again, and its CEO reported unfinished work as complete. |
+| Contributors | Every other profile | Do one card's work, write the pyramid, and complete the card with `status` and `pyramid` in `metadata`. | Pick by what the work needs: a strong model for build work and high-stakes review, a mid model for most specialist work, a small model for routine work. `claude-haiku-5-5` is the small model to use; avoid `claude-haiku-4-5` (below). Move a contributor up a tier when its cards keep coming back `returned`, or when its results are thin. |
+| Local model (optional) | Contributors whose cards should not leave the network, and that are not in a hurry | The same as a contributor, through an OpenAI-compatible endpoint (`--provider <name> --model <name> --base-url <url>`). | Passed one contributor card in the pilot, with results as faithful as the best cloud model, but about ten times slower. A shared local endpoint also limits how many cards can run at once. Not tested as a manager. |
+
+The default profile is used for chats that name no profile; give it whichever tier those chats need.
+
+**Pilot, 2026-12-09.** One card per model on four paper tasks, on a native v0.23.6 instance, with the model set per card (`hermes kanban create --model <m> --provider <p>`) so no profile config changed. Each task had an answer key. Shared memory was switched off during the run so one model's result could not reach another's card.
+
+| Task (profile) | Models | Result |
+|---|---|---|
+| Write a small parser to a strict spec, with tests (`backend-engineer`) | `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.2-sol` | All passed 26 hidden tests. `gpt-6.2-sol` was fastest (2 min) with the smallest code and fewest tests; the task did not separate the models. |
+| Security review of a design with 8 planted flaws (`security-engineer`) | `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.2-sol`, `claude-haiku-5-5` | All found all 8. Opus and Sonnet gave the clearest, most usable reports; `gpt-6.2-sol` rated cautiously and kept its findings out of the summary layer; `claude-haiku-5-5` was close behind Sonnet in 2 minutes. |
+| Atomic notes from meeting notes with gaps and undecided items (`curator`) | `claude-haiku-4-5`, `claude-haiku-5-5`, `gpt-6-luna`, `qwen3.8-flash-next` (local vLLM) | `claude-haiku-5-5` best (exact facts, flagged an ambiguous item, valid links, 1 min). Qwen equally faithful but 19 min. `gpt-6-luna` correct but thin and merged two items. `claude-haiku-4-5` invented a detail, misfiled an undecided item, wrote links that do not resolve, and had `kanban_complete` refused twice for the same malformed call as on 2026-12-08. |
+| Go/no-go on a design, delegated to the team and combined (`cto`) | `claude-sonnet-5-5`, `gpt-6.2-sol` | Both split the work, linked and waited for the child cards, merged the results, covered every planted flaw and stated what was unverified. Sonnet (19 min, three levels deep) gave the more decision-ready report; `gpt-6.2-sol` was faster (12 min) and shorter. |
+
+Every card ended `done` with a valid handoff. The only other refusals were links to pyramid paths that contain spaces, which `org-handoff-check` 1.1.2 now reads correctly when written as `<...>` or with `%20`. One run per model on paper tasks is a direction, not a benchmark.
+
+To apply the tiers after installing with the default profile's model, move the managers up:
+
+```sh
+grep -v '^#' scripts/org-managers.txt | while read -r p; do
+  hermes -p "$p" config set model.default <manager-model>
+done
+```
+
+Set `model.provider` and `model.base_url` too when the model comes from a different provider. A custom (local) endpoint is defined in the default profile's `config.yaml` under `providers:`; a named profile needs that entry in its own `config.yaml` (and the endpoint key in its `.env`, which `--with-credentials` copies) before it can use it. `org-managers.txt` is regenerated when the org changes, so run this again after an `update` that adds a manager. Record the installation's actual assignments in its own deployment docs.
+
 ## What the installer runs
 
 For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. Then it runs `org-setup` ([Org workflow](#org-workflow)). It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:
