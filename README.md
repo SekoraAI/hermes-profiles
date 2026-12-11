@@ -45,6 +45,7 @@ hermes-profiles/
 │   ├── executive-methodology/
 │   ├── financial-modeling/
 │   ├── frontend-engineering/
+│   ├── github-pr-review/
 │   ├── go-to-market/
 │   ├── implementation-planning/
 │   ├── kanban-guru/

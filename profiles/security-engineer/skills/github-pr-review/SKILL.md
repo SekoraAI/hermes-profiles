@@ -1,0 +1,92 @@
+---
+name: github-pr-review
+description: "Use when a review card (reviewer, security-engineer or cto) names a GitHub pull request. Review exactly the card's head sha, then post the verdict on the PR through your role's own GitHub App: one formal PR review and one check run agent-review/<role> on that sha, with the bundled helper scripts/github-pr-review. Covers the card fields required, the detached-worktree rule, what to do when the head moves, the public-body hygiene rules, the credentials layout, the role mapping and the exit codes."
+version: 1.0.0
+author: Sekora AI
+license: MIT
+metadata:
+  hermes:
+    tags: [github, pull-request, review, check-run, github-app, kanban]
+    related_skills: [review-methodology, security-audit-methodology, org-workflow]
+---
+
+# GitHub PR Review
+
+A review card that names a GitHub pull request ends with the verdict **on the PR**, not only in your pyramid: a formal PR review and one check run `agent-review/<role>` on the head sha you reviewed, both posted by your role's own GitHub App. The checks can be required in the repository's ruleset, so a PR cannot merge until each reviewing role has passed **that exact sha**.
+
+How you review is your own methodology (`review-methodology` for the reviewer, `security-audit-methodology` for the security engineer, your executive judgement for the CTO). This skill covers only the PR mechanics around it.
+
+## Role mapping
+
+| Profile | `GITHUB_REVIEW_ROLE` | Check run name |
+|---|---|---|
+| reviewer | `reviewer` | `agent-review/reviewer` |
+| security-engineer | `security` | `agent-review/security` |
+| cto | `cto` | `agent-review/cto` |
+
+The role comes only from your profile's `.env`; the helper has no `--role` flag, so a profile cannot post another role's check by mistake.
+
+## Procedure
+
+1. **The card must carry `pr_url` and `head_sha`** (the full 40-hex sha). If either is missing, return the card (`kanban_complete` with `metadata.status: "returned"`, `needs: "pr_url and head_sha"`). Never guess the head from the branch or the PR page: the sha is what your verdict is bound to.
+2. **Review exactly that sha, in a detached worktree of your own:**
+
+   ```sh
+   git -C <clone> fetch origin
+   git -C <clone> worktree add --detach <clone>-wt-review-<card id> <head_sha>
+   ```
+
+   Never review in the shared clone's checked-out branch (it is usually someone else's feature branch), and never check out the PR branch by name (it may have moved since the card was written). Remove the worktree when the card is done (`git worktree remove`).
+3. **Optionally mark the review as started** so the PR shows it is under way:
+
+   ```sh
+   <skill dir>/scripts/github-pr-review --start --repo OWNER/REPO --pr N --sha <head_sha> --card <card id>
+   ```
+
+4. **Review**, with your own methodology. Write the review body as a Markdown file (step 6 says what it may contain).
+5. **Post the verdict** through the helper (resolve `<skill dir>` to this skill's directory in your profile):
+
+   ```sh
+   <skill dir>/scripts/github-pr-review --repo OWNER/REPO --pr N --sha <head_sha> \
+     --verdict pass|changes [--approve] --body-file <review.md> --card <card id> \
+     --pyramid <work-dir-relative path to your 00-index.md>
+   ```
+
+   - `pass` posts a `COMMENT` review and a `success` check; `changes` posts `REQUEST_CHANGES` and a `failure` check.
+   - `--approve` (with `pass` only) posts `APPROVE` instead of `COMMENT`. An agent approval is advisory; the owner still merges.
+   - Stdout is three lines: the review URL, the check-run URL and the conclusion. Put the review URL in your pyramid.
+6. **Review bodies are public.** The repository may be public and the review is visible to anyone who can see it. No client data, no secrets or tokens, no local paths (nothing under the home directory), no host names. Refer to your pyramid by its **work-dir-relative** path (`org-workdir/<root card id>/<card id>/00-index.md`), never an absolute one. The helper refuses (exit 4, nothing sent) a body containing token or key markers (`ghs_`, `ghp_`, `gho_`, `ghu_`, `ghr_`, `github_pat_`, `glpat-`, `-----BEGIN`, `xoxb-`/`xoxp-`/`xoxa-`), `/Users/` or your home directory path, and a `--pyramid` that is absolute, starts with `~` or contains `..`. Fix the text; do not work around the check.
+7. **If the head moved** (exit 3, "head moved to <sha>"), a new push landed after your card was written. Do not post on the old sha. Review the new head (a new detached worktree at the sha the message names) and post with that `--sha`; say in your pyramid that you reviewed the new head and why.
+8. **Complete the card** with `metadata.pr_url` and `metadata.head_sha` (the sha you posted on) next to `status` and `pyramid`, and the review and check-run URLs in your pyramid.
+
+## Exit codes
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 0 | Posted | Complete the card (step 8). |
+| 2 | Usage or configuration error: bad arguments, `--approve` with `changes`, missing or invalid `.env` value, role not one of the three, repo not in `GITHUB_APP_REPOS`, missing or invalid key, unreadable or empty body file | Fix the call. A missing credential is not yours to create: return the card, naming what is missing (never its value). |
+| 3 | Refused: PR not open, head moved, or `--sha` not 40 hex. Nothing was posted. | Head moved: step 7. PR closed or merged: return the card, the review is moot. Bad sha: take it from the card. |
+| 4 | Refused by the hygiene check (body, `--pyramid`, `--card`). Nothing was sent. | Remove the flagged text and run again. |
+| 5 | GitHub API or network error (minting the token, reading the PR, posting). Stderr gives the HTTP status and GitHub's message only. | If **no review URL was printed**, nothing was posted: retry once, then return the card with the message. If a review URL **was** printed, the review is posted and only the check failed: **do not re-run** (that would post a second review). Report the review URL and the missing check in your handoff so the check can be posted separately. |
+
+## Credentials (per profile)
+
+Each reviewing profile has its own GitHub App, installed only on the repositories it reviews, with Contents read, Pull requests read/write, Checks read/write and Metadata read. The helper reads only the calling profile's files:
+
+```
+$HERMES_HOME/github-app.pem      the App's private key (chmod 600; never printed, never copied)
+$HERMES_HOME/.env                GITHUB_APP_ID=<app id>
+                                 GITHUB_APP_INSTALLATION_ID=<installation id>
+                                 GITHUB_APP_REPOS=<repo>[,<repo>...]   token narrowed to these repos
+                                 GITHUB_REVIEW_ROLE=reviewer|security|cto
+```
+
+Real environment variables of the same names override the `.env` values. Never read or use another profile's `.env` or key. The helper signs a short JWT with `openssl`, exchanges it for a one-hour installation token limited to `GITHUB_APP_REPOS`, and never prints the token, the JWT or the key.
+
+`GITHUB_API_URL` overrides `https://api.github.com`. It exists for the offline tests; do not set it in a profile (plain `http` is accepted only for `127.0.0.1`/`localhost`).
+
+## Notes
+
+- **`--start` and the final post are separate check runs.** The final step is a new `POST`, not an update of the `in_progress` run, so a sha may show two runs named `agent-review/<role>`. GitHub is expected to treat the most recent run of a name as the current one; this is not yet verified against a live ruleset.
+- A new push to the PR means a new sha with no checks: the manager opens fresh review cards for it (`org-workflow`, `references/pr-reviews.md`).
+- Tests: `python3 -m unittest -v skills/github-pr-review/scripts/test_github_pr_review.py` from the repository root. They run offline against a local fake API with a throwaway key.

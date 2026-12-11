@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Post a reviewing role's verdict on a GitHub pull request, through that role's GitHub App.
+
+One run posts (a) a formal PR review on the reviewed head sha and (b) one check run
+named agent-review/<role> on the same sha. With --start it posts only an in_progress
+check run. Python 3 standard library only; the JWT is signed with `openssl dgst`.
+
+Usage:
+  github-pr-review --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
+                   --body-file <md> --card <card id> [--pyramid <work-dir-relative path>]
+  github-pr-review --start --repo OWNER/REPO --pr N --sha <40-hex> [--card <card id>]
+
+Credentials (the calling profile's own, never another profile's):
+  $HERMES_HOME/github-app.pem            the App's private key
+  $HERMES_HOME/.env                      GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID,
+                                         GITHUB_APP_REPOS (comma list of repo names),
+                                         GITHUB_REVIEW_ROLE (reviewer | security | cto)
+  Real environment variables of the same names override .env values.
+  GITHUB_API_URL overrides https://api.github.com. It exists for the offline tests only;
+  a non-https value is accepted only for 127.0.0.1 / localhost.
+
+Stdout: the review URL, the check-run URL and the conclusion, one per line
+(--start: the check-run URL and "in_progress"). Nothing else; tokens, the JWT and the
+key are never printed.
+
+Exit codes:
+  0 success
+  2 usage or configuration error
+  3 refused: PR not open, head moved, or malformed sha
+  4 refused: secret or local-path hygiene (body, --pyramid, --card)
+  5 GitHub API or network error
+"""
+
+import argparse
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API = 0, 2, 3, 4, 5
+ROLES = ("reviewer", "security", "cto")
+DEFAULT_API = "https://api.github.com"
+PROG = "github-pr-review"
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+CARD_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
+# Token and key markers that must never reach a public review body.
+SECRET_PATTERNS = [
+    ("ghs_", re.compile(r"ghs_")),
+    ("ghp_", re.compile(r"ghp_")),
+    ("gho_", re.compile(r"gho_")),
+    ("ghu_", re.compile(r"ghu_")),
+    ("ghr_", re.compile(r"ghr_")),
+    ("github_pat_", re.compile(r"github_pat_")),
+    ("glpat-", re.compile(r"glpat-")),
+    ("-----BEGIN", re.compile(r"-----BEGIN")),
+    ("xox[bpa]-", re.compile(r"xox[bpa]-")),
+    ("/Users/", re.compile(r"/Users/")),
+]
+
+
+class Fail(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class UsageParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        raise Fail(EXIT_USAGE, message)
+
+
+def parse_args(argv):
+    p = UsageParser(prog=PROG, description="Post a PR review and an agent-review/<role> check run.")
+    p.add_argument("--start", action="store_true", help="post only an in_progress check run")
+    p.add_argument("--repo", required=True, help="OWNER/REPO")
+    p.add_argument("--pr", required=True, type=int, help="pull request number")
+    p.add_argument("--sha", required=True, help="the full 40-hex head sha that was reviewed")
+    p.add_argument("--verdict", choices=("pass", "changes"))
+    p.add_argument("--approve", action="store_true", help="post APPROVE instead of COMMENT (verdict pass only)")
+    p.add_argument("--body-file", help="Markdown file with the review body (public)")
+    p.add_argument("--card", help="Kanban card id of the review card")
+    p.add_argument("--pyramid", help="work-dir-relative path of the review pyramid's 00-index.md")
+    a = p.parse_args(argv)
+
+    if not REPO_RE.match(a.repo):
+        raise Fail(EXIT_USAGE, "--repo must be OWNER/REPO")
+    if a.pr <= 0:
+        raise Fail(EXIT_USAGE, "--pr must be a positive number")
+    if a.card is not None and not CARD_RE.match(a.card):
+        raise Fail(EXIT_USAGE, "--card must be a card id (letters, digits, _ . : -)")
+    if a.start:
+        extra = [f for f, v in (("--verdict", a.verdict), ("--approve", a.approve),
+                                ("--body-file", a.body_file), ("--pyramid", a.pyramid)) if v]
+        if extra:
+            raise Fail(EXIT_USAGE, "--start takes only --repo, --pr, --sha and --card; got " + ", ".join(extra))
+    else:
+        missing = [f for f, v in (("--verdict", a.verdict), ("--body-file", a.body_file),
+                                  ("--card", a.card)) if not v]
+        if missing:
+            raise Fail(EXIT_USAGE, "missing " + ", ".join(missing))
+        if a.approve and a.verdict != "pass":
+            raise Fail(EXIT_USAGE, "--approve is allowed only with --verdict pass")
+    return a
+
+
+def check_sha(sha):
+    if not SHA_RE.match(sha):
+        raise Fail(EXIT_REFUSED, "refused: --sha must be the full 40-character lowercase hex head sha")
+
+
+def hygiene(text, what):
+    """Exit 4 when text carries a token or key marker or a local home path."""
+    for name, rx in SECRET_PATTERNS:
+        if rx.search(text):
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains '{name}' (the PR is public)")
+    home = os.path.expanduser("~")
+    if home and home not in ("/", "~") and home in text:
+        raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
+
+
+def check_pyramid(ref):
+    if ref.startswith("/") or ref.startswith("~") or ".." in ref or "\\" in ref or re.match(r"^[A-Za-z]:", ref):
+        raise Fail(EXIT_HYGIENE, "refused: --pyramid must be work-dir-relative "
+                                 "(e.g. org-workdir/<root>/<card>/00-index.md), not an absolute path or one with '..'")
+    hygiene(ref, "--pyramid")
+
+
+def read_body(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Fail(EXIT_USAGE, f"cannot read --body-file: {e.__class__.__name__}")
+    if not body.strip():
+        raise Fail(EXIT_USAGE, "--body-file is empty")
+    return body
+
+
+def read_dotenv(path):
+    """KEY=VALUE lines; first match wins; quotes stripped like the shell helper (tr -d \"'\")."""
+    values = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return values
+    except (OSError, UnicodeDecodeError) as e:
+        raise Fail(EXIT_USAGE, f"cannot read $HERMES_HOME/.env: {e.__class__.__name__}")
+    for line in lines:
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        if s.startswith("export "):
+            s = s[len("export "):].lstrip()
+        key, val = s.split("=", 1)
+        key = key.strip()
+        if key and key not in values:
+            values[key] = val.replace('"', "").replace("'", "").strip()
+    return values
+
+
+def load_config(repo):
+    home = os.environ.get("HERMES_HOME", "")
+    if not home:
+        raise Fail(EXIT_USAGE, "HERMES_HOME is not set")
+    dotenv = read_dotenv(os.path.join(home, ".env"))
+
+    def get(name):
+        return os.environ.get(name) or dotenv.get(name, "")
+
+    cfg = {
+        "app_id": get("GITHUB_APP_ID"),
+        "installation_id": get("GITHUB_APP_INSTALLATION_ID"),
+        "repos": [r.strip() for r in get("GITHUB_APP_REPOS").split(",") if r.strip()],
+        "role": get("GITHUB_REVIEW_ROLE"),
+        "key": os.path.join(home, "github-app.pem"),
+        "api": (os.environ.get("GITHUB_API_URL") or DEFAULT_API).rstrip("/"),
+    }
+    if not cfg["role"]:
+        raise Fail(EXIT_USAGE, "GITHUB_REVIEW_ROLE is not set in $HERMES_HOME/.env")
+    if cfg["role"] not in ROLES:
+        raise Fail(EXIT_USAGE, "GITHUB_REVIEW_ROLE must be one of: " + ", ".join(ROLES))
+    if not cfg["app_id"].isdigit():
+        raise Fail(EXIT_USAGE, "GITHUB_APP_ID is missing or not a number")
+    if not cfg["installation_id"].isdigit():
+        raise Fail(EXIT_USAGE, "GITHUB_APP_INSTALLATION_ID is missing or not a number")
+    if not cfg["repos"]:
+        raise Fail(EXIT_USAGE, "GITHUB_APP_REPOS is not set (the token is always narrowed to named repos)")
+    if repo.split("/", 1)[1] not in cfg["repos"]:
+        raise Fail(EXIT_USAGE, "--repo is not listed in GITHUB_APP_REPOS")
+    if not os.access(cfg["key"], os.R_OK):
+        raise Fail(EXIT_USAGE, "missing or unreadable $HERMES_HOME/github-app.pem")
+    u = urllib.parse.urlparse(cfg["api"])
+    if not (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1"))):
+        raise Fail(EXIT_USAGE, "GITHUB_API_URL must be https (http only for 127.0.0.1/localhost in tests)")
+    return cfg
+
+
+def b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def make_jwt(app_id, key_path):
+    now = int(time.time())
+    header = b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    payload = b64url(json.dumps({"iat": now - 60, "exp": now + 540, "iss": app_id}, separators=(",", ":")).encode())
+    signing_input = f"{header}.{payload}".encode("ascii")
+    try:
+        proc = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key_path, "-binary"],
+                              input=signing_input, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        raise Fail(EXIT_USAGE, "openssl is not available to sign the App JWT")
+    if proc.returncode != 0 or not proc.stdout:
+        raise Fail(EXIT_USAGE, "could not sign the App JWT with $HERMES_HOME/github-app.pem (invalid key?)")
+    return f"{header}.{payload}.{b64url(proc.stdout)}"
+
+
+def api(cfg, method, path, auth, step, payload=None):
+    """One GitHub REST call. Errors carry only the HTTP status and GitHub's message."""
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(cfg["api"] + path, data=data, method=method)
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    req.add_header("User-Agent", PROG)
+    req.add_header("Authorization", "Bearer " + auth)
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as e:
+        message = ""
+        try:
+            message = str(json.loads(e.read().decode("utf-8", "replace")).get("message", ""))
+        except (ValueError, AttributeError, OSError):
+            pass
+        message = " ".join(message.split())[:300]
+        raise Fail(EXIT_API, f"{step} failed: HTTP {e.code}" + (f": {message}" if message else ""))
+    except (urllib.error.URLError, OSError) as e:
+        reason = getattr(e, "reason", e)
+        raise Fail(EXIT_API, f"{step} failed: network error ({reason.__class__.__name__})")
+    try:
+        return json.loads(raw.decode("utf-8")) if raw else {}
+    except ValueError:
+        raise Fail(EXIT_API, f"{step} failed: response is not JSON")
+
+
+def mint_token(cfg):
+    jwt = make_jwt(cfg["app_id"], cfg["key"])
+    res = api(cfg, "POST", f"/app/installations/{cfg['installation_id']}/access_tokens", jwt,
+              "minting the installation token", {"repositories": cfg["repos"]})
+    token = res.get("token") if isinstance(res, dict) else None
+    if not token:
+        raise Fail(EXIT_API, "minting the installation token failed: no token in the response")
+    return token
+
+
+def check_pr(cfg, token, repo, pr, sha):
+    res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}", token, "reading the pull request")
+    state = res.get("state")
+    head = (res.get("head") or {}).get("sha", "")
+    if state != "open":
+        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is {state or 'not open'}, not open; nothing posted")
+    if head.lower() != sha:
+        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} head moved to {head}; re-review that sha instead; nothing posted")
+
+
+def run(argv):
+    a = parse_args(argv)
+    sha = a.sha.lower()
+    check_sha(sha)
+
+    body = None
+    if not a.start:
+        body = read_body(a.body_file)
+        hygiene(body, "the review body")
+        if a.pyramid is not None:
+            check_pyramid(a.pyramid)
+    if a.card is not None:
+        hygiene(a.card, "--card")
+
+    cfg = load_config(a.repo)
+    role = cfg["role"]
+    check_name = f"agent-review/{role}"
+
+    token = mint_token(cfg)
+    check_pr(cfg, token, a.repo, a.pr, sha)
+
+    if a.start:
+        summary = f"{role} review in progress on {sha}" + (f"\n\nCard: {a.card}" if a.card else "")
+        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
+            "name": check_name,
+            "head_sha": sha,
+            "status": "in_progress",
+            "output": {"title": "review in progress", "summary": summary},
+        })
+        print(check.get("html_url", ""))
+        print("in_progress")
+        return EXIT_OK
+
+    event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
+    review = api(cfg, "POST", f"/repos/{a.repo}/pulls/{a.pr}/reviews", token, "posting the review", {
+        "commit_id": sha,
+        "event": event,
+        "body": body,
+    })
+    review_url = review.get("html_url", "")
+    print(review_url, flush=True)
+
+    conclusion = "success" if a.verdict == "pass" else "failure"
+    title = f"{role}: pass" if a.verdict == "pass" else f"{role}: changes requested"
+    summary = "\n".join([
+        f"Verdict: {a.verdict}" + (" (approved)" if a.approve else ""),
+        f"Reviewed sha: {sha}",
+        f"Card: {a.card}",
+        f"Pyramid: {a.pyramid if a.pyramid else '(none)'}",
+        f"Review: {review_url}",
+    ])
+    try:
+        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
+            "name": check_name,
+            "head_sha": sha,
+            "status": "completed",
+            "conclusion": conclusion,
+            "details_url": review_url,
+            "output": {"title": title, "summary": summary},
+        })
+    except Fail as e:
+        raise Fail(e.code, e.message + "; the review above WAS posted: do not re-run, report the missing check in the handoff")
+    print(check.get("html_url", ""))
+    print(conclusion)
+    return EXIT_OK
+
+
+def main():
+    try:
+        return run(sys.argv[1:])
+    except Fail as e:
+        print(f"{PROG}: {e.message}", file=sys.stderr)
+        return e.code
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

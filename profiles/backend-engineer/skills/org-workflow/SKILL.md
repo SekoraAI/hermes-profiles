@@ -27,6 +27,7 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 3. `references/chat-entry.md` when the work arrived as a chat prompt, not a card.
 4. `references/artifacts.md` before writing any output, so every handoff path stays valid.
 5. `references/human-escalation.md` only if your Org Position says you escalate to the human principal (the CEO).
+6. `references/pr-reviews.md` when a GitHub pull request is opened or marked ready, or a review card names one.
 
 ## Rules that never change
 
