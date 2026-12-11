@@ -17,7 +17,7 @@ For the reviewer (the automation manager, or anyone who did not build the change
 
 | # | Standards row | Check | Command | Fails when |
 |---|---|---|---|---|
-| R1 | 2 | Scanner | `python3 <skill_dir>/scripts/check_workflow_json.py <paths>` on the changed files at the head commit and at each earlier commit in the range. Quote the final line | Exit not 0; skipped files not 0; no final line quoted; "no secrets found" written without it |
+| R1 | 2 | Scanner | `python3 <skill_dir>/scripts/check_workflow_json.py <paths>` on the changed files at the head commit and at each earlier commit in the range. Quote the final line | Exit not 0; skipped files not 0; `not_scanned_non_json` not 0 (unless the files were named on the command line); no final line quoted; "no secrets found" written without it |
 | R2 | 13 | Valid JSON | C2 | `INVALID` |
 | R3 | 13 | No duplicate keys | C3, or the scanner's duplicate-key finding (R1). If the terminal blocks inline `python3 -c`, rely on the scanner | `duplicate keys` (a standard parser keeps the last value and hides the first) |
 | R4 | 3 | Top-level keys are the repository's set | C4; compare with the repository README. Without one, the scanner's default allow-list applies: `name nodes connections settings tags active versionId id description`, plus `pinData` when it is absent, `null` or `{}` | `pinData` with content, `staticData`, `meta`, `shared`, `homeProject`, `owner`, `usedCredentials`, `createdAt`, `updatedAt` appear (`workflow-json-format.md`) |

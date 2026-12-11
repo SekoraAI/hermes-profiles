@@ -8,7 +8,7 @@ How the Automation team's specialists reach a git repository, and what they do w
 |---|---|
 | Identity | A GitLab service account made for the profile, with the **Developer** role on the one project it works in, not a member of the group. Created by Sean |
 | Credential | `GITLAB_TOKEN` in the profile's own `.env` only (exactly one such line, mode 600), put there by Sean. Never in a repository, card, comment, pyramid or memory. Never printed |
-| Git credential helper | The repo-local helper `~/.hermes/bin/git-credential-hermes-gitlab`, which reads the calling profile's `.env`. Set in the clone's own config, not globally |
+| Git credential helper | The repo-local helper `~/.hermes/bin/git-credential-hermes-gitlab`, which reads the calling profile's `.env`. It is installed by the human principal outside this repository. Set in the clone's own config, not globally |
 | Clone | HTTPS, outside any synced folder, under `~/git/` (for the n8n repository: `~/git/n8n-workflows`) |
 | Default branch | Protected on the server: push allowed to no one, merge allowed to Maintainers, no force push |
 | CI | Every CI/CD variable at project and group level is Protected and environment-scoped; no unprotected variable holds a platform credential; pipelines from non-protected branches get no secrets. CI config, scripts, hooks, the scanner and its allow-list are under `CODEOWNERS` for Sean |

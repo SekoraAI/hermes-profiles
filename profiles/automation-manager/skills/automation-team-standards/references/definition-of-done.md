@@ -13,7 +13,7 @@ The specialist meets Part A before reporting. The manager checks Part A and meet
 | A3 | The repository's own README, AGENTS and CONTRIBUTING were read and followed | Pyramid names the files read |
 | A4 | A merge request is open against the default branch from a named branch; the head commit is stated | MR URL, branch, head commit |
 | A5 | The change is limited to the card's scope; nothing unrelated is touched | Diff summary matches card |
-| A6 | The secrets rule holds: no credential values, tokens, pinned or customer data in any committed file | Scanner run first, its final line (files, entries, strings examined and skipped) quoted (`secrets-rule.md`) |
+| A6 | The secrets rule holds: no credential values, tokens, pinned or customer data in any committed file | Scanner run first, its final line (files, entries, strings examined and skipped) quoted, with exit 0, nothing skipped and `not_scanned_non_json=0` or the non-JSON files named on the command line (`secrets-rule.md`) |
 | A7 | Failure handling from the card is built: what happens on error, who is alerted, retries where the target tolerates them | Described in the MR |
 | A8 | Re-running or retrying cannot duplicate or corrupt data (idempotency), or the exception is stated | Described in the MR |
 | A9 | Documentation lives in the repository: what it does, trigger, systems, credentials by name, how to roll back, and a changelog entry where the repository keeps one | Files in the MR |

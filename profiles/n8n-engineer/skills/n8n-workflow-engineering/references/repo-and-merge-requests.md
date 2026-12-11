@@ -8,7 +8,7 @@ How the n8n-engineer reaches the workflow repository and delivers work. Document
 |---|---|
 | Identity | A GitLab service account created by Sean, **Developer** role on the one project (`<group>/<project>`) and not a member of the group |
 | Credential | `GITLAB_TOKEN` only in this profile's own `.env`, put there by Sean; exactly one `GITLAB_TOKEN=` line; file mode 600; never in a repository, card, comment, pyramid, memory, remote URL or command line; never printed |
-| Credential helper | Repo-local `~/.hermes/bin/git-credential-hermes-gitlab`, set in the clone's own config, not globally |
+| Credential helper | Repo-local `~/.hermes/bin/git-credential-hermes-gitlab`, installed by the human principal outside the profiles repository; set in the clone's own config, not globally |
 | Clone | HTTPS, at `~/git/n8n-workflows`, outside any synced folder |
 | `main` | Protected: push allowed to no one, merge allowed to Maintainers, no force push. Sean merges |
 | Changes | Branch and merge request only |

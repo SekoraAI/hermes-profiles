@@ -28,7 +28,7 @@ The builder (the n8n-engineer) runs this before opening the merge request and ag
 ## Before every commit (`credentials-and-secrets.md`)
 
 - [ ] `git status`; explicit `git add <path>`; no `.env`, export, local state or fixture of real data
-- [ ] Scanner first (`check_workflow_json.py <paths>`), diff after; clean exit, 0 files skipped; quote its final line
+- [ ] Scanner first (`check_workflow_json.py <paths>`), diff after; clean exit, 0 files skipped, `not_scanned_non_json=0` (or name the non-JSON files on the command line); quote its final line
 - [ ] `pinData`, `staticData`, `meta.instanceId`, owner and project fields, `versionId` and timestamps follow the repository's canonical form (stripped by default)
 - [ ] Credentials are `{id, name}` references only
 

@@ -13,7 +13,7 @@ https://docs.n8n.io/build/manage-workflows/export-and-import
 | Copy and paste nodes | In the editor |
 | Workflow menu: Download, Import from File | Import from URL was removed in n8n 3.0 |
 | n8n CLI (`n8n-cli package ...`) | "the method n8n recommends for moving workflows between instances from the command line. It runs from any machine with network access, carries the folders, projects, and references a workflow needs, and checks an import before writing anything". Needs an API key |
-| Server CLI (`n8n export:workflow`, `n8n import:workflow`, ...) | Runs on the n8n host with database access. "n8n recommends the n8n CLI over the Server CLI ... We plan to deprecate Server CLI export and import commands, though this is not yet scheduled" |
+| Server CLI (`n8n export:workflow`, `n8n import:workflow`, ...) | Runs on the n8n host with database access. "n8n recommends the n8n CLI over the Server CLI export and import commands for new work. We plan to deprecated [sic] Server CLI export and import commands, though this is not yet scheduled" |
 | Public API workflow endpoints | "To move a single workflow as JSON instead, use the workflow endpoints in the n8n API" |
 | n8n source control (Git) | An instance feature, below |
 

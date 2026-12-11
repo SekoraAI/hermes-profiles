@@ -39,7 +39,7 @@ This section documents the expected setup for the repository the profile works i
 
 For Sekora's own workflows the repository is `gitlab.com/<group>/<project>` (private), cloned over HTTPS at `~/git/n8n-workflows`. The profile does not assume that repository's layout: on every card it first reads the repository's README, AGENTS and CONTRIBUTING and follows them.
 
-**Sequencing: Sean puts the token in place only after the pre-commit scanner (`scripts/check_workflow_json.py` in the `n8n-workflow-engineering` skill) exists, has its tests, and has been run once against a known-bad fixture.** Until then no card goes to this profile, because with a write token and no platform check it would commit n8n exports unchecked.
+**Sequencing and readiness, which Sean should know before adding the token.** The token goes in only after the pre-commit scanner (`scripts/check_workflow_json.py` in the `n8n-workflow-engineering` skill) exists, has its tests, and has been run once against a known-bad fixture. That layer is shipped and tested. The other layers of the scanner specification are **not yet implemented**: the pre-push check over every commit in the range, the scan of commit messages and the branch name, and the GitLab CI job that would enforce the check on every merge request. They are listed as open items for the CTO in the standards changelog (`automation-team-standards`, `references/changelog.md`). Until the CI job exists, the only enforced layer is server-side GitLab (protected `main`, Developer role, merge by Maintainers); the pre-commit hook is skipped by `git commit --no-verify`, and the manager's review of the pushed range is the second check. Sean decides whether that is enough to add the token now or whether to wait for the CI job. Until the token is in place, no card goes to this profile, because with a write token and no platform check it would commit n8n exports unchecked.
 
 ### What enforces the git-only boundary
 
@@ -56,7 +56,7 @@ Ask the CTO whether the instance can restrict this profile's toolsets.
 | Identity | A GitLab service account made for this profile, invited to this one project with the **Developer** role and not to the group. Created by Sean |
 | Token | A token for that service account with `api` and `write_repository` scopes and an expiry of 90 days (Sean sets a reminder). Do not tick "self rotate" |
 | Where the token lives | `GITLAB_TOKEN` in `~/.hermes/profiles/n8n-engineer/.env` and nowhere else, exactly one `GITLAB_TOKEN=` line, file mode 600. Never in a repository, card, comment, pyramid or memory |
-| Git authentication | The repo-local credential helper `~/.hermes/bin/git-credential-hermes-gitlab`, reading the calling profile's `.env`. The helper takes the first matching line, so a second appended line is ignored |
+| Git authentication | The repo-local credential helper `~/.hermes/bin/git-credential-hermes-gitlab`, reading the calling profile's `.env`. The helper is not part of this repository: the human principal installs it on the host, outside the repo, before the token is added. The helper takes the first matching line, so a second appended line is ignored |
 | Remote | HTTPS |
 | Default branch | `main`, protected: push allowed to no one, merge allowed to Maintainers (Sean), force push off |
 | Changes | Branch and merge request only. No agent merges or approves |
@@ -74,7 +74,7 @@ grep -c '^GITLAB_TOKEN=' "$f"      # must print 1
 
 **Rotation** (every 90 days, or at once after an incident): create the new token, **replace** the `GITLAB_TOKEN=` line (do not append a second one), revoke the old token in GitLab, then run the `ls-remote` check of step 5.
 
-**2. Clone over HTTPS and set the repo-local credential helper.** Clone outside any synced folder. Set the helper in the clone's own config only, never globally. The empty entry resets the chain so macOS's `osxkeychain` does not store the token:
+**2. Clone over HTTPS and set the repo-local credential helper.** The helper `~/.hermes/bin/git-credential-hermes-gitlab` is not in this repository; the human principal installs it outside the repo, and the commands below assume it exists. Clone outside any synced folder. Set the helper in the clone's own config only, never globally. The empty entry resets the chain so macOS's `osxkeychain` does not store the token:
 
 ```bash
 git clone https://gitlab.com/<group>/<project>.git ~/git/n8n-workflows

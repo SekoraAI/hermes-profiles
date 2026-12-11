@@ -13,7 +13,7 @@ What a workflow file contains, which keys are safe to commit, and how to keep di
 
 ## A workflow the docs show (the only full example)
 
-Decoded from the "Dynamic credentials using expressions" example, with the sticky notes removed. https://docs.n8n.io/build/understand-workflows/create-and-edit-credentials
+Decoded from the "Dynamic credentials using expressions" example, trimmed (sticky notes and the form description removed). https://docs.n8n.io/build/understand-workflows/create-and-edit-credentials
 
 ```json
 {

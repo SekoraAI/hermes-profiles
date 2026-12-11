@@ -7,7 +7,7 @@ The principle: **the fix for an exposed secret is rotation. Removing it from his
 1. **Stop.** Do not push, do not open or update a merge request, do not run a tool in a mode that prints values, do not paste the value anywhere, and do not "just check" with the issuer.
 2. **Record only this**: file, JSON pointer or line, what kind of secret, which credential or system it belongs to, which commit (SHA), whether the commit left the machine. No value, no prefix, no suffix.
 3. **Return the card** to the manager. A specialist that finds it does nothing else.
-4. **Manager, same turn**: complete its own card with a summary starting `SECURITY INCIDENT: <kind> in <system>`, open a card for `security-engineer` with the record from step 2, and a card for `cto`. The manager has no human channel (only the CEO has one), so the CEO relays to Sean. Do not wait for the review to finish.
+4. **Manager, same turn**: complete its own card with a summary starting `SECURITY INCIDENT: <kind> in <system>`, and open a card for `security-engineer` with the record from step 2. The manager may not assign cards to `cto`: the summary of its own card reaches whoever sent the work (normally the CTO). The manager has no human channel (only the CEO has one), so the CEO relays to Sean. Do not wait for the review to finish.
 5. **Time targets** (set by Sean; suggestions): Sean told within 15 minutes of detection in working hours; high-scope credentials (GitLab tokens, cloud keys, an n8n API key, anything that writes or moves money) rotated within the hour; the rest the same working day.
 
 ## 1. Classify
@@ -63,9 +63,9 @@ If the credential is a profile's own `GITLAB_TOKEN`: revoke it in the service ac
 | Who | Told when | Does |
 |---|---|---|
 | **Sean** | Always, first, through the CEO's human channel | Revokes and reissues. Decides on history rewrite, blob removal, a client notice. He alone merges and alone holds the issuer accounts |
-| **automation-manager** | By the finder, same turn | Opens cards for `security-engineer` and `cto`; puts the incident first in its report; stops reviewing that work until Sean acknowledges rotation |
+| **automation-manager** | By the finder, same turn | Opens a card for `security-engineer` only (the incident reaches the CTO through the summary of its own card); puts the incident first in its report; stops reviewing that work until Sean acknowledges rotation |
 | **security-engineer** | Card from the manager | Scope and window analysis, the incident note, the scanner gap (section 6) |
-| **cto** | FYI card from the manager | Aware that a team standard failed; owns the follow-up on the scanner and the standards |
+| **cto** | The `SECURITY INCIDENT` summary of the manager's completed card, when the CTO sent the work (otherwise whoever sent it passes it on) | Aware that a team standard failed; owns the follow-up on the scanner and the standards |
 | **ceo** | Via the card | Relays to Sean's human channel; handles memory and board removals |
 | **clo** | Only if personal data, client data or a client credential is involved | Decides on notification duties; for personal data the notification clock is short (often 72 hours from awareness) and the legal decision is not the team's |
 | **The client** | Only through Sean, and only for class E | Told by Sean what was exposed, what was rotated and the window. The client rotates their own credentials |

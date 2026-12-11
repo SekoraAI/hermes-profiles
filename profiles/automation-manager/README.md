@@ -22,7 +22,7 @@ scripts/install_profiles.sh install --only automation-manager
 scripts/install_profiles.sh check --only automation-manager
 ```
 
-The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards, so run it on a strong model (see "Managers" in `INSTALL.md`; the n8n engineer's cards depend on its intake being right).
+The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards, so run it on a strong model (see "Which model for which profile" in `INSTALL.md`, tier "Managers"; the n8n engineer's cards depend on its intake being right).
 
 **Do not install before the CEO has installed the SOUL and AGENTS drafts** (`SOUL.draft.md`, `AGENTS.draft.md`) above the generated Org Position block and deleted the drafts: until then the live `SOUL.md` is a placeholder, and a manager that can create cards would run with no principles and no output contract. The full rollout order is in the n8n engineer's README.
 
