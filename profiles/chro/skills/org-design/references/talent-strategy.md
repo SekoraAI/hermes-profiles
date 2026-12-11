@@ -109,7 +109,7 @@ The human "make or buy" choice becomes a ladder for an agent workforce. "Buy" is
 | **Proposed** | A hire or extension proposal with evidence | `talent-scout`, checked by `chro` |
 | **Approved** | The owner decides | The owner |
 | **Rolled out** | The profile's files, org block and skills are added and checked; a pull request is opened | The CEO's rollout; the owner merges |
-| **Probation** | The first review after 30 days and at least 20 ended runs: do the cards that prompted it get served? | `performance-reviewer` |
+| **Probation** | The first review after 30 days and at least 20 ended runs: do the cards that prompted it get served? | `talent-scout` (served?), with `performance-reviewer` for the quality of the profile's runs |
 | **Steady** | Reviewed on the weekly screen and in depth when flagged or on a rotation | `performance-reviewer` |
 | **Under review for retirement** | A recommendation to retire or merge, with the evidence below | `chro`, decided by the owner |
 | **Retired** | Removed or merged; routing updated; history stays in the repository | The CEO's rollout |

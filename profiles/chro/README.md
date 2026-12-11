@@ -78,6 +78,8 @@ The org chart draws dotted lines between the CHRO and `cpo`, `cfo`, `clo`, `cto`
 | `cto` | Skills, plugins, model config |
 | `chief-of-staff` | Briefing: how a result reaches the owner |
 
+The relationship text (and the `label` in `profile.yaml`) names the **topic** of the dotted line, not the direction of anything sent. A peer may send the CHRO an on-demand card (`cpo` sends capability gaps), and the CHRO answers it to the sender; for the other peers the CHRO names them in a recommendation and `ceo` asks. No card from the CHRO goes to any of the five.
+
 ## Skill Dependencies
 
 | Skill | Provides |
@@ -91,7 +93,7 @@ The org chart draws dotted lines between the CHRO and `cpo`, `cfo`, `clo`, `cto`
 ## Limits
 
 - **Recommends only.** It changes nothing and approves nothing. Every change needs the owner's approval, then a card to `ceo` and a pull request that only the owner merges.
-- **These are rules, not isolation.** All profiles on an instance run as one operating-system user. The read limits above are enforced by the profile's SOUL, the `agent-workforce-review` skill and the snapshot script's allow-list; they do not stop a profile, tool or person that ignores them. The script and the rules make an honest HR profile safe and a manipulated one visible, not stopped; all profiles share one OS user. If a review concludes that stronger separation is needed, the profile recommends it as a platform change.
+- **These are rules, not isolation.** All profiles on an instance run as one operating-system user. The read limits above are enforced by the profile's SOUL, the `agent-workforce-review` skill and the snapshot script's allow-list; they do not stop a profile, tool or person that ignores them. The script and the rules make an honest HR profile safe and a manipulated one visible, not stopped. If a review concludes that stronger separation is needed, the profile recommends it as a platform change.
 - **Evidence has a floor.** Findings below the sample minimum are Watch items, not recommendations. Work done in chat never reaches the board and cannot be counted. Most profiles will be below the minimum for months, and the first weekly result says so.
 - **The weekly run is capped.** At most 5 profiles reviewed and 6 cards checked for each, with a runtime cap on both child cards.
 - **Change channel.** Every recommendation says how it reaches the instance: a repo pull request and `update`, an instance command with its rollback, or the owner alone.

@@ -304,6 +304,21 @@ Set `model.provider` and `model.base_url` too when the model comes from a differ
 
 `update` copies `SOUL.md` and skills, but not `profile.yaml` or `AGENTS.md`, and it never deletes a skill that the repository no longer has. A removed skill, a changed model, a plugin or MCP server outside this repository and connector accounts are applied on the instance, not by pulling the repository.
 
+**Install `talent-scout` and `performance-reviewer` with the model of `chro`.** All three HR profiles run on `claude-sonnet-5-5`. The two new profiles do not exist on an instance that was set up before they were added, and `update` does not create a profile: use `install`. A plain `install` copies the **default profile's** model, which on many instances is not `claude-sonnet-5-5`, and the manager tier command above moves only the profiles in `scripts/org-managers.txt` (`chro`, not the two reports). So copy the model from `chro`, whose model is already set:
+
+```sh
+scripts/install_profiles.sh install --only "talent-scout performance-reviewer" --model-from chro
+```
+
+Add the instance's usual `--memory-bank`, `--memory-url` and `--workdir` flags. If `chro`'s model is not `claude-sonnet-5-5` yet, or you installed with a plain `install`, set the model by hand for each of the two:
+
+```sh
+hermes -p talent-scout config set model.default claude-sonnet-5-5
+hermes -p performance-reviewer config set model.default claude-sonnet-5-5
+```
+
+Set `model.provider` and `model.base_url` too when the model comes from a different provider. Check the result with `hermes -p talent-scout config show`.
+
 ## What the installer runs
 
 For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. Then it runs `org-setup` ([Org workflow](#org-workflow)). It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:

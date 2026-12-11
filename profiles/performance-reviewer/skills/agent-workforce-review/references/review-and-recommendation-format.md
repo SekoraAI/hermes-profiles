@@ -74,7 +74,7 @@ Every recommendation has an id (`REC-<n>`, unique within the pyramid), a type, a
 | **Model change** | Failures traced to capability, not to skills or requests | Current model (`claude-sonnet-5-5` for the HR profiles), proposed model, the cards, and a request for `cfo`'s cost input through `ceo`. Applied on the instance, not by pull request (Change channel) |
 | **Plugin or connector** | Cards needed a capability that a plugin, MCP server or connector would give | What it is, what it touches, the credential by purpose, and the flag below. A plugin that ships in the repo goes by pull request; an MCP server, a third-party plugin, a hook change and a connector are applied on the instance or by the owner (Change channel) |
 | **Hire or extend** | Work no profile serves | The proposal file (`hire-proposal-template.md`) |
-| **Retire or merge** | A profile has no demand and its scope is covered elsewhere | The retirement evidence (`org-design`, `references/talent-strategy.md`, retirement criteria) |
+| **Retire or merge** | A profile has no demand and its scope is covered elsewhere | The usage and claim-check evidence from your own review. The retirement criteria (`org-design`, `references/talent-strategy.md`) are `chro`'s to apply; this profile does not bundle that skill, so do not cite it as if you had read it |
 | **Process or routing** | The fix is how cards are routed or checked, not a profile change | Addressed to `ceo`, who may route it to `orchestrator` |
 
 ## The recommendation entry

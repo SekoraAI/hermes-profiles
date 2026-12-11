@@ -33,6 +33,8 @@ There is no `--out`. To keep a result, redirect stdout into a new file in your o
 Examples:
 
 ```sh
+# noclobber: the shell refuses a redirect onto a file that exists; write a new file under a new name instead
+set -o noclobber
 # Roster for the whole workforce, 30 days: the markdown table first (about a third the size of the JSON)
 mkdir -p "<output dir>/03-dossiers"
 python3 <skill dir>/scripts/workforce_snapshot.py --all --since-days 30 --format markdown > "<output dir>/03-dossiers/snapshot-30d.md"
