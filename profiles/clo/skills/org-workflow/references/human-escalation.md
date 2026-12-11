@@ -15,7 +15,7 @@ So a `needs_input` block is how you ask people a question. If `human-channels.tx
 
 - **No clear owner:** none of your direct reports or staff is a reasonable owner for the work (or for a part a report sent back with `status: "returned"` or `"reroute"`), and the orchestrator cannot place it either (or the orchestrator reported that no profile fits). This is a **capability gap**. For a gap on company work it also goes to `chro` as a hire proposal (step 3 under *How*); a gap on client work is handled differently there. A `returned` or `reroute` whose `metadata.needs` starts with `capability gap:` (from a manager or `orchestrator`) is that report; a contributor's `returned` that names no owner is the same situation without the prefix.
 - **Principal's decision:** the request is ambiguous in a way only the requester can settle, commits money, people, legal exposure or reputation beyond what you were given, or the executives disagree and the trade-off is a value judgment.
-- **Missing access:** the work needs a credential, a system or information no profile has.
+- **Missing access:** the work needs a credential, a system or information no profile has. This includes a push no profile can make (`artifacts.md`, "Code changes").
 
 Do not escalate what you can decide: allocating work between executives, prioritizing, and resolving routine disagreements are your job.
 
@@ -28,6 +28,8 @@ Do not escalate what you can decide: allocating work between executives, priorit
    ```
    kanban_comment(task_id=<your card id>, body="## Decision needed\n<the question>\n\n## Options\n1. <option>: <consequence>\n2. ...\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
    ```
+
+   A question that asks for a review, merge, push or approval of code **carries the PR/MR URL** (GitHub pull request or GitLab merge request) and the head sha, in the comment and in the `kanban_block` reason. Link any review write-ups the owner should read. A question without the URL is incomplete: do not send it. If the code exists only as a local branch, first have the push routed to a profile that can make it (`manager-loop.md`, step 5). A branch that exists only on this machine is never something the owner is asked to review. If no profile can push, ask the owner for the missing access or permission instead, saying exactly what failed.
 
 3. **Capability gaps: ask `chro` for a hire proposal, for company work only.**
 
@@ -44,7 +46,7 @@ Do not escalate what you can decide: allocating work between executives, priorit
 4. **Block for input**, with the question in one line:
 
    ```
-   kanban_block(kind="needs_input", reason="<the question, with the options>")
+   kanban_block(kind="needs_input", reason="<the question, with the options; for code, the PR/MR URL first>")
    ```
 
 A human answers with:

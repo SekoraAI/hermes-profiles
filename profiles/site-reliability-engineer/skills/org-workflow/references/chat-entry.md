@@ -4,11 +4,11 @@ A person (or another system through the gateway) prompted you directly. There is
 
 ## Contributors
 
-Do the work and reply with your pyramid path, as in `contributor-loop.md`. If the request needs other profiles, say who and point the person to your manager.
+Do the work and reply with your pyramid path, as in `contributor-loop.md`. If the work is code, put the PR/MR URL first in the reply (`artifacts.md`, "Code changes"). If the request needs other profiles, say who and point the person to your manager.
 
 ## Managers
 
-1. **No split needed?** Do the work and reply with your pyramid path.
+1. **No split needed?** Do the work and reply with your pyramid path (for code, the PR/MR URL first).
 2. **Split needed?** Turn the request into one root card assigned to **yourself**, and let the card do the rest:
 
 ```
