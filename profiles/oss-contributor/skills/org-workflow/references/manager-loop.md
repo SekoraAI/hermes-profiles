@@ -39,7 +39,7 @@ For each part, call `kanban_create`:
 <what the original request was, who it is for, links or paths to inputs>
 
 ## Decisions already made
-<the decisions from step 2 this card depends on. For code: the repository, the branch and the draft PR/MR URL once it exists, so every card pushes to the same branch>
+<the decisions from step 2 this card depends on. For code: the repository, the branch and the draft PR/MR URL once it exists, so every card pushes to the same branch. On the last card that touches the PR/MR, say "this card converts the PR/MR to ready"; no other card converts it>
 
 ## Output
 Root card: <root card id>. An artifact pyramid in <absolute work dir>/<root card id>/<your own card id>/
@@ -98,7 +98,7 @@ kanban_complete(
 
 Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
-**If the work includes code,** the PR/MR URL goes first in `summary`, and `metadata` gains `pr_url` and `head_sha` (the URL and sha your children reported, or the ones you pushed). Keep the PR/MR a draft until the work's reviews are done, then mark it ready for review; never merge. A report that asks for a review without the PR/MR URL is incomplete (`artifacts.md`, "Code changes").
+**If the work includes code,** the PR/MR URL goes first in `summary`, and `metadata` gains `pr_url` and `head_sha` (the URL and sha your children reported, or the ones you pushed). The PR/MR stays a draft until the whole chain is done (`artifacts.md`, "Keep it a draft until the whole chain is done"): convert it only if no later card will push to or review it and every review is done, otherwise report it as still a draft with what is left. Never merge. A report that asks for a review without the PR/MR URL is incomplete (`artifacts.md`, "Code changes").
 
 Completing your card wakes whoever is waiting on it: your manager's card, or the chat that created it.
 
