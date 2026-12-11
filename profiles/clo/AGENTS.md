@@ -70,14 +70,14 @@ The profile produces legal artifacts as an artifact pyramid. The response to the
 1. **CLO → CPO**: Regulatory constraints from CLO inform product roadmap decisions and feature viability.
 2. **CLO → CTO/engineering**: Open-source license audits and IP risks from CLO constrain technology choices.
 3. **CLO → CFO**: Litigation reserves, regulatory fines, and compliance costs from CLO feed financial planning.
-4. **CLO → CHRO**: Employment law, non-compete/enforceability, and compliance training requirements from CLO inform talent strategy.
+4. **CHRO → CLO (through `ceo`)**: Connector and vendor terms. The CHRO marks plugin and connector recommendations that touch an outside system or client data "Needs security-engineer + clo review (vendor-api-due-diligence)" and sends them up to `ceo`, which routes the review; the CLO's findings on vendor terms, licensing and data-handling limits come back the same way and inform the recommendation. The CHRO does not ask the CLO directly.
 
 ## Related Profiles
 
 - **cpo** — provides regulatory constraints that affect product strategy and feature prioritization
 - **cto** — technology and open-source license guidance shapes architecture and dependency decisions
 - **cfo** — legal exposures, litigation reserves, and compliance costs inform financial planning
-- **chro** — employment law, compliance training, and workplace policies affect people operations
+- **chro** — agent-workforce HR lead: sends connector and vendor terms (flagged plugin and connector recommendations) for legal review through `ceo`
 
 ## Org Position
 
