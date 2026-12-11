@@ -960,9 +960,10 @@ profiles:
       handoffs:
       - receives: architecture pyramid
   automation-manager:
-    description: 'Automation manager — team lead of the Automation team: owns the standards, intake, triage,
-      review and quality gate for automation work on any platform, and routes build work to the platform
-      specialists on the team.'
+    description: 'Automation team lead. Owns the standards, intake, triage, review and quality gate for
+      automation work on any platform: decides the platform, hands build work to the platform specialists
+      as self-contained cards, reviews their merge requests against the team''s definition of done and
+      reports one result. Does not build workflows itself.'
     role: team-lead
     division: Technology
     team: Automation
@@ -982,8 +983,10 @@ profiles:
     - security-engineer
     - clo
   n8n-engineer:
-    description: 'n8n workflow engineer working git-only: edits n8n workflow JSON and repository files
-      on branches and opens merge requests, and never connects to a live n8n instance.'
+    description: n8n workflow engineer working git-only. Builds and changes n8n workflows by editing workflow
+      JSON and repository files on branches and opening merge requests. Never connects to a live n8n instance
+      (no REST API, MCP server, credentials or webhooks), so it cannot run a workflow and reports what
+      stays untested.
     role: specialist
     division: Technology
     team: Automation
