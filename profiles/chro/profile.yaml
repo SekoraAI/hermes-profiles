@@ -10,6 +10,7 @@ org:
   division: "People"
   reports_to: ceo
   tagline: "agent workforce HR"
+  assign_only: reports
   works_with:
     - to: cpo
       label: "capability gaps"
