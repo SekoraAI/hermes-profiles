@@ -3,12 +3,16 @@
 
 One run posts (a) a formal PR review on the reviewed head sha and (b) one check run
 named agent-review/<role> on the same sha. With --start it posts only an in_progress
-check run. Python 3 standard library only; the JWT is signed with `openssl dgst`.
+check run; the final post then completes that run (PATCH) instead of adding a second
+one. Python 3 standard library only; the JWT is signed with `openssl dgst`.
+
+Nothing about Kanban goes to GitHub: no card id, no pyramid path. The check-run summary
+is only the verdict, the reviewed sha and the review URL.
 
 Usage:
   github-pr-review --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
-                   --body-file <md> --card <card id> [--pyramid <work-dir-relative path>]
-  github-pr-review --start --repo OWNER/REPO --pr N --sha <40-hex> [--card <card id>]
+                   --body-file <md>
+  github-pr-review --start --repo OWNER/REPO --pr N --sha <40-hex>
 
 Credentials (the calling profile's own, never another profile's):
   $HERMES_HOME/github-app.pem            the App's private key
@@ -27,12 +31,13 @@ Exit codes:
   0 success
   2 usage or configuration error
   3 refused: PR not open, head moved, or malformed sha
-  4 refused: secret or local-path hygiene (body, --pyramid, --card)
+  4 refused: review-body hygiene (secret markers, local paths, card ids, user name)
   5 GitHub API or network error
 """
 
 import argparse
 import base64
+import getpass
 import json
 import os
 import re
@@ -42,6 +47,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API = 0, 2, 3, 4, 5
 ROLES = ("reviewer", "security", "cto")
@@ -50,7 +56,6 @@ PROG = "github-pr-review"
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-CARD_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 # Token and key markers that must never reach a public review body.
 SECRET_PATTERNS = [
     ("ghs_", re.compile(r"ghs_")),
@@ -63,6 +68,16 @@ SECRET_PATTERNS = [
     ("-----BEGIN", re.compile(r"-----BEGIN")),
     ("xox[bpa]-", re.compile(r"xox[bpa]-")),
     ("/Users/", re.compile(r"/Users/")),
+]
+# Markers of the private side (Kanban, the work directory, this machine) that must never
+# reach a public review body. The user name and the home path are checked in hygiene().
+LOCAL_PATTERNS = [
+    ("a Kanban card id", re.compile(r"\bt_[0-9a-f]{8}\b")),
+    ("'org-workdir'", re.compile(r"org-workdir", re.IGNORECASE)),
+    ("'Google Drive'", re.compile(r"Google Drive", re.IGNORECASE)),
+    ("'.hermes/'", re.compile(r"\.hermes/", re.IGNORECASE)),
+    ("'~/'", re.compile(r"~/")),
+    ("'.localdomain'", re.compile(r"\.localdomain", re.IGNORECASE)),
 ]
 
 
@@ -88,24 +103,19 @@ def parse_args(argv):
     p.add_argument("--verdict", choices=("pass", "changes"))
     p.add_argument("--approve", action="store_true", help="post APPROVE instead of COMMENT (verdict pass only)")
     p.add_argument("--body-file", help="Markdown file with the review body (public)")
-    p.add_argument("--card", help="Kanban card id of the review card")
-    p.add_argument("--pyramid", help="work-dir-relative path of the review pyramid's 00-index.md")
     a = p.parse_args(argv)
 
     if not REPO_RE.match(a.repo):
         raise Fail(EXIT_USAGE, "--repo must be OWNER/REPO")
     if a.pr <= 0:
         raise Fail(EXIT_USAGE, "--pr must be a positive number")
-    if a.card is not None and not CARD_RE.match(a.card):
-        raise Fail(EXIT_USAGE, "--card must be a card id (letters, digits, _ . : -)")
     if a.start:
         extra = [f for f, v in (("--verdict", a.verdict), ("--approve", a.approve),
-                                ("--body-file", a.body_file), ("--pyramid", a.pyramid)) if v]
+                                ("--body-file", a.body_file)) if v]
         if extra:
-            raise Fail(EXIT_USAGE, "--start takes only --repo, --pr, --sha and --card; got " + ", ".join(extra))
+            raise Fail(EXIT_USAGE, "--start takes only --repo, --pr and --sha; got " + ", ".join(extra))
     else:
-        missing = [f for f, v in (("--verdict", a.verdict), ("--body-file", a.body_file),
-                                  ("--card", a.card)) if not v]
+        missing = [f for f, v in (("--verdict", a.verdict), ("--body-file", a.body_file)) if not v]
         if missing:
             raise Fail(EXIT_USAGE, "missing " + ", ".join(missing))
         if a.approve and a.verdict != "pass":
@@ -118,21 +128,45 @@ def check_sha(sha):
         raise Fail(EXIT_REFUSED, "refused: --sha must be the full 40-character lowercase hex head sha")
 
 
+def current_user():
+    try:
+        return getpass.getuser()
+    except Exception:  # no LOGNAME/USER/LNAME/USERNAME and no passwd entry
+        return ""
+
+
+def home_dirs():
+    """The home directory as expanduser and Path.home() see it (normally the same path)."""
+    found = set()
+    try:
+        candidates = [os.path.expanduser("~"), str(Path.home())]
+    except (RuntimeError, KeyError):
+        candidates = [os.path.expanduser("~")]
+    for h in candidates:
+        h = h.rstrip("/")
+        if h and h != "~":
+            found.add(h)
+    return found
+
+
 def hygiene(text, what):
-    """Exit 4 when text carries a token or key marker or a local home path."""
+    """Exit 4 when text carries a secret marker, a local path, a card id or the user name.
+
+    Messages name the kind of match, never the matched text.
+    """
     for name, rx in SECRET_PATTERNS:
         if rx.search(text):
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains '{name}' (the PR is public)")
-    home = os.path.expanduser("~")
-    if home and home not in ("/", "~") and home in text:
-        raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
-
-
-def check_pyramid(ref):
-    if ref.startswith("/") or ref.startswith("~") or ".." in ref or "\\" in ref or re.match(r"^[A-Za-z]:", ref):
-        raise Fail(EXIT_HYGIENE, "refused: --pyramid must be work-dir-relative "
-                                 "(e.g. org-workdir/<root>/<card>/00-index.md), not an absolute path or one with '..'")
-    hygiene(ref, "--pyramid")
+    for name, rx in LOCAL_PATTERNS:
+        if rx.search(text):
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains {name} (the PR is public; "
+                                     "card ids and the pyramid go only in the Kanban handoff)")
+    user = current_user()
+    if user and re.search(r"\b" + re.escape(user) + r"\b", text, re.IGNORECASE):
+        raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local user name (the PR is public)")
+    for home in home_dirs():
+        if home in text:
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
 
 
 def read_body(path):
@@ -276,6 +310,22 @@ def check_pr(cfg, token, repo, pr, sha):
         raise Fail(EXIT_REFUSED, f"refused: PR #{pr} head moved to {head}; re-review that sha instead; nothing posted")
 
 
+def find_open_run(cfg, token, repo, sha, check_name):
+    """This App's queued or in_progress run of check_name on sha (the --start run), or None."""
+    query = urllib.parse.urlencode({"check_name": check_name, "filter": "all", "per_page": 100})
+    res = api(cfg, "GET", f"/repos/{repo}/commits/{sha}/check-runs?{query}", token, "listing the check runs")
+    runs = res.get("check_runs") if isinstance(res, dict) else None
+    mine = []
+    for r in runs or []:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), int):
+            continue
+        app_id = str((r.get("app") or {}).get("id", ""))
+        if (r.get("name") == check_name and str(r.get("head_sha", "")).lower() == sha
+                and app_id == cfg["app_id"] and r.get("status") in ("in_progress", "queued")):
+            mine.append(r)
+    return max(mine, key=lambda r: r["id"]) if mine else None
+
+
 def run(argv):
     a = parse_args(argv)
     sha = a.sha.lower()
@@ -285,10 +335,6 @@ def run(argv):
     if not a.start:
         body = read_body(a.body_file)
         hygiene(body, "the review body")
-        if a.pyramid is not None:
-            check_pyramid(a.pyramid)
-    if a.card is not None:
-        hygiene(a.card, "--card")
 
     cfg = load_config(a.repo)
     role = cfg["role"]
@@ -298,7 +344,7 @@ def run(argv):
     check_pr(cfg, token, a.repo, a.pr, sha)
 
     if a.start:
-        summary = f"{role} review in progress on {sha}" + (f"\n\nCard: {a.card}" if a.card else "")
+        summary = f"{role} review in progress on {sha}"
         check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
             "name": check_name,
             "head_sha": sha,
@@ -308,6 +354,9 @@ def run(argv):
         print(check.get("html_url", ""))
         print("in_progress")
         return EXIT_OK
+
+    # Looked up before the review is posted, so a listing error leaves nothing posted.
+    open_run = find_open_run(cfg, token, a.repo, sha, check_name)
 
     event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
     review = api(cfg, "POST", f"/repos/{a.repo}/pulls/{a.pr}/reviews", token, "posting the review", {
@@ -323,19 +372,22 @@ def run(argv):
     summary = "\n".join([
         f"Verdict: {a.verdict}" + (" (approved)" if a.approve else ""),
         f"Reviewed sha: {sha}",
-        f"Card: {a.card}",
-        f"Pyramid: {a.pyramid if a.pyramid else '(none)'}",
         f"Review: {review_url}",
     ])
+    final = {
+        "status": "completed",
+        "conclusion": conclusion,
+        "details_url": review_url,
+        "output": {"title": title, "summary": summary},
+    }
     try:
-        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
-            "name": check_name,
-            "head_sha": sha,
-            "status": "completed",
-            "conclusion": conclusion,
-            "details_url": review_url,
-            "output": {"title": title, "summary": summary},
-        })
+        if open_run is not None:
+            # Finish the --start run in place: one agent-review/<role> run per sha.
+            check = api(cfg, "PATCH", f"/repos/{a.repo}/check-runs/{open_run['id']}", token,
+                        "completing the in-progress check run", final)
+        else:
+            check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run",
+                        dict({"name": check_name, "head_sha": sha}, **final))
     except Fail as e:
         raise Fail(e.code, e.message + "; the review above WAS posted: do not re-run, report the missing check in the handoff")
     print(check.get("html_url", ""))
