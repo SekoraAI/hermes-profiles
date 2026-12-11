@@ -1,7 +1,7 @@
 ---
 name: n8n-workflow-engineering
 description: "Use when building, changing or reviewing n8n workflows git-only: editing workflow JSON and repository files on a branch and opening a merge request, never connecting to a live n8n instance. Covers the workflow JSON format and diff noise, node types and versions, expressions and the data model, flow logic and error handling, the Code node, AI and MCP nodes in JSON, credentials and the no-secrets pre-commit check, export/import and source control, hosting and version context, licensing for client work, the live-access boundary, and the n8n review points for a merge request."
-version: 1.1.0
+version: 1.0.0
 author: Sekora AI
 license: MIT
 metadata:
