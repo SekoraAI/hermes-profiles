@@ -41,6 +41,8 @@ kanban_complete(
 )
 ```
 
+If nothing in the org could do the work, start `needs` with `capability gap:`, followed by the work.
+
 Completing, not blocking, matters here. The profile that sent the card is waiting on it, and a completed card wakes it so it can route the work again. A blocked card leaves it waiting and asks a human instead.
 
 ## 5. When you were prompted in a chat

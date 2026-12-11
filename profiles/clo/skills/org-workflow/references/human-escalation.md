@@ -13,7 +13,7 @@ So a `needs_input` block is how you ask people a question. If `human-channels.tx
 
 ## When to escalate
 
-- **No clear owner:** none of your direct reports or staff is a reasonable owner for the work (or for a part a report sent back with `status: "reroute"`), and the orchestrator cannot place it either.
+- **No clear owner:** none of your direct reports or staff is a reasonable owner for the work (or for a part a report sent back with `status: "reroute"`), and the orchestrator cannot place it either (or the orchestrator reported that no profile fits). This is a **capability gap**, and it also goes to `chro` as a hire proposal (step 3 under *How*). A reroute whose `metadata.needs` starts with `capability gap:` is that report.
 - **Principal's decision:** the request is ambiguous in a way only the requester can settle, commits money, people, legal exposure or reputation beyond what you were given, or the executives disagree and the trade-off is a value judgment.
 - **Missing access:** the work needs a credential, a system or information no profile has.
 
@@ -29,7 +29,18 @@ Do not escalate what you can decide: allocating work between executives, priorit
    kanban_comment(task_id=<your card id>, body="## Decision needed\n<the question>\n\n## Options\n1. <option>: <consequence>\n2. ...\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
    ```
 
-3. **Block for input**, with the question in one line:
+3. **Capability gaps only: ask `chro` for a hire proposal.** Create one card with `kanban_create(assignee="chro", title="capability gap: hire proposal", body=...)` and no `tenant`. The body has:
+
+   - what was asked;
+   - the ids of the cards that went unserved (ids only);
+   - which profiles were tried or considered, and why each could not serve it;
+   - the tenant, if any.
+
+   Never put client data in this card. If the unserved work belongs to a `client-<slug>` tenant, describe the gap generically and cite no client facts: HR does not work client-tenant cards. `chro` sends the card to `talent-scout`. The proposal is a recommendation for the human principal: nobody creates the profile until the principal approves and you run the rollout. Link the card to yours as in `manager-loop.md` step 4, because the handoff check refuses a block while a card you created is not linked, and say in your question that a proposal is coming.
+
+   The HR team also looks at returned cards on its own: `talent-scout` scans the board for `returned` and `reroute` cards in its weekly review and on request. Other profiles have no extra duty for this.
+
+4. **Block for input**, with the question in one line:
 
    ```
    kanban_block(kind="needs_input", reason="<the question, with the options>")

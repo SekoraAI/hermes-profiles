@@ -113,6 +113,7 @@ Your report is read by a person who cannot see the board. Before you write it:
 Work that no profile in **May assign cards to** can do goes up, not sideways:
 
 - **Not the CEO:** `kanban_complete` with `metadata.status: "reroute"` and `metadata.needs: "<the work, and which part of the org you think owns it>"`, after finishing every part that was yours. Your manager resumes and routes it.
+- **No profile fits:** when no profile in your list and no one else in the org can do the work, say so in a way the CEO can cite: `metadata.status: "reroute"` and a `metadata.needs` that starts with `capability gap:`, followed by the work and the ids of the cards left unserved. Use that prefix only when the work has no owner in the org; otherwise write the "which part of the org you think owns it" text above. `orchestrator` does the same when no profile fits.
 - **The CEO:** load `human-escalation.md`.
 
 If you only need a fact or an opinion from a peer that is not in your list, say so in your result. Do not create the card.
