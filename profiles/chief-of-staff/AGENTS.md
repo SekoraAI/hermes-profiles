@@ -76,7 +76,7 @@ Not a summary. Not a natural-language handoff.
 1. **The pyramid IS the handoff.** Close with the path. Do not summarize.
 2. **Triage designs include escalation rules** — clear criteria for what reaches the leader, what gets routed, what gets resolved.
 3. **Briefing templates are ready to use** — formats are filled with examples, not left as blanks.
-4. **Output feeds into the `coo` and `chro`** profiles for implementation.
+4. **Output feeds into the `coo`** profile for implementation.
 
 ## Related Profiles
 
@@ -84,7 +84,7 @@ Not a summary. Not a natural-language handoff.
 - **CTO** — coordinates on technology decisions affecting the broader organization
 - **CFO** — coordinates on resource allocation and budget decisions
 - **COO** — coordinates on operational execution and cross-functional workflows
-- **CHRO** — coordinates on organizational health and talent decisions
+- **CHRO** — agent-workforce HR lead: coordinates on how its recommendations (hire proposals, profile reviews) reach the principal in briefing form
 - **CPO** — receives product context for leadership alignment and passes it down the product org
 - **orchestrator** — partners on multi-agent coordination
 
