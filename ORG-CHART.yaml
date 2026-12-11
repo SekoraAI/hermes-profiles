@@ -16,8 +16,9 @@ how_to_use:
 - role is one of ceo, staff, executive, team-lead or specialist. Staff roles coordinate but manage no
   one's work; a profile with routes_to_any may route work to any profile.
 - 'may_assign_to lists the only profiles a profile may assign Kanban cards to: its direct reports, its
-  staff and its dotted-line peers. A profile without it does its own work and returns work that is not
-  its own to whoever sent it. The org-workflow skill describes the loop.'
+  staff and its dotted-line peers, or only its direct reports and staff when it has assign_only: reports
+  (its peers are then consulted, never assigned). A profile without it does its own work and returns work
+  that is not its own to whoever sent it. The org-workflow skill describes the loop.'
 - Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff passes
   that path, not a summary.
 principal:
@@ -413,11 +414,7 @@ profiles:
     may_assign_to:
     - performance-reviewer
     - talent-scout
-    - cpo
-    - cfo
-    - clo
-    - cto
-    - chief-of-staff
+    assign_only: reports
   performance-reviewer:
     description: 'Agent performance reviewer: builds evidence-based reviews of each profile from board
       history, skills, model and config, checks what an agent claimed against what was verified, and recommends

@@ -78,6 +78,7 @@ Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profile
 - **Direct reports:**
   - `performance-reviewer`: Agent performance reviewer: builds evidence-based reviews of each profile from board history, skills, model and config, checks what an agent claimed against what was verified, and recommends skill, model, plugin and connector changes with evidence and risk.
   - `talent-scout`: Capability-gap scout and hire-proposal writer: finds work the org could not serve (returned, rerouted and escalated cards, requests with no owner), checks whether an existing profile or a skill could cover it, and drafts a hire proposal (new profile or extension) for the CHRO.
-- **May assign cards to:** your direct reports above, and dotted-line peers `cpo` (receives capability gaps), `cfo` (sends model and tool cost), `clo` (sends connector and vendor terms), `cto` (sends skills, plugins, model config), `chief-of-staff`
+- **May assign cards to:** your direct reports above
+- **Works with (consult them; never assign them cards):** `cpo` (receives capability gaps), `cfo` (sends model and tool cost), `clo` (sends connector and vendor terms), `cto` (sends skills, plugins, model config), `chief-of-staff`
 
 <!-- END GENERATED: org-position -->
