@@ -10,5 +10,6 @@ cpo
 cro
 cto
 technical-architect
+automation-manager
 data-architect
 spec-driven-development

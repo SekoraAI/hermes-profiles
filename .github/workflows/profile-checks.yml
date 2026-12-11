@@ -37,6 +37,12 @@ jobs:
           python3 -m py_compile plugins/org-human-channels/__init__.py plugins/org-handoff-check/__init__.py plugins/org-memory/__init__.py
           python3 -c "import json; json.load(open('plugins/org-memory/bank.json'))"
 
+      - name: Run the n8n workflow JSON scanner tests
+        run: python3 skills/n8n-workflow-engineering/scripts/test_check_workflow_json.py
+
+      - name: Check the n8n pre-commit hook template (POSIX sh)
+        run: shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
+
       - name: Check README.md reflects current profiles and skills
         run: |
           errors=0

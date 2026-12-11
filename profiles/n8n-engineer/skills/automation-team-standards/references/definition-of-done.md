@@ -1,0 +1,50 @@
+# Definition of Done
+
+**Done in this team means: reviewed, ready for Sean to merge, with everything that was not verified written down.** It never means merged, deployed or run live. The report says what Sean still has to do.
+
+The specialist meets Part A before reporting. The manager checks Part A and meets Part B before it reports the work to whoever sent it. Work that fails either part is not reported done.
+
+## Part A: the specialist's work product
+
+| # | Check | Evidence |
+|---|---|---|
+| A1 | The card's intake was complete, or the gaps and assumptions are written down | Pyramid lists assumptions |
+| A2 | Every acceptance test from the card is addressed: passed offline, or marked untested with the reason | Table in the pyramid |
+| A3 | The repository's own README, AGENTS and CONTRIBUTING were read and followed | Pyramid names the files read |
+| A4 | A merge request is open against the default branch from a named branch; the head commit is stated | MR URL, branch, head commit |
+| A5 | The change is limited to the card's scope; nothing unrelated is touched | Diff summary matches card |
+| A6 | The secrets rule holds: no credential values, tokens, pinned or customer data in any committed file | Scanner run first, its final line (files, entries, strings examined and skipped) quoted, with exit 0, nothing skipped and `not_scanned_non_json=0` or the non-JSON files named on the command line (`secrets-rule.md`) |
+| A7 | Failure handling from the card is built: what happens on error, who is alerted, retries where the target tolerates them | Described in the MR |
+| A8 | Re-running or retrying cannot duplicate or corrupt data (idempotency), or the exception is stated | Described in the MR |
+| A9 | Documentation lives in the repository: what it does, trigger, systems, credentials by name, how to roll back, and a changelog entry where the repository keeps one | Files in the MR |
+| A10 | Rollback is stated: how to return to the previous behaviour | MR description |
+| A11 | Names, branch, commits, version and MR text follow `naming-versioning.md` and the repository's conventions | MR |
+| A12 | Offline validation was run and its output reported honestly | Pyramid |
+| A13 | Everything not run is listed as **untested**, with what a live run must check and who runs it. The list is also written into the repository's docs (a "Live checks" section), so the live result can be recorded there | L1 of the pyramid, and a file in the MR |
+| A14 | The pyramid L1 contains what the platform specialist's SOUL requires: MR URL, branch, head commit, what changed, validation done, untested, anything for Sean | Pyramid |
+
+## Part B: the manager's gate
+
+| # | Check |
+|---|---|
+| B1 | The card the specialist worked from passed `intake-checklist.md`, and the tenant matches the data classes |
+| B2 | `mr-review-checklist.md` was completed against the actual merge request and its diff, read from the manager's own read-only repository access, not the specialist's description of it. Every finding is closed or accepted in writing. |
+| B3 | Risk class from triage is met: second pass done for Medium; for High, `security-engineer` and `clo` input recorded before the build **and** a `security-engineer` pass on the final diff (secrets, exposure, credential scope) recorded before the verdict |
+| B4 | The untested list is complete and each item has an owner (usually Sean) and a way to check it. When Sean runs the live checks, the result comes back to the manager as a new card; a failure is a fix card, not a reopened one |
+| B5 | No agent merged or approved the merge request: the manager read the approvals list and the merge actor in the host UI or API. An agent approval carries no weight. The MR is open, mergeable and waiting for Sean |
+| B6 | The report to the requester separates what was verified offline, what is untested, and what Sean must do. It names the MR and the head commit that was reviewed |
+
+## If a check fails
+
+| Failure | Action |
+|---|---|
+| Fixable by the specialist | Manager sends the findings to the specialist on a new card, with the exact lines or files |
+| The same finding twice | Escalate to `cto` (`triage.md`) |
+| Needs a decision, access or licensing the team does not have | Report the work as **not done**, state what is missing and who can supply it |
+| A secret may be in the history | Stop: `incident-response.md` |
+
+## What the report must never say
+
+- "Tested" or "works" for anything that was not run.
+- "Complete" while a child card is not done or a finding is open.
+- That the merge request was approved or merged by an agent.

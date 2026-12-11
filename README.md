@@ -26,6 +26,7 @@ hermes-profiles/
 │   │   ├── architect-pyramid/
 │   │   └── c4-diagramming/
 │   ├── artifact-pyramids/
+│   ├── automation-team-standards/
 │   ├── backend-engineering/
 │   ├── brand-designer/
 │   ├── chief-of-staff-methodology/
@@ -50,6 +51,7 @@ hermes-profiles/
 │   ├── legal-strategy/
 │   ├── mermaid-diagrams/
 │   ├── ml-engineering/
+│   ├── n8n-workflow-engineering/
 │   ├── opensource-contributions/
 │   ├── operational-design/
 │   ├── orchestration-methodology/
@@ -84,6 +86,7 @@ hermes-profiles/
 │   └── wonderer-methodology/
 └── profiles/
     ├── account-executive/            ← New business: discovery, qualification, proposals, close
+    ├── automation-manager/           ← Automation team lead: standards, intake, triage, review
     ├── backend-engineer/             ← API implementation, service logic, database access
     ├── brand-designer/               ← Brand identity, visual systems
     ├── copy-editor/                  ← Line-level editing, proofreading
@@ -98,6 +101,7 @@ hermes-profiles/
     ├── implementation-planner/       ← Work breakdown, critical path
     ├── kanban-strategist/            ← Flow optimization, WIP calibration
     ├── ml-engineer/                  ← Model training, fine-tuning, evaluation, deployment
+    ├── n8n-engineer/                 ← n8n workflows, git-only: workflow JSON, branches, merge requests
     ├── orchestrator/                 ← Task decomposition, specialist routing
     ├── oss-contributor/              ← Open source contribution workflows
     ├── platform-engineer/            ← CI/CD, IaC, container orchestration, service networking
