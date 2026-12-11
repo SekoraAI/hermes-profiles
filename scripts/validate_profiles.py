@@ -132,16 +132,20 @@ def reachable_profile_skills(profile_dir: Path) -> set[str]:
     return skill_names_under(skill_dir.resolve())
 
 
-# A line that, after optional indentation and list/quote markers, starts with `TODO:`.
-TODO_LINE = re.compile(r"^\s*(?:[-*>]\s+)*TODO:")
+# A line that, after optional indentation and any mix of list (`-`, `*`), quote (`>`) and
+# heading (`#` to `######`) markers, starts with `TODO:`, also in bold (`**TODO:**`,
+# `**TODO**:`, `__TODO:__`). `TODO:` later in a line is prose and passes.
+TODO_LINE = re.compile(r"^\s*(?:(?:[-*>]|#{1,6})\s+)*(?:\*\*|__)?TODO(?:\*\*|__)?:")
 
 
 def check_unfinished_drafts(root: Path) -> list[str]:
     """Report drafts that must be installed or written before a merge.
 
     - any file under profiles/ (including skills/ copies) named `*.draft.md`, any case;
-    - `TODO:` placeholder lines in each profile's SOUL.md and AGENTS.md (one error
-      per file, with the first line number and the number of such lines).
+    - `TODO:` placeholder lines (see TODO_LINE) in each profile's SOUL.md and AGENTS.md
+      (one error per file, with the first line number and the number of such lines).
+      A UTF-8 byte order mark at the start of the file is dropped before matching, so
+      it cannot hide a placeholder on the first line.
     """
     errors: list[str] = []
     profiles_dir = root / "profiles"
@@ -162,7 +166,9 @@ def check_unfinished_drafts(root: Path) -> list[str]:
                 continue
             lines = [
                 number
-                for number, line in enumerate(path.read_text(errors="replace").splitlines(), start=1)
+                for number, line in enumerate(
+                    path.read_text(encoding="utf-8-sig", errors="replace").splitlines(), start=1
+                )
                 if TODO_LINE.match(line)
             ]
             if lines:

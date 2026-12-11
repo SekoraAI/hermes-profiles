@@ -102,6 +102,46 @@ class UnfinishedDraftsTest(unittest.TestCase):
                 self.write("profiles/alpha/AGENTS.md", f"# Title\n{line}\n")
                 self.assertEqual(self.errors(), [])
 
+    def test_heading_forms_fail(self):
+        for line in ("# TODO: heading", "## TODO: level 2", "### TODO: level 3", "###### TODO: level 6",
+                     "  ## TODO: indented heading", "> # TODO: quoted heading", "- ## TODO: heading in list"):
+            with self.subTest(line=line):
+                self.write("profiles/alpha/SOUL.md", f"# Title\n{line}\n")
+                self.assertEqual(self.errors(), [
+                    f"profiles/alpha/SOUL.md:2: {TODO_MESSAGE} (1 in file); write the content before merge",
+                ])
+
+    def test_bold_forms_fail(self):
+        for line in ("**TODO:** bold", "**TODO**: colon outside", "__TODO:__ underscores",
+                     "__TODO__: underscores, colon outside", "- **TODO:** in a list", "> __TODO:__ in a quote",
+                     "## **TODO:** bold heading"):
+            with self.subTest(line=line):
+                self.write("profiles/beta/AGENTS.md", f"# Title\n{line}\n")
+                self.assertEqual(self.errors(), [
+                    f"profiles/beta/AGENTS.md:2: {TODO_MESSAGE} (1 in file); write the content before merge",
+                ])
+
+    def test_bom_on_first_line_does_not_hide_todo(self):
+        for line in ("TODO: after a byte order mark", "# TODO: heading after a byte order mark"):
+            with self.subTest(line=line):
+                (self.root / "profiles/alpha/SOUL.md").write_bytes(b"\xef\xbb\xbf" + f"{line}\nText.\n".encode())
+                self.assertEqual(self.errors(), [
+                    f"profiles/alpha/SOUL.md:1: {TODO_MESSAGE} (1 in file); write the content before merge",
+                ])
+
+    def test_bom_with_clean_content_passes(self):
+        (self.root / "profiles/alpha/SOUL.md").write_bytes(b"\xef\xbb\xbf" + CLEAN.encode())
+        self.assertEqual(self.errors(), [])
+
+    def test_mid_line_todo_passes(self):
+        for line in ("the TODO: marker is checked", "see TODO: below", "# Heading about the TODO: marker",
+                     "**Note:** see TODO: below", "- the TODO: marker in a list", "> quoted, see TODO: below",
+                     "`**TODO:**` in code"):
+            with self.subTest(line=line):
+                self.write("profiles/alpha/SOUL.md", f"# Title\n{line}\n")
+                self.write("profiles/alpha/AGENTS.md", f"# Title\n{line}\n")
+                self.assertEqual(self.errors(), [])
+
     def test_todo_outside_soul_and_agents_passes(self):
         self.write("profiles/alpha/README.md", "TODO: readme\n")
         self.write("profiles/alpha/skills/some-skill/SKILL.md", "---\nname: some-skill\n---\n\nTODO: skill\n")
