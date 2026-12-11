@@ -24,7 +24,7 @@ principal:
   id: principal
   description: The human who runs Hermes; the CEO profile reports to them.
 counts:
-  profiles: 42
+  profiles: 44
   divisions: 10
   executives: 8
 entry_points:
@@ -119,6 +119,11 @@ divisions:
     members:
     - technical-architect
     - implementation-planner
+  - name: Automation
+    lead: automation-manager
+    members:
+    - automation-manager
+    - n8n-engineer
   - name: Data & ML
     lead: data-architect
     members:
@@ -260,6 +265,8 @@ profiles:
     - cto
     - technical-architect
     - implementation-planner
+    - automation-manager
+    - n8n-engineer
     - data-architect
     - data-engineer
     - data-scientist
@@ -414,6 +421,8 @@ profiles:
       handoffs:
       - sends: employment law
     - profile: account-executive
+    - profile: automation-manager
+      note: licensing, client work
     - profile: cro
       handoffs:
       - receives: contract terms
@@ -845,6 +854,7 @@ profiles:
     - ceo
     - principal
     direct_reports:
+    - automation-manager
     - data-architect
     - oss-contributor
     - platform-engineer
@@ -870,6 +880,7 @@ profiles:
       handoffs:
       - receives: roadmap bets
     may_assign_to:
+    - automation-manager
     - data-architect
     - oss-contributor
     - platform-engineer
@@ -948,6 +959,40 @@ profiles:
     - profile: technical-architect
       handoffs:
       - receives: architecture pyramid
+  automation-manager:
+    description: 'Automation manager — team lead of the Automation team: owns the standards, intake, triage,
+      review and quality gate for automation work on any platform, and routes build work to the platform
+      specialists on the team.'
+    role: team-lead
+    division: Technology
+    team: Automation
+    reports_to: cto
+    escalation_path:
+    - cto
+    - ceo
+    - principal
+    direct_reports:
+    - n8n-engineer
+    works_with:
+    - profile: security-engineer
+    - profile: clo
+      note: licensing, client work
+    may_assign_to:
+    - n8n-engineer
+    - security-engineer
+    - clo
+  n8n-engineer:
+    description: 'n8n workflow engineer working git-only: edits n8n workflow JSON and repository files
+      on branches and opens merge requests, and never connects to a live n8n instance.'
+    role: specialist
+    division: Technology
+    team: Automation
+    reports_to: automation-manager
+    escalation_path:
+    - automation-manager
+    - cto
+    - ceo
+    - principal
   data-architect:
     description: Data architect — data modeling, pipeline architecture, storage strategy, schema design,
       governance, and platform evaluation. Produces artifact-pyramid output with tradeoff analysis.
@@ -1271,6 +1316,7 @@ profiles:
       handoffs:
       - sends: threat model
     - profile: clo
+    - profile: automation-manager
     - profile: platform-engineer
     - profile: reviewer
       handoffs:

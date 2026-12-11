@@ -16,7 +16,7 @@ Use it to choose an entry point, to work out where escalations go, and to keep n
 3. **Coordination roles are staff, not line.** The Chief of Staff and the Orchestrator support the CEO and the principal. Neither manages specialists. The Orchestrator's SOUL says it plainly: *"You are not their manager."* It routes work across every division through dotted lines.
 4. **Gates are independent of the work they check.** The verifier (binary pass/fail) reports to the COO, who owns compliance and audit trails, and not to the CTO or CMO whose output it judges. The reviewer and qa-engineer stay inside engineering as part of engineering's own quality work.
 5. **Shared services sit centrally.** Research, lateral exploration and knowledge curation serve every division, so they report to the Chief of Staff, who owns organizational sensing and institutional memory.
-6. **Divisions with many members get team leads.** The CTO org is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML.
+6. **Divisions with many members get team leads.** The CTO org is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML, and automation-manager for automation, where it sets the standards and reviews the work that platform specialists such as n8n-engineer build.
 
 ## Overview
 
@@ -49,7 +49,7 @@ flowchart TD
     coo --> G_coo["Operations & Assurance<br/><small>2 profiles</small>"]
     cpo --> G_cpo["Product<br/><small>2 profiles</small>"]
     cro --> G_cro["Revenue<br/><small>2 profiles</small>"]
-    cto --> G_cto["Technology<br/><small>17 profiles in 6 teams</small>"]
+    cto --> G_cto["Technology<br/><small>19 profiles in 7 teams</small>"]
 
     orchestrator -.->|routes to any specialist| G_chief_of_staff
     orchestrator -.-> G_cmo
@@ -68,7 +68,7 @@ flowchart TD
     class G_chief_of_staff,G_cmo,G_coo,G_cpo,G_cro,G_cto group
 ```
 
-**42 profiles** across 10 divisions. CFO, CHRO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+**44 profiles** across 10 divisions. CFO, CHRO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 <!-- END GENERATED: overview -->
 
@@ -124,6 +124,10 @@ flowchart LR
             technical_architect["technical-architect ★"]
             implementation_planner["implementation-planner"]
         end
+        subgraph T_cto_Automation["Automation"]
+            automation_manager["automation-manager ★"]
+            n8n_engineer["n8n-engineer"]
+        end
         subgraph T_cto_Data___ML["Data & ML"]
             data_architect["data-architect ★"]
             data_engineer["data-engineer"]
@@ -178,6 +182,8 @@ flowchart LR
     ceo --> cto
     cto --> technical_architect
     technical_architect --> implementation_planner
+    cto --> automation_manager
+    automation_manager --> n8n_engineer
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -359,6 +365,10 @@ flowchart TD
         technical_architect["technical-architect ★"]
         implementation_planner["implementation-planner"]
     end
+    subgraph T_Automation["Automation"]
+        automation_manager["automation-manager ★<br/><small>automation standards, intake, review</small>"]
+        n8n_engineer["n8n-engineer<br/><small>n8n workflows, git-only</small>"]
+    end
     subgraph T_Data___ML["Data & ML"]
         data_architect["data-architect ★"]
         data_engineer["data-engineer"]
@@ -385,6 +395,8 @@ flowchart TD
         security_engineer["security-engineer"]
     end
 
+    cto --> automation_manager
+    automation_manager --> n8n_engineer
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -531,7 +543,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | wonderer | Research & Knowledge | chief-of-staff | researcher, debugger, writer, product-manager, editor |
 | cfo | Finance | CEO | cto, coo, cpo, cmo, chro, clo, product-manager, account-executive, chief-of-staff, cro, data-scientist |
 | chro | People | CEO | clo, cfo, cpo, chief-of-staff |
-| clo | Legal | CEO | cpo, cto, cfo, chro, account-executive, cro, oss-contributor (licensing), security-engineer |
+| clo | Legal | CEO | cpo, cto, cfo, chro, account-executive, automation-manager (licensing, client work), cro, oss-contributor (licensing), security-engineer |
 | cmo | Marketing & Content | CEO | cpo, cfo, cro, account-executive |
 | brand-designer | Marketing & Content | CMO | ux-designer, writer, copy-editor |
 | seo-specialist | Marketing & Content | CMO | writer, editor |
@@ -550,6 +562,8 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | cto | Technology | CEO | cfo, chief-of-staff, clo, coo, cpo |
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
+| automation-manager | Technology · Automation (lead) | CTO | security-engineer, clo (licensing, client work) |
+| n8n-engineer | Technology · Automation | automation-manager |  |
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
 | data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
 | data-scientist | Technology · Data & ML | data-architect | cpo, cfo, product-manager, ml-engineer, customer-success-manager |
@@ -564,7 +578,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | site-reliability-engineer | Technology · Platform & Reliability | CTO | technical-architect, implementation-planner, product-manager, data-architect, researcher, coo, customer-success-manager, debugger, platform-engineer |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, platform-engineer, reviewer |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager, platform-engineer, reviewer |
 
 <!-- END GENERATED: roster -->
 

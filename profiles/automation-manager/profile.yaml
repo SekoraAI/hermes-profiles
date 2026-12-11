@@ -1,0 +1,16 @@
+description: "Automation manager — team lead of the Automation team: owns the standards, intake, triage, review and quality gate for automation work on any platform, and routes build work to the platform specialists on the team."
+skills:
+  required:
+    - org-workflow
+    - artifact-pyramids
+    - automation-team-standards
+org:
+  division: "Technology"
+  team: "Automation"
+  lead: true
+  reports_to: cto
+  tagline: "automation standards, intake, review"
+  works_with:
+    - security-engineer
+    - to: clo
+      note: "licensing, client work"

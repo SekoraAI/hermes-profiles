@@ -75,5 +75,5 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 
 - **Division:** Technology
 - **Reports to:** `ceo`
-- **Direct reports:** `data-architect`, `oss-contributor`, `platform-engineer`, `qa-engineer`, `reviewer`, `security-engineer`, `site-reliability-engineer`, `spec-driven-development`, `technical-architect`, `technical-writer`
+- **Direct reports:** `automation-manager`, `data-architect`, `oss-contributor`, `platform-engineer`, `qa-engineer`, `reviewer`, `security-engineer`, `site-reliability-engineer`, `spec-driven-development`, `technical-architect`, `technical-writer`
 - **Works with:** `cfo`, `chief-of-staff`, `clo`, `coo`, `cpo`
