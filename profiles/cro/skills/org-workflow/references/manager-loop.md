@@ -51,6 +51,7 @@ If this is not your work, complete with metadata.status "returned" and say why.
 <your profile name>, card <your card id>
 ```
 
+- `tenant`: leave it out, except on a client's root card, which gets `client-<slug>` (SKILL.md, client data). Cards you create while working a client card inherit your tenant; never set a different one.
 - **Never put your own card id in `parents`.** `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`.
 - Use `parents=[…]` only between your children, when one needs another's result first (for example architecture before implementation planning). For independent children, leave `parents` out.
 - Keep the ids `kanban_create` returns. Never invent ids.

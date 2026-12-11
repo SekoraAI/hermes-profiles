@@ -11,6 +11,13 @@ Connection settings come from the Hindsight provider's own config, `$HERMES_HOME
 (`api_url`, `bank_id`, optional `api_key`), with the key falling back to the `HINDSIGHT_API_KEY`
 environment variable. The memory's `document_id` is `kanban-card-<card id>`, so a re-run card replaces
 its memory instead of adding a second one. Failures are logged and never affect the card.
+
+Client banks. Client data never goes into the company bank. A card whose Kanban tenant starts with
+`client-` (for example `client-acme`; child cards inherit the tenant) is client work: its result is
+stored in the bank named by the tenant instead of the company bank, tagged `client:<slug>`, so the
+whole client's memory can be deleted with that one bank. While such a card runs, this plugin also
+refuses `hindsight_retain` and built-in `memory` writes, because the provider and the built-in memory
+mirror would put them in the company bank or the profile's own files.
 """
 from __future__ import annotations
 
@@ -24,6 +31,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+CLIENT_PREFIX = "client-"
+BANK_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-_.")
 
 TIMEOUT = 15            # seconds; the request is asynchronous on the server, so it returns quickly
 MAX_CONTENT = 8000      # characters of pyramid text sent with the summary
@@ -68,12 +78,29 @@ def pyramid_excerpt(index: Path, limit: int = MAX_CONTENT) -> str:
     return text if len(text) <= limit else text[:limit] + "\n[...]"
 
 
-def build_item(task_id: str, title: str, assignee: str, summary: str, meta: dict) -> dict | None:
+def client_bank(tenant: str | None) -> str:
+    """The client bank for a Kanban tenant such as `client-acme`, or "" for company work.
+
+    Raises ValueError for a `client-` tenant that is not a usable bank name, so a malformed client
+    tenant is never silently treated as company work."""
+    tenant = (tenant or "").strip()
+    if not tenant.lower().startswith(CLIENT_PREFIX):
+        return ""
+    slug = tenant[len(CLIENT_PREFIX):]
+    if not slug or tenant != tenant.lower() or not set(tenant) <= BANK_CHARS:
+        raise ValueError(f"client tenant {tenant!r} is not a valid bank name (use client-<lowercase-slug>)")
+    return tenant
+
+
+def build_item(task_id: str, title: str, assignee: str, summary: str, meta: dict,
+               client: str = "") -> dict | None:
     """The retain item for a finished card, or None when the card did not finish its own work."""
     if meta.get("status") != "done" or not summary:
         return None
     pyramid = meta.get("pyramid") if isinstance(meta.get("pyramid"), str) else ""
     tags = [f"profile:{assignee}", f"card:{task_id}", "kind:card-result"]
+    if client:
+        tags.append(f"client:{client[len(CLIENT_PREFIX):]}")
     root = ""
     if pyramid:
         parts = Path(pyramid).parts
@@ -95,12 +122,12 @@ def build_item(task_id: str, title: str, assignee: str, summary: str, meta: dict
         "document_id": f"kanban-card-{task_id}",
         "tags": tags,
         "metadata": {"source": "org-memory", "card": task_id, "profile": assignee,
-                     **({"pyramid": pyramid} if pyramid else {})},
+                     **({"pyramid": pyramid} if pyramid else {}), **({"client": client} if client else {})},
     }
 
 
-def _card(task_id: str, board: str) -> tuple[str, str, dict]:
-    """(title, latest run summary, latest run metadata) of a card, read from the board."""
+def _card(task_id: str, board: str) -> tuple[str, str, dict, str]:
+    """(title, latest run summary, latest run metadata, tenant) of a card, read from the board."""
     from hermes_cli import kanban_db as kb
     from hermes_cli.kanban_db_connect import connect_closing
 
@@ -114,12 +141,14 @@ def _card(task_id: str, board: str) -> tuple[str, str, dict]:
         except ValueError:
             meta = {}
     summary = (getattr(run, "summary", "") if run else "") or ""
-    return (getattr(task, "title", "") or "", summary, meta if isinstance(meta, dict) else {})
+    return (getattr(task, "title", "") or "", summary, meta if isinstance(meta, dict) else {},
+            getattr(task, "tenant", "") or "")
 
 
-def send(item: dict, cfg: dict) -> None:
+def send(item: dict, cfg: dict, bank: str = "") -> None:
+    """Store *item* in *bank*, or in the company bank from the provider config when *bank* is empty."""
     url = (cfg.get("api_url") or os.environ.get("HINDSIGHT_API_URL") or "").rstrip("/")
-    bank = os.environ.get("HINDSIGHT_BANK_ID") or cfg.get("bank_id") or ""
+    bank = bank or os.environ.get("HINDSIGHT_BANK_ID") or cfg.get("bank_id") or ""
     if not url or not bank:
         logger.warning("org-memory: no api_url or bank_id in hindsight/config.json; nothing stored")
         return
@@ -135,21 +164,37 @@ def send(item: dict, cfg: dict) -> None:
 
 
 def on_task_completed(task_id: str = "", board: str = "", assignee: str = "", summary: str = "", **kwargs) -> None:
-    """Store the finished card in the company bank. Never raises."""
+    """Store the finished card in the company bank, or a client card in its client bank. Never raises."""
     try:
         cfg = _config()
         if not cfg:
             return
-        title, run_summary, meta = _card(task_id, board)
+        title, run_summary, meta, tenant = _card(task_id, board)
+        client = client_bank(tenant)  # raises on a malformed client tenant: store nothing
         summary = summary or run_summary
-        item = build_item(task_id, title, assignee or kwargs.get("profile_name", ""), summary, meta)
+        item = build_item(task_id, title, assignee or kwargs.get("profile_name", ""), summary, meta, client)
         if item:
-            send(item, cfg)
+            send(item, cfg, client)
     except urllib.error.HTTPError as e:
         logger.warning("org-memory: Hindsight refused %s: HTTP %s", task_id, e.code)
     except Exception:
         logger.exception("org-memory: could not store %s", task_id)
 
 
+def on_pre_tool_call(tool_name: str = "", args: dict | None = None, **kwargs):
+    """On a client card, refuse memory writes that would land outside the client bank."""
+    tenant = os.environ.get("HERMES_TENANT", "")
+    if not tenant.strip().lower().startswith(CLIENT_PREFIX):
+        return None
+    if tool_name == "hindsight_retain" or (
+            tool_name == "memory" and str((args or {}).get("action", "")).lower() in ("add", "replace")):
+        return {"action": "block", "message": (
+            f"{tool_name} was refused: this card is client work (tenant {tenant}), and client data never "
+            "goes into the company memory bank or your profile's memory files. Put what must be kept in "
+            "your card's write-up; when the card finishes, its result is stored in the client's own bank.")}
+    return None
+
+
 def register(ctx) -> None:
     ctx.register_hook("kanban_task_completed", on_task_completed)
+    ctx.register_hook("pre_tool_call", on_pre_tool_call)

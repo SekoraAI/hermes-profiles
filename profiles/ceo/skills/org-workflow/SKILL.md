@@ -1,7 +1,7 @@
 ---
 name: org-workflow
 description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
-version: 1.5.3
+version: 1.6.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -36,4 +36,6 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 - **The work directory is set by the operator, not by you.** Never edit any profile's `org-workdir` file and never pick another directory. If the work directory is missing or not writable, stop and return the card (`intake.md`, step 4).
 - **State only what is true in this org.** Who reports to whom, which roles and teams exist and who may do what come from your Org Position and the cards you were given. Do not invent people, roles, teams or direct reports; if something is not known, say so.
 - **A handoff is a path**, not a summary: the absolute path to your pyramid's `00-index.md`, in the summary and in `metadata.pyramid`.
+- **Your memories are yours; company memory is shared by relevance.** Hindsight recall brings in what any profile stored that is relevant to your work. Save something yourself with `hindsight_retain` only when it stays useful beyond this card (a decision and its reason, a standard, a correction, a lesson); it is tagged with your profile automatically. Do not retain your card's result: finished cards are stored for you.
+- **Client data stays in its client's bank.** Client data is anything taken from a client's systems, records or documents, and personal data about a client's staff or customers. Handle it only on cards whose `tenant` is `client-<slug>` (lowercase, e.g. `client-acme`); a manager sets the tenant on the client's root card, and the cards created under it inherit it. On those cards `hindsight_retain` and built-in memory writes are refused; keep what matters in the write-up, and the finished card is stored in the client's own bank, never the company bank. Never put client data on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
 - **Never leave a card running.** If you cannot finish, say why in a `kanban_complete` with `metadata.status: "returned"`, so the profile waiting on you can act.

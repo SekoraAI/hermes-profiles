@@ -1,10 +1,13 @@
 name: org-memory
-version: "1.0"
+version: "1.1"
 description: >-
   Stores one memory in the company's Hindsight bank for every Kanban card a profile completes with
   status "done": the title, profile, summary, pyramid path and the opening of the pyramid. The
   Hindsight provider never stores Kanban worker turns, so this is how card work reaches the shared
-  memory. Installed in every profile by scripts/install_profiles.sh org-setup --memory-bank from the
-  hermes-profiles repo.
+  memory. Client work stays out of the company bank: a card whose tenant starts with "client-" is
+  stored in the bank named by its tenant, and while it runs, hindsight_retain and built-in memory
+  writes are refused. Installed in every profile by scripts/install_profiles.sh org-setup
+  --memory-bank from the hermes-profiles repo.
 provides_hooks:
   - kanban_task_completed
+  - pre_tool_call

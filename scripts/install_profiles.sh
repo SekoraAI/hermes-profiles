@@ -339,7 +339,9 @@ install_plugin() {  # plugin profile
 }
 
 # Give a profile shared Hindsight memory: the hindsight provider (recall from the company bank;
-# no per-turn storage) and the org-memory plugin (one memory per finished card).
+# no per-turn storage, but a profile may save its own memories on purpose, also on Kanban cards,
+# tagged profile:<name>) and the org-memory plugin (one memory per finished card; client cards go
+# to their client bank).
 setup_memory() {  # profile
   dest=$(profile_dir "$1") || return 1
   if [ "$dry_run" -eq 1 ]; then echo "  would give $1 the hindsight memory provider on bank $memory_bank"; return 0; fi
@@ -356,6 +358,7 @@ setup_memory() {  # profile
   "recall_types": "observation,world,experience",
   "auto_retain": false,
   "memory_mode": "hybrid",
+  "retain_kanban": true,
   "retain_tags": ["profile:$1"],
   "retain_source": "hermes-profile:$1",
   "retain_indicator": false
@@ -528,6 +531,8 @@ check_org() {
       if [ -n "$memory_bank" ] && ! grep -q "\"bank_id\": \"$memory_bank\"" "$dest/hindsight/config.json" 2>/dev/null; then
         echo "org: $name does not use memory bank $memory_bank"; problems=$((problems + 1))
       fi
+      grep -q '"retain_kanban": true' "$dest/hindsight/config.json" 2>/dev/null \
+        || { echo "org: $name cannot save its own memories on Kanban cards (retain_kanban; run org-setup again)"; problems=$((problems + 1)); }
       [ "$("$HERMES" -p "$name" config get memory.provider </dev/null 2>/dev/null)" = hindsight ] \
         || { echo "org: memory.provider is not hindsight in $name"; problems=$((problems + 1)); }
       plugin_problems "$MEMORY_PLUGIN" "$name" || problems=$((problems + 1))
