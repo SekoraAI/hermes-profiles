@@ -6,9 +6,12 @@
 # exits non-zero: 1 means findings, 2 means something could not be examined
 # (invalid JSON, binary or unreadable file, invalid allow-list). Both block.
 #
-# Install (once per clone), from the repository root:
-#   cp <skill_dir>/templates/pre-commit .git/hooks/pre-commit
-#   chmod +x .git/hooks/pre-commit
+# Install (once per clone), from the repository root. "git rev-parse
+# --git-path" finds the hooks directory in a linked worktree (where .git is a
+# file) and honours core.hooksPath:
+#   hook=$(git rev-parse --git-path hooks/pre-commit)
+#   cp <skill_dir>/templates/pre-commit "$hook"
+#   chmod +x "$hook"
 # then set SCANNER below to the absolute path of the scanner, or export
 # N8N_WORKFLOW_SCANNER. To read the allow-list from the default branch (never
 # from the staged tree, so a change cannot allow its own findings), set

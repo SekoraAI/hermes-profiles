@@ -25,8 +25,8 @@ What it scans
 - Directories: recursively, every *.json file (".git" is not entered).
   Non-*.json files in a directory are not scanned and are counted as
   not_scanned_non_json on the final line.
-- --staged: every added, copied, modified or renamed file in the git index
-  (git diff --cached --diff-filter=ACMR), read from the index with
+- --staged: every added, copied, modified, renamed or type-changed file in the
+  git index (git diff --cached --diff-filter=ACMRT), read from the index with
   "git show :<path>", any type. Staged content wins over the working tree.
   This is what the pre-commit hook runs.
 
@@ -296,7 +296,9 @@ PRIVATE_IP_RX = re.compile(
     r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3})\b")
 LOCALHOST_PORT_RX = re.compile(r"(?i)\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):\d{2,5}\b")
 TUNNEL_RX = re.compile(r"(?i)\.ngrok[a-z0-9.-]*|\.trycloudflare\.com|\.loca\.lt\b|\.app\.n8n\.cloud")
-EMAIL_RX = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
+# Quantifiers are bounded (RFC 5321 limits: local part 64, label 63) so a long
+# run of letters, base64 or "a." costs linear time, not quadratic.
+EMAIL_RX = re.compile(r"[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,63})")
 EMAIL_OK_DOMAINS = {"example.com", "example.org", "example.net"}
 EMAIL_OK_SUFFIX = (".invalid", ".test", ".example", ".localhost")
 PHONE_RX = re.compile(r"\+\d[\d\s().-]{8,}")
@@ -329,7 +331,12 @@ CODE_ENV_RX = re.compile(
     r"process\.env|Object\.(?:keys|values|entries)\(\s*\$env|JSON\.stringify\(\s*\$env"
     r"|require\(\s*['\"](?:fs|node:fs)['\"]|\bos\.environ")
 ADV_CODE_RX = re.compile(r"require\s*\(|child_process|\bfs\.|eval\s*\(|\bFunction\s*\(")
-TEXT_KV_RX = re.compile(r"([A-Za-z_][A-Za-z0-9_.-]*)['\"]?\s*[:=]\s*['\"]?([^\s'\"#,;]+)")
+# The key starts where no letter or underscore precedes it, is at most 64
+# characters and is matched atomically (lookahead plus backreference, as Python
+# 3.9 has no atomic groups), so a long word is tried once, not at every offset.
+# A key longer than 64 characters is not matched.
+TEXT_KV_RX = re.compile(
+    r"(?<![A-Za-z_])(?=([A-Za-z_][A-Za-z0-9_.-]{0,63}))\1['\"]?\s*[:=]\s*['\"]?([^\s'\"#,;]+)")
 
 FILE_NAME_A = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "id_rsa*",
                "id_ed25519*", "*.kdbx", "*.sqlite", "*.db", "*credentials*.json",
@@ -549,9 +556,11 @@ def load_allow(spec):
     try:
         if spec.startswith("git:"):
             rest = spec[4:]
-            if ":" not in rest:
-                raise AllowListError("git spec must be git:<rev>:<path>")
-            proc = subprocess.run(["git", "show", rest], stdout=subprocess.PIPE,
+            if ":" not in rest or rest.startswith("-"):
+                # a leading "-" would reach git as an option (git show --output=...)
+                raise AllowListError("git spec must be git:<rev>:<path>, rev not starting with -")
+            # cat-file blob takes one object name, reads one blob and writes nothing
+            proc = subprocess.run(["git", "cat-file", "blob", rest], stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL)
             if proc.returncode != 0:
                 raise AllowListError("allow-list not readable from git")
@@ -728,13 +737,16 @@ class Scanner(object):
             hits.append(("SC-HOOK-URL", RULES["SC-HOOK-URL"][2]))
         if self.inst_host(s):
             hits.append(("SC-INST-HOST", RULES["SC-INST-HOST"][2]))
-        for m in EMAIL_RX.finditer(s):
+        url_user = None
+        for m in (EMAIL_RX.finditer(s) if "@" in s else ()):
             dom = m.group(1).lower()
             if dom in EMAIL_OK_DOMAINS or dom.endswith(EMAIL_OK_SUFFIX):
                 continue
             if m.start() > 0 and s[m.start() - 1] == "/" or "://" in s[max(0, m.start() - 40):m.start()]:
                 # user@host inside a URL is handled by the URL rules
-                if USERINFO_RX.search(s) or TOKENUSER_RX.search(s):
+                if url_user is None:  # the same for every match, so search s once
+                    url_user = bool(USERINFO_RX.search(s) or TOKENUSER_RX.search(s))
+                if url_user:
                     continue
             hits.append(("SC-PII-EMAIL", RULES["SC-PII-EMAIL"][2]))
             if ctx.name_field:
@@ -1392,7 +1404,7 @@ def ruleset_hash():
 
 
 def staged_files():
-    proc = subprocess.run(["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
+    proc = subprocess.run(["git", "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z"],
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if proc.returncode != 0:
         return None

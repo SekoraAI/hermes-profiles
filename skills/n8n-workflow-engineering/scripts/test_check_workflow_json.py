@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -716,6 +717,51 @@ class TestEvasion(ScannerCase):
         self.assert_no_leak(out, email)
 
 
+class TestLongInputs(ScannerCase):
+    """A long string must cost linear time: no rule may stall the hook (review S2).
+    Each 500 KB string is scanned as a Code node's source and as a one-line text file."""
+
+    SIZE = 500 * 1024
+    LIMIT = 2.0  # seconds per scanner run, process start included
+
+    def long_values(self):
+        n = self.SIZE
+        return {"letters": ("abcdefghij" * (n // 10 + 1))[:n],
+                "base64-like": base64.b64encode(os.urandom(n * 3 // 4)).decode()[:n],
+                "a. repeated": ("a." * (n // 2 + 1))[:n]}
+
+    def timed_scan(self, path):
+        start = time.monotonic()
+        code, out, _ = self.run_scanner(path)
+        return time.monotonic() - start, code, out
+
+    def test_500kb_strings_finish_in_under_2_seconds(self):
+        for label, value in self.long_values().items():
+            wf = clean_workflow()
+            wf["nodes"].append(node("Long code", "n8n-nodes-base.code", {"jsCode": value}))
+            for kind, path in (("code node", self.write("long.json", wf)),
+                               ("text file", self.write("long.txt", value + "\n"))):
+                with self.subTest(value=label, kind=kind):
+                    took, code, out = self.timed_scan(path)
+                    self.assertIn(code, (0, 1), out)
+                    self.assertLess(took, self.LIMIT, "%s in a %s took %.2f s" % (label, kind, took))
+
+    def test_bounded_patterns_still_match(self):
+        # e-mail after a long run of local-part characters, still reported
+        email = "x" * 200 + fake_email()
+        code, out, _ = self.scan_obj(with_param_value("Send to " + email))
+        self.assertEqual(code, 1, out)
+        self.assert_rule(out, "SC-PII-EMAIL")
+        # secret-named key in a text file, with and without a leading option dash
+        for line in ("--password=fake" + rnd(16), "db.password: fake" + rnd(16),
+                     "export API_TOKEN='fake" + rnd(16) + "'"):
+            with self.subTest(line=line[:12]):
+                path = self.write("conf.txt", "x = 1\n" + line + "\n")
+                code, out, _ = self.run_scanner(path)
+                self.assertEqual(code, 1, out)
+                self.assertTrue({"SC-KEY-LITERAL", "SC-KEY-LITERAL-A"} & set(self.rules_in(out)), out)
+
+
 class TestInvalidInput(ScannerCase):
     def test_invalid_json_position_only_and_text_rules(self):
         tok = fake_github()
@@ -939,6 +985,42 @@ class TestStagedAndHook(ScannerCase):
         code, out, _ = self.run_scanner("--staged", "--allow-file", "git:HEAD:missing.json", cwd=self.repo)
         self.assertEqual(code, 2)
 
+    @unittest.skipUnless(hasattr(os, "symlink"), "no symlinks")
+    def test_staged_type_change_is_scanned(self):
+        # a tracked symlink replaced by a regular file is status T in the index (review S3)
+        self.write("repo/wf/target.json", clean_workflow())
+        os.symlink("target.json", os.path.join(self.repo, "wf", "link.json"))
+        git(self.repo, "add", "wf")
+        self.assertEqual(git(self.repo, "commit", "-q", "--no-verify", "-m", "link").returncode, 0)
+        os.remove(os.path.join(self.repo, "wf", "link.json"))
+        tok = fake_github()
+        self.write("repo/wf/link.json", with_param_value(tok))
+        git(self.repo, "add", "wf/link.json")
+        status = git(self.repo, "diff", "--cached", "--name-status").stdout
+        self.assertTrue(status.startswith("T"), status)
+        code, out, _ = self.run_scanner("--staged", cwd=self.repo)
+        self.assertEqual(code, 1, out)
+        self.assert_rule(out, "SC-TOK-GITHUB", "A")
+        self.assertIn("wf/link.json", out)
+        self.assert_no_leak(out, tok)
+
+    def test_git_allow_spec_cannot_pass_options(self):
+        # git:--output=<file>:x must not reach git as an option (review S4)
+        self.write("repo/w.json", clean_workflow())
+        git(self.repo, "add", "w.json")
+        self.assertEqual(git(self.repo, "commit", "-q", "--no-verify", "-m", "w").returncode, 0)
+        before = sorted(os.listdir(self.tmp))
+        target = os.path.join(self.tmp, "pwned.txt")
+        for spec in ("git:--output=%s:x" % target, "git:-p:w.json", "git:--help:x"):
+            with self.subTest(spec=spec[:12]):
+                code, out, _ = self.run_scanner("w.json", "--allow-file", spec, cwd=self.repo)
+                self.assertEqual(code, 2, out)
+                self.assert_rule(out, "SC-ALLOW-INVALID")
+        self.assertEqual(sorted(os.listdir(self.tmp)), before, "git wrote a file")
+        # a tree or commit is not a blob: refused, not printed
+        code, out, _ = self.run_scanner("w.json", "--allow-file", "git:HEAD:", cwd=self.repo)
+        self.assertEqual(code, 2, out)
+
     def install_hook(self):
         dst = os.path.join(self.repo, ".git", "hooks", "pre-commit")
         shutil.copy(HOOK, dst)
@@ -989,6 +1071,40 @@ class TestStagedAndHook(ScannerCase):
         self.assertIn("SCANNER is not set", r.stderr)
         r = self.commit({"N8N_WORKFLOW_SCANNER": os.path.join(self.tmp, "missing.py")})
         self.assertNotEqual(r.returncode, 0)
+
+    def test_documented_install_works_in_a_linked_worktree(self):
+        # in a linked worktree .git is a file, so ".git/hooks/pre-commit" fails (review N7)
+        with open(HOOK) as fh:
+            template = fh.read()
+        self.assertNotIn(".git/hooks", template)
+        install = [ln[1:].strip() for ln in template.splitlines()
+                   if ln.startswith("#   ") and ln[1:].strip().split(" ", 1)[0] in ("hook=$(git", "cp", "chmod")]
+        self.assertEqual(len(install), 3, install)
+        script = "set -e\n" + "\n".join(install).replace("<skill_dir>", os.path.dirname(HERE)) + "\n"
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                   N8N_WORKFLOW_SCANNER=SCANNER, N8N_WORKFLOW_SCANNER_PYTHON=sys.executable)
+        env.pop("N8N_WORKFLOW_SCANNER_ALLOW", None)
+        self.write("repo/README.md", "test repository\n")
+        git(self.repo, "add", "README.md")
+        self.assertEqual(git(self.repo, "commit", "-q", "--no-verify", "-m", "init").returncode, 0)
+        wt = os.path.join(self.tmp, "wt")
+        r = git(self.repo, "worktree", "add", "-q", "-b", "side", wt)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(wt, ".git")))
+        r = subprocess.run(["sh", "-c", script], cwd=wt, env=env, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        bad = clean_workflow()
+        bad["pinData"] = {"Lead webhook": [{"json": {"x": 1}}]}
+        self.write("wt/w.json", bad)
+        plain = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                 "-c", "commit.gpgsign=false"]
+        subprocess.run(plain + ["add", "w.json"], cwd=wt, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+        r = subprocess.run(plain + ["commit", "-q", "-m", "bad"], cwd=wt, env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("commit blocked", r.stderr)
 
 
 class TestRedactionAndKnownBad(ScannerCase):
