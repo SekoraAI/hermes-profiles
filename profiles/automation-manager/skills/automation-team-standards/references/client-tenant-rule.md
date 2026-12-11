@@ -1,0 +1,49 @@
+# Client Tenant Rule
+
+How the client-data rule in the `org-workflow` skill applies to automation work. That skill defines it ("Client data stays in its client's bank"); this file does not restate it differently. Read the rule there; here is what it means for a workflow, an export, a merge request and a build.
+
+## The rule applied
+
+**Client data** is anything taken from a client's systems, records or documents, and personal data about a client's staff or customers. In automation work that includes:
+
+- workflow or automation exports that come from a client's instance (they can hold the client's credentials, URLs, node settings and data);
+- pinned data, sample payloads and test inputs taken from a client's system;
+- execution output, logs and error messages from a client's systems;
+- screenshots, credentials listings and configuration of the client's accounts.
+
+Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hindsight_retain` and built-in memory writes are refused; what matters goes in the write-up, and the finished card is stored in the client's own bank. Client data never goes on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
+
+## Before any client work
+
+1. **Check the tenant.** If the request involves a client's systems or data and the card's tenant is not `client-<slug>`, stop. The manager does not create the specialist's card. A specialist returns the card. Nobody puts the data on the card to "see if it works".
+2. **Licensing first.** Before the first build for a client, the manager sends the question to `clo` (see `triage.md`): the work, the platform's licence terms for the client's use, the contract, any personal data. No client build starts without the answer on the root card.
+3. **High risk.** Client work is High risk in triage: `security-engineer` input is recorded before the card is sent.
+
+## Where client builds run
+
+| Rule | Meaning |
+|---|---|
+| **Client-owned infrastructure only** | The client's equipment, VPS or cloud account. Never a Sekora machine, account or instance |
+| **Sekora is the remote operator** | Sekora builds and operates the automation for the client, on the client's infrastructure |
+| **The client pays** | Hosting, and the keys for any AI services the automation calls. Sekora keys are never used |
+| **Git-only stays git-only** | A specialist that works git-only (such as the n8n engineer) builds in a repository and does not log in to the client's systems or instance. Any access arrangement to client systems is Sean's decision, written on the client's root card |
+
+If a request would run client automation on a Sekora machine or with a Sekora key, the manager does not accept it; it goes to `cto`.
+
+## Repositories
+
+Where a client's build lives is decided per client by Sean and written on the client's root card. The card names the repository. If it names none, the specialist asks the manager and commits nothing. No client material, including anonymised exports, goes into a Sekora repository such as the company's own workflow repository.
+
+## Reporting
+
+- Client data appears only on cards with the client's tenant, and what has to be kept goes in that card's write-up, which is stored in the client's own bank. It never goes in a committed file of a Sekora repository.
+- Reports that reach ordinary cards, the board or chat summarise results without client data.
+- If client data reached a card without the tenant, a repository or a memory: stop, tell the manager, who tells Sean and `security-engineer`. Treat it like a committed secret (`secrets-rule.md`).
+
+## Checklist
+
+- [ ] Card tenant is `client-<slug>`, and matches the data classes in the intake
+- [ ] `clo` answered the first-build licensing question (root card)
+- [ ] `security-engineer` input recorded
+- [ ] Target is the client's own infrastructure; client pays hosting and AI keys
+- [ ] No client data in any committed file, Sekora repository, ordinary card or memory
