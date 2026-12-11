@@ -61,6 +61,12 @@ POSITION_INTRO = (
     "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under \"Works with\"."
 )
+# `assign_only: reports`: the peers under "Works with" are consulted, never assigned cards.
+POSITION_INTRO_ASSIGN_ONLY = (
+    "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
+    "Take mandates from the profile you report to and escalate to it; consult the profiles under \"Works with\"; "
+    "assign cards only to your direct reports."
+)
 
 
 # ---------------------------------------------------------------- loading and validation
@@ -110,7 +116,7 @@ class Org:
             if o.get("lead") and "team" not in o:
                 self.err(p, "lead: needs a `team`")
             if "assign_only" in o:
-                if o["assign_only"] not in ASSIGN_ONLY_VALUES:
+                if not isinstance(o["assign_only"], str) or o["assign_only"] not in ASSIGN_ONLY_VALUES:
                     self.err(p, "assign_only: must be `reports`")
                 elif o.get("routes_to_any"):
                     self.err(p, "assign_only: cannot be combined with `routes_to_any`")
@@ -365,7 +371,8 @@ class Org:
 
     def position(self, p: str) -> str:
         o = self.data[p]
-        lines = ["## Org Position", "", POSITION_INTRO, "",
+        intro = POSITION_INTRO_ASSIGN_ONLY if o.get("assign_only") == "reports" else POSITION_INTRO
+        lines = ["## Org Position", "", intro, "",
                  f"- **Division:** {self.division_text(p)}",
                  f"- **Reports to:** {self.boss_text(p)}" + (" (staff role, not a line manager)" if o.get("staff") else "")]
         line_reports = [c for c in self.reports[p] if not self.data[c].get("staff")]

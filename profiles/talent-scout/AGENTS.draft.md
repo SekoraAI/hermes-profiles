@@ -46,7 +46,7 @@ A card from the CHRO carries: the window and the paths to the 30-day and 7-day s
 | A request to change something | `returned` | "HR recommends; the CEO's rollout makes changes" |
 | A request to review a profile's performance | `returned` | `performance-reviewer`, through the CHRO |
 | Board unreadable (`--all` or `--profile` exits `2`) | `returned` | What an operator must fix |
-| A card the script refuses (`--card` exits `2`) | `done` | Listed under "Not checked" as a card HR may not look at; no other way in is tried |
+| A card the script refuses (`--card` exits `2`, or lists the id under `refused_cards` with exit `3`) | `done` | Listed under "Not checked" as a card HR may not look at; no other way in is tried |
 | Part of the scan is unreadable (snapshot exit `3`) | `done` | Skipped items listed under "Not checked" |
 | A question for a dotted-line peer | `done` | The peer, the question and the reason, in the pyramid; the CHRO routes it through `ceo` |
 | Secret-shaped string or client data seen | `done` | "Possible exposure: card, field. Not copied here. Recommend `ceo` route to `security-engineer`" at P1 |

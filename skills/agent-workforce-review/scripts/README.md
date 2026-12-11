@@ -18,15 +18,16 @@ redirect stdout into your own output directory.
 |---|---|
 | `--home PATH` | Hermes home. Default: `$HERMES_HOME`, or its grandparent when the parent directory is named `profiles` (a profile's own home). |
 | `--all` / `--profile NAME` | Every profile, or the named ones (repeatable). The home itself is the profile `default`; the others must match `[a-z0-9][a-z0-9-]*` and be a real directory (not a symlink) under `<home>/profiles/`. |
-| `--card ID` | Metadata-only lookup of company cards (repeatable, at most 50): tenant class, status, assignee, block kind, parent and child ids, run outcomes with handoff `status` and `needs`, and event kinds. No title, body, comments or summaries. A client card, a descendant of one, or an unknown id is refused (exit 2) with the same message. |
+| `--card ID` | Metadata-only lookup of company cards (repeatable, at most 50): tenant class, status, assignee, block kind, parent and child ids, run outcomes with handoff `status` and `needs`, and event kinds. No title, body, comments or summaries. A client card, a descendant of one, or an unknown id is refused with the same message and no data: listed under `refused_cards` (exit 3) when other ids in the call were output, exit 2 with nothing printed when every id was refused. |
 | `--board SLUG` | Read `<home>/kanban/boards/<SLUG>/kanban.db` (`default`: `<home>/kanban.db`). Without it and without `--home`, `$HERMES_KANBAN_DB` is used when set (it must name a file called `kanban.db`, not a symlink), else `<home>/kanban.db`. An explicit `--home` always reads that home's own board. |
 | `--since-days N` | Window for the Kanban metrics, 1 to 3650 (default 30). |
 | `--format` | `json` (default) or `markdown`. |
 
 Exit codes: `0` success, `2` refused or invalid input (including a board
-whose tenants cannot be checked, a refused card and the 20-second internal
-timeout), `3` partial result (something in a requested profile was unreadable
-or refused). One stderr line lists everything skipped and why.
+whose tenants cannot be checked, every `--card` id refused and the 20-second
+internal timeout), `3` partial result (something in a requested profile was
+unreadable or refused, or some `--card` ids were refused). One stderr line
+lists everything skipped and why.
 
 ## What it reads (allow-list)
 
@@ -122,7 +123,13 @@ letters) are replaced with `[REDACTED]` in every output, error messages
 included. Plugin and server names are redacted only when a secret word is a
 whole word of the name (`api_key`, not `keycloak-mcp`). Input is cut to the cap
 plus 256 characters before redaction, redaction runs before the final cut, and
-every pattern runs in linear time.
+every redaction pattern runs in linear time. The line reader for `config.yaml`,
+`profile.yaml` and `SKILL.md` frontmatter is not linear on a long run of
+whitespace, so it skips any line longer than 2048 characters before a pattern
+sees it; the file is listed as skipped and the result is partial (exit 3).
+The JSON output always parses: a final text-level redaction pass is applied
+only when its result is still valid JSON (every key and string has already
+been redacted).
 
 Known limits of redaction: a secret with no recognisable shape and no
 secret-like key next to it (a lowercase-only word, a 32-letter string with no

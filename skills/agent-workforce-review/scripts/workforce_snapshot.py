@@ -26,10 +26,12 @@ a symlink); otherwise <home>/kanban.db. An explicit --home always reads that
 home's own board.
 
 Exit codes: 0 success; 2 refused or invalid input (bad profile name, unknown
-profile, refused or unknown card, no readable kanban.db, a board whose tenants
-cannot be checked, internal timeout, usage error); 3 partial result
-(something inside a requested profile was unreadable or refused). A line on
-stderr lists everything skipped and why.
+profile, every --card id refused, an invalid --card id, no readable
+kanban.db, a board whose tenants cannot be checked, internal timeout, usage
+error); 3 partial result (something inside a requested profile was
+unreadable or refused, or some --card ids were refused: those are listed in
+refused_cards with no data, the others are output). A line on stderr lists
+everything skipped and why.
 
 What it reads: an allow-list, never a deny-list
     (a) the board's kanban.db, opened through a "file:...?mode=ro" URI with
@@ -76,8 +78,11 @@ key/token/secret/password/credential/auth/bearer/cookie, and any text that
 looks like a secret, are replaced with [REDACTED] in every output path, error
 messages included. Input is cut to the field cap plus 256 characters before
 redaction and redaction runs before the final cut, so a cut never exposes
-part of a secret; every pattern runs in linear time and a 20-second watchdog
-ends the run with exit 2.
+part of a secret. Every redaction pattern runs in linear time. The
+config.yaml/profile.yaml/frontmatter line reader is not linear on a long run
+of whitespace, so a line longer than 2048 characters is skipped before any
+pattern sees it and reported as skipped (exit 3). A 20-second watchdog ends
+the run with exit 2.
 
 Honest limit: all profiles run as one OS user, so nothing at the operating
 system level stops a profile from reading another profile's secrets. This
@@ -121,6 +126,7 @@ ORG_MAX = 64
 MATCHER_MAX = 120
 REDACT_SLACK = 256  # input is cut to cap + this before redaction
 LIST_MAX = 200
+YAML_LINE_MAX = 2048  # config/frontmatter lines longer than this are skipped before any regex
 MAX_CARDS = 50
 WATCHDOG_SECONDS = 20
 STALE_HEARTBEAT_SECONDS = 3600  # running card with no heartbeat for 1 h
@@ -643,18 +649,34 @@ _KEY_LINE_RE = re.compile(r"(\"[^\"]+\"|'[^']+'|[^:#\s][^:]*?)\s*:(?:\s+(.*))?$"
 _MAP_ITEM_RE = re.compile(r"[A-Za-z0-9_.\-\"']+\s*:(\s|$)")
 
 
+def _short_lines(text):
+    """The lines of `text` no longer than YAML_LINE_MAX; longer ones are dropped.
+
+    The line readers below run regexes whose cost grows faster than linearly
+    on a long run of whitespace (security re-review N1); no real config or
+    frontmatter line comes near the cap, so a longer one is skipped unread.
+    """
+    return [line for line in text.splitlines() if len(line) <= YAML_LINE_MAX]
+
+
+def count_long_lines(text):
+    """How many lines of `text` the line readers skip (see _short_lines)."""
+    return sum(1 for line in text.splitlines() if len(line) > YAML_LINE_MAX)
+
+
 def read_yaml_lines(text):
     """Return (scalars, lists, children) keyed by dotted path.
 
     scalars: "a.b" -> str; lists: "a.b" -> [str] (block or flow lists of
     scalars); children: "a" -> [child key names]. Block scalars, anchors and
-    nested sequences of mappings are skipped. Good enough for Hermes
-    config.yaml/profile.yaml layout; it is not a YAML parser.
+    nested sequences of mappings are skipped, and so is any line longer than
+    YAML_LINE_MAX. Good enough for Hermes config.yaml/profile.yaml layout; it
+    is not a YAML parser.
     """
     scalars, lists, children = {}, {}, {}
     stack = []  # [(indent, key)]
     block_indent = None
-    for line in text.splitlines():
+    for line in _short_lines(text):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         indent = len(line) - len(line.lstrip(" "))
@@ -707,7 +729,7 @@ def parse_hooks(text):
     """
     events, count = {}, 0
     in_hooks, event, event_indent = False, None, None
-    for line in text.splitlines():
+    for line in _short_lines(text):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         indent = len(line) - len(line.lstrip(" "))
@@ -797,16 +819,24 @@ def parse_profile_yaml(text):
     }
 
 
-def parse_skill_frontmatter(text):
+def frontmatter_text(text):
+    """The YAML frontmatter of a SKILL.md (between the first two `---` lines), or ""."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
-        return {}
+        return ""
     fm = []
     for line in lines[1:]:
         if line.strip() == "---":
             break
         fm.append(line)
-    scalars, _, _ = read_yaml_lines("\n".join(fm))
+    return "\n".join(fm)
+
+
+def parse_skill_frontmatter(text):
+    fm = frontmatter_text(text)
+    if not fm:
+        return {}
+    scalars, _, _ = read_yaml_lines(fm)
     version = scalars.get("version") or scalars.get("metadata.version")
     return {"name": scalars.get("name"), "version": version}
 
@@ -943,6 +973,15 @@ def find_skill_files(home, name, skipped):
     return found
 
 
+def _note_long_lines(text, path, home, skipped):
+    """Add a skipped entry when the line readers ignored over-long lines; True if so."""
+    n = count_long_lines(text)
+    if n:
+        skipped.append({"what": rel_display(path, home),
+                        "reason": "%d line(s) longer than %d characters not read" % (n, YAML_LINE_MAX)})
+    return n > 0
+
+
 def profile_files(home, name, skipped):
     """Read config, profile.yaml, skills and usage of one profile. Returns (data, partial)."""
     root = profile_root(home, name)
@@ -961,21 +1000,28 @@ def profile_files(home, name, skipped):
             partial = partial or required
             continue
         try:
-            data[field] = parser(open_allowed(path, home))
+            text = open_allowed(path, home)
+            data[field] = parser(text)
         except Refused as exc:
             skipped.append({"what": rel_display(path, home), "reason": str(exc)})
             data[field] = None
+            partial = True
+            continue
+        if field != "usage" and _note_long_lines(text, path, home, skipped):
             partial = True
     usage = data.get("usage") or {}
     disabled = set(((data.get("config") or {}).get("skills_disabled")) or [])
     skills = []
     for path in find_skill_files(home, name, skipped):
         try:
-            fm = parse_skill_frontmatter(open_allowed(path, home))
+            text = open_allowed(path, home)
+            fm = parse_skill_frontmatter(text)
         except Refused as exc:
             skipped.append({"what": rel_display(path, home), "reason": str(exc)})
             partial = True
             continue
+        if _note_long_lines(frontmatter_text(text), path, home, skipped):
+            partial = True
         rel = os.path.relpath(os.path.dirname(path), os.path.join(root, "skills")).replace(os.sep, "/")
         dir_name = rel.split("/")[-1]
         # A missing frontmatter name falls back to the directory name (name-shaped by
@@ -1410,16 +1456,22 @@ def build_snapshot(home, names, since_days, now=None, board_slug=None, environ=N
 
 
 def build_card_projection(home, card_ids, now=None, board_slug=None, environ=None):
-    """Metadata-only view of company cards. Refuses client, descendant and unknown ids."""
+    """Metadata-only view of company cards, one result per id.
+
+    A client card, a descendant of one and an unknown id are refused alike (no
+    oracle): such an id is listed in `refused_cards` and nothing else about it
+    is output. The caller decides the exit code (2 when every id is refused,
+    3 when some are).
+    """
     now = int(time.time()) if now is None else int(now)
     conn, board_label = _open_board(home, board_slug, environ)
     try:
         board = Board(conn, 0, now)
-        cards = []
+        cards, refused = [], []
         for cid in card_ids:
             if not board.is_company(cid):
-                # Same message for client and unknown ids: no oracle.
-                raise Refused("card %s is not a company card on this board" % cid)
+                refused.append(clean_card_id(cid))
+                continue
             t = board.company[cid]
             kids = board.children.get(cid, [])
             runs, runs_more = cap_list(board.card_runs(cid))
@@ -1461,6 +1513,7 @@ def build_card_projection(home, card_ids, now=None, board_slug=None, environ=Non
         "untrusted_fields_note": UNTRUSTED_NOTE,
         "board_source": board_label,
         "cards": cards,
+        "refused_cards": refused,
     })
 
 
@@ -1606,6 +1659,10 @@ def render_cards_markdown(s):
                 _md(r["profile"]), _md(r["status"]), _md(r["outcome"]), _md(r["started_at"]), _md(r["ended_at"]),
                 _md(r["handoff_status"]), _md(r["untrusted_needs"])))
         lines.append("")
+    if s.get("refused_cards"):
+        lines += ["## Refused", "",
+                  "Not company cards on this board (client, descendant of a client card, or unknown); "
+                  "no data: %s" % _md(s["refused_cards"]), ""]
     return redact("\n".join(lines) + "\n")
 
 
@@ -1623,6 +1680,25 @@ def default_home(environ=None):
     if os.path.basename(parent) == "profiles":
         return os.path.dirname(parent)
     return hh
+
+
+def _json_text(obj):
+    """Serialise an already redact_tree()-ed result; the output always parses.
+
+    redact_tree has redacted every key and string. A second redact() over the
+    serialised text is kept as a backstop, but it can cut JSON apart when a
+    data-derived key holds a secret word (an outcome `token_limit` gives
+    `"token_limit": [REDACTED]`; security re-review N2), so its result is used
+    only when it still parses; otherwise the tree-redacted text is returned.
+    """
+    text = json.dumps(obj, indent=2, sort_keys=False, ensure_ascii=False)
+    second = redact(text)
+    if second != text:
+        try:
+            json.loads(second)
+        except ValueError:
+            second = text
+    return second + "\n"
 
 
 class _Parser(argparse.ArgumentParser):
@@ -1666,9 +1742,15 @@ def _run(argv):
             if len(ids) > MAX_CARDS:
                 raise Refused("at most %d cards per call" % MAX_CARDS)
             proj = build_card_projection(home, ids, board_slug=args.board, environ=environ)
+            # Same message for client, descendant and unknown ids: no oracle.
+            notes = ["workforce_snapshot: refused: card %s is not a company card on this board" % cid
+                     for cid in proj["refused_cards"]]
+            if not proj["cards"]:
+                return EXIT_REFUSED, "", notes
+            code = EXIT_PARTIAL if proj["refused_cards"] else EXIT_OK
             if args.format == "markdown":
-                return EXIT_OK, render_cards_markdown(proj), []
-            return EXIT_OK, redact(json.dumps(proj, indent=2, ensure_ascii=False)) + "\n", []
+                return code, render_cards_markdown(proj), notes
+            return code, _json_text(proj), notes
         if args.all:
             names, _ = list_profiles(home)
         else:
@@ -1685,7 +1767,7 @@ def _run(argv):
     if args.format == "markdown":
         text = render_markdown(snapshot)
     else:
-        text = redact(json.dumps(snapshot, indent=2, sort_keys=False, ensure_ascii=False)) + "\n"
+        text = _json_text(snapshot)
     notes = []
     if skipped:
         notes.append("workforce_snapshot: skipped %d: %s" % (len(skipped), "; ".join(
