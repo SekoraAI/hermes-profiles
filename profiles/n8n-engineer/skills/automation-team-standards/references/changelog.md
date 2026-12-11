@@ -16,3 +16,14 @@ First release of the Automation team standards: intake checklist, triage, defini
 - "Asking" rule: on a card, return it with `needs`.
 
 Exceptions granted: none.
+
+## Open items
+
+Not decided here. Each has an owner.
+
+| Item | Owner | When |
+|---|---|---|
+| Can the instance restrict the n8n engineer's toolsets, so that the git-only boundary is enforced and not only instructed (`repo-and-merge-requests.md`, "What enforces the git-only boundary")? | `cto` | Before the profile is installed |
+| Per-client credentials, where a client token is kept, who merges on a client's repository, and the licensing gate (`client-tenant-rule.md`: access gate and "Licensing first") | Sean, `clo`, the manager | On the first client card, before any client build |
+| When a profile with live access to platform instances exists, add `site-reliability-engineer` and `platform-engineer` as dotted lines (operations, hosting) | `cto` | Not needed now |
+| The `clo`'s open questions for n8n, for Sean and for a lawyer (`n8n-workflow-engineering`, `references/licensing-and-client-work.md`, "Open questions") | Sean, `clo` | Before the first client build |

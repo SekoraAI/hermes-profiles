@@ -17,7 +17,7 @@ How the Automation team's specialists reach a git repository, and what they do w
 
 The enforcement is server-side. The profile's own discipline is the second layer, not the first. A Developer token can push a branch that changes the CI configuration, and the pipeline then runs with every variable that is not Protected: that is why the CI row exists. Any diff touching CI config, scripts, hooks, the scanner or its allow-list is called out for Sean, whatever the card said.
 
-The manager reads merge requests with its own read-only account (Reporter role, `read_api` scope, its own `.env`), never the specialist's token. Without that account the manager cannot meet `definition-of-done.md` B2 as written (see there).
+The manager reads merge requests with its own read-only service account (Reporter role, invited only to the one project, scopes `read_api` and `read_repository`, its own `.env`), never the specialist's token. That account cannot post merge request comments, so the manager records its review verdict in its pyramid and the card summary, not on GitLab. Setup and the verify step (the token reads the merge request and diff; a push is refused) are in the manager's README.
 
 ## First thing on every card
 

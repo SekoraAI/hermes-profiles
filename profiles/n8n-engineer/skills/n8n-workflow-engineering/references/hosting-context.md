@@ -7,7 +7,7 @@ Where the workflow will run changes what the JSON may rely on. The engineer cann
 1. Cloud or self-hosted? Which n8n version (`versions-and-breaking-changes.md`)? Which edition or plan (Community, Registered Community, Business, Enterprise; Cloud Starter, Pro, Enterprise)? https://docs.n8n.io/choose-how-to-use-n8n
 2. Regular or queue mode (self-hosted)? External task runners?
 3. Is `$env` allowed on the target? Which Code node modules? Which nodes are excluded?
-4. Who operates the instance after merge (Sean, the client)? Who pays hosting and keys?
+4. Who operates the instance after merge? For Sekora's own instance, Sean. For a client's instance, the client holds and pays for it and Sekora acts only as remote operator under the client tenant rule. Who pays hosting and keys? For a client, the client directly with the provider.
 
 If unknown: write conservatively (no `$env`, no module imports, no `executeCommand`), say what you assumed, and mark the dependent parts unconfirmed.
 

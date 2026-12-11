@@ -28,7 +28,7 @@ The specialist meets Part A before reporting. The manager checks Part A and meet
 | # | Check |
 |---|---|
 | B1 | The card the specialist worked from passed `intake-checklist.md`, and the tenant matches the data classes |
-| B2 | `mr-review-checklist.md` was completed against the actual merge request and its diff, read from the manager's own read-only repository access, not the specialist's description of it. Every finding is closed or accepted in writing. (If Sean has not set up that access, B2 is read as "verified against the specialist's recorded diff and head commit", and the report says so.) |
+| B2 | `mr-review-checklist.md` was completed against the actual merge request and its diff, read from the manager's own read-only repository access, not the specialist's description of it. Every finding is closed or accepted in writing. |
 | B3 | Risk class from triage is met: second pass done for Medium; for High, `security-engineer` and `clo` input recorded before the build **and** a `security-engineer` pass on the final diff (secrets, exposure, credential scope) recorded before the verdict |
 | B4 | The untested list is complete and each item has an owner (usually Sean) and a way to check it. When Sean runs the live checks, the result comes back to the manager as a new card; a failure is a fix card, not a reopened one |
 | B5 | No agent merged or approved the merge request: the manager read the approvals list and the merge actor in the host UI or API. An agent approval carries no weight. The MR is open, mergeable and waiting for Sean |

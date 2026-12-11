@@ -424,6 +424,7 @@ flowchart TD
     reviewer -.->|review| spec_driven_development
     reviewer -.->|design-level security issues| security_engineer
     security_engineer -.->|threat model| technical_architect
+    automation_manager -.->|high-risk automation review requests| security_engineer
     technical_architect -.->|architecture pyramid| implementation_planner
     technical_architect -.-> platform_engineer
 
@@ -578,7 +579,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | site-reliability-engineer | Technology · Platform & Reliability | CTO | technical-architect, implementation-planner, product-manager, data-architect, researcher, coo, customer-success-manager, debugger, platform-engineer |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager (secrets, exposure), platform-engineer, reviewer |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager, platform-engineer, reviewer |
 
 <!-- END GENERATED: roster -->
 

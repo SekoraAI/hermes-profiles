@@ -27,7 +27,7 @@ All from https://docs.n8n.io/integrations/community-nodes unless a URL says othe
 
 1. A community node needs: package name, version (pinned), verified or unverified, the instance's install method, and the `type` string taken from an existing export or the package's own docs.
 2. Unverified packages run with machine access: raise it as a risk in the MR, and list it for `security-engineer` on a card the manager creates (the engineer does not create cards).
-3. License: a package carries its own license ("All third party components ... are licensed under the original license"). Whether this creates obligations toward a client is an open question for the `clo` (`licensing-and-client-work.md`, question 13).
+3. License: a package carries its own license (its npm page and repository state it). n8n's LICENSE.md says third party components incorporated into the n8n Software "are licensed under the original license provided by the owner of the applicable component"; it does not address community nodes installed separately. n8n's paid terms put community nodes on the self-hosted customer. Record the package's SPDX license in the MR; anything other than MIT, Apache-2.0, BSD or ISC, or no stated license, goes to the manager and the `clo`.
 4. Never write the package's credential values; credential types the package defines are referenced by id and name like any other.
 5. Pin the version in the MR; say that the operator installs it (declaratively with `N8N_COMMUNITY_PACKAGES` or in the UI). Never commit instance configuration with real values.
 6. Reviewing a community node's source is outside this profile's remit unless the card includes it.

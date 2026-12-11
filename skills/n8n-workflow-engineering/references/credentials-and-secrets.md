@@ -122,7 +122,7 @@ This is the security engineer's requirement list for `scripts/check_workflow_jso
 
 | ID | Requirement |
 |---|---|
-| SC-STRUCT-TOP | Allow-list of top-level workflow keys: `name`, `nodes`, `connections`, `settings`, `tags`, `active`, `versionId`, `id`, `description` (final list set by the repository's README; n8n adds keys between versions). **Any other top-level key is a finding**, because exports from a live instance carry `shared`, `homeProject`, `ownedBy`, `usedCredentials`, `sharedWithProjects`, `scopes`, `createdAt`, `updatedAt`, `triggerCount`, `isArchived`, `mockedNodes`, `staticData`, `pinData`, `meta`, and some carry project ids and **user e-mail addresses and names**. |
+| SC-STRUCT-TOP | Allow-list of top-level workflow keys: `name`, `nodes`, `connections`, `settings`, `tags`, `active`, `versionId`, `id`, `description`, and `pinData` only when it is absent, `null` or `{}` (see SC-PIN) (final list set by the repository's README; n8n adds keys between versions). **Any other top-level key is a finding**, because exports from a live instance carry `shared`, `homeProject`, `ownedBy`, `usedCredentials`, `sharedWithProjects`, `scopes`, `createdAt`, `updatedAt`, `triggerCount`, `isArchived`, `mockedNodes`, `staticData`, a non-empty `pinData`, `meta`, and some carry project ids and **user e-mail addresses and names**. |
 | SC-STRUCT-NODE | Allow-list of node keys: `id`, `name`, `type`, `typeVersion`, `position`, `parameters`, `credentials`, `disabled`, `notes`, `notesInFlow`, `webhookId`, `onError`, `retryOnFail`, `maxTries`, `waitBetweenTries`, `alwaysOutputData`, `executeOnce`, `continueOnFail`, `continueErrorOutput`, `color`. Any other key is a finding (review tier). |
 
 ### A3.2 Pinned data and run state

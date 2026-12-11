@@ -29,7 +29,7 @@ Root URL: https://docs.n8n.io/. Each docs page is available as Markdown by appen
 | Review | Slice | Sitemap URLs | What was done |
 |---|---|---|---|
 | /deploy | hosting, env vars, queue mode, CLI, Cloud | 148 | All 148 fetched. The CLI page was read by the reviewer in full; the other 147 were read by 25 sub-agents and mechanically checked (every page cited, every env var in the tables listed, about 12 facts spot-checked). Gaps: the Docker Compose page's embedded compose file was not captured; the docs do not say how Cloud handles `$env` |
-| /administer, /privacy-and-security, /n8n-community-license, root | licensing, enterprise, source control, RBAC | 73 | All 73 reviewed; none skipped. The pricing page and several /deploy pages were not fetched and are marked UNVERIFIED. Licence sentences quoted verbatim |
+| /administer, /privacy-and-security, /n8n-community-license, root | licensing, enterprise, source control, RBAC | 73 | All 73 reviewed; none skipped. The pricing page was read later by the `clo`; several /deploy pages were not fetched and are marked UNVERIFIED. Licence sentences quoted verbatim |
 | /build core | workflow JSON, flow logic, data model, expressions, Code node, export, packages | 114 of 147 (33 belong to the AI reviewer) | 56 read in full, 20 in part, 38 fetched but not read at the time of the review. The docs never specify the workflow JSON schema: the field list is SECONDARY |
 | AI parts of /build, /connect, /contribute, /changelog | AI nodes, public API, MCP, versioning | 141 | All fetched, not all read in depth. 204-row API endpoint table, 12-month breaking-changes table. Node pages for MCP nodes were in the /integrations slice |
 | /integrations | node catalogue, credentials, community nodes | 968 | All downloaded; 124 read in full, 89 partly; **755 are only listed by name and URL** (mostly per-app node, trigger and credential pages). Docs give node versions for about 195 nodes and the nodes removed in 3.0 but never print type strings or credential ids; those are SECONDARY and a few are UNRESOLVED |
@@ -45,7 +45,7 @@ Because the build review left the expression and data-transformation pages unrea
 - About 755 per-app node, trigger and credential pages under /integrations. Rule: read the node's page on demand (`node-type-cheatsheet.md`).
 - The 39 core-node pages that were read only in part. Same rule.
 - UI-only pages: keyboard shortcuts, favorite items, view-all-executions, view-executions-for-a-single-workflow, and section index pages.
-- The pricing page (https://n8n.io/pricing/), https://n8n.io/legal/, paid-plan terms. Per-plan feature matrices are UNVERIFIED.
+- n8n's Self-Hosted Enterprise Terms, Cloud Enterprise Terms, Acceptable Use Policy and AI Terms (https://n8n.io/legal/). The pricing page, the Self-Serve Terms and the Master Enterprise Terms were read by the `clo` on 2026-12-10 (`licensing-and-client-work.md`, "Sources"); the pricing page changes, so per-plan feature matrices beyond that read are UNVERIFIED.
 - The Docker Compose compose file, Cloud `$env` behaviour, the remote n8n CLI's own docs beyond what the export-and-import page says, the standalone OpenAPI file.
 - The real shape of exported workflow JSON from any particular version: no docs page gives it. A real export from the target repository is the only complete source.
 - Behaviour that needs a running instance (all runtime behaviour, import resolution, credential matching, webhook registration, publishing, queue mode).

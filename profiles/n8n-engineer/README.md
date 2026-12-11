@@ -116,7 +116,7 @@ If a profile's push or clone fails, it returns the card with the error and does 
 
 ## Models
 
-Intended model: `opus-5-5` (instance configuration, not recorded in the profile). The automation manager is intended to run `sonnet-5-5`.
+Intended model: `claude-opus-5-5` (instance configuration, not recorded in the profile). The automation manager is intended to run `claude-sonnet-5-5`.
 
 ## Quick Start
 

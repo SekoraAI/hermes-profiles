@@ -66,4 +66,4 @@ n8n's workflow history lives in the instance database, not in git. In a git-only
 
 ## Client repositories
 
-Not set up. No client build starts until Sean has written on the client's root card: (a) the repository and its host, (b) a separate service account on the client's side, one project, Developer, with an expiry no longer than the engagement, (c) where its token is kept (not a company `.env`), (d) that the clone is deleted when the card closes. Until then client work is "return to manager". `client-tenant-rule.md`.
+Not set up. No client build starts until Sean has written on the client's root card: (a) the repository and its host, (b) a separate service account on the client's side, one project, Developer, with an expiry no longer than the engagement, (c) where its token is kept (not a company `.env`), (d) that the clone is deleted when the card closes, (e) who merges on the client's repository (no agent does). Until then client work is "return to manager". `client-tenant-rule.md`.

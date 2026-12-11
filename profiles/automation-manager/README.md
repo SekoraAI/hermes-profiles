@@ -66,15 +66,15 @@ The manager reviews the real merge request, so it needs to read the repository. 
 
 | Item | Expected |
 |---|---|
-| Identity | A second GitLab service account, **Reporter** role on the one project (`<group>/<project>`), not in the group. Created by Sean |
-| Token | `read_api` scope only (no `write_repository`), expiry 90 days, in `~/.hermes/profiles/automation-manager/.env` as exactly one `GITLAB_TOKEN=` line, file mode 600. Same repo-local credential helper as the n8n engineer's setup |
+| Identity | The manager's own GitLab service account (Sean's decision), **Reporter** role, invited only to the one project (`<group>/<project>`), not to the group. Sean creates it together with the n8n engineer's Developer account |
+| Token | Scopes `read_api` and `read_repository` only (no write scope), expiry 90 days, in `~/.hermes/profiles/automation-manager/.env` as exactly one `GITLAB_TOKEN=` line, file mode 600. Same repo-local credential helper as the n8n engineer's setup |
 | Use | `git fetch` the pushed branch and `git show <sha>` for every commit in the range; read the MR, its approvals and the merge actor; re-run the scanner on the head commit and the range. Never the engineer's token |
 
-Verify: the manager's token can read the merge request and diff, and a push attempt with it (to a throwaway branch) is refused. If Sean prefers not to create a second account, the engineer instead records the full diff and the head SHA in its pyramid L3 and definition of done B2 is read as "verified against the engineer's recorded diff", which is weaker.
+Verify: the manager's token can read the merge request and diff, and a push attempt with it (to a throwaway branch) is refused. `read_api` cannot post merge request comments, so the manager records its review verdict in its pyramid and the card summary, not on GitLab.
 
 ## Models
 
-Intended model: `sonnet-5-5` (instance configuration, not recorded in the profile). The n8n engineer is intended to run `opus-5-5`: a Sonnet-class reviewer works from `review-points.md` and the commands in it, not from judging the JSON unaided.
+Intended model: `claude-sonnet-5-5` (instance configuration, not recorded in the profile). The n8n engineer is intended to run `claude-opus-5-5`: a Sonnet-class reviewer works from `review-points.md` and the commands in it, not from judging the JSON unaided.
 
 ## Output Format
 

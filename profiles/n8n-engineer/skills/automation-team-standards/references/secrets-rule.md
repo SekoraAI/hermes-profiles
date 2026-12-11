@@ -16,7 +16,7 @@ Every entry point that accepts calls from outside (a webhook, form, chat or MCP 
 
 ## What must not be committed even though it is not a password
 
-- **Pinned data, sample payloads, execution output, test fixtures** that came from a real system. They hold real names, emails, ids and sometimes tokens. Use invented placeholder data, clearly fake.
+- **Pinned data, sample payloads, execution output, test fixtures** that came from a real system. They hold real names, emails, ids and sometimes tokens. Use invented placeholder data, clearly fake. An empty `pinData` (absent, `null` or `{}`) is accepted; any non-empty `pinData` is a finding.
 - **Exports from a live system** without reading them first. Exports can include credential values, instance URLs and real data. If an export is the only source, strip it and report what was removed.
 - **Client data of any kind** in a Sekora repository or a card without the client's tenant (`client-tenant-rule.md`).
 - Local files: `.env`, key files, editor or tool state, downloaded exports. Check `git status` before every `git add`, and add files by explicit path.

@@ -18,7 +18,7 @@ Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hin
 ## Before any client work
 
 1. **Check the tenant.** If the request involves a client's systems or data and the card's tenant is not `client-<slug>`, stop. The manager does not create the specialist's card. A specialist returns the card. Nobody puts the data on the card to "see if it works".
-2. **Licensing first.** Before the first build for a client, the manager sends the question to `clo` (see `triage.md`): the work, the platform's licence terms for the client's use (for n8n: the Sustainable Use License and the Enterprise License, any community nodes, and the open questions in `n8n-workflow-engineering` `references/licensing-and-client-work.md`), the contract, any personal data. No client build starts without the answer on the root card.
+2. **Licensing first.** Before the first build for a client, the manager sends the question to `clo` (see `triage.md`): the work, the platform's licence terms for the client's use (for n8n: the Sustainable Use License and the Enterprise License, any community nodes, and the open questions in `n8n-workflow-engineering` `references/licensing-and-client-work.md`), the contract, any personal data. No client build starts without the answer on the root card. For n8n the answer is the `clo`'s determination plus n8n's written reply, or Sean's written decision to proceed without it.
 3. **High risk.** Client work is High risk in triage: `security-engineer` input is recorded before the card is sent, and a pass on the final diff before the verdict.
 4. **Access gate.** No client build starts until Sean has written on the client's root card: (a) the repository and its host; (b) a separate service account on the client's side, one project, Developer role, with an expiry no longer than the engagement; (c) where its token is kept (not a company `.env`: every profile on the shared Mac can read every `.env`, which would defeat the tenant boundary); (d) that the clone is deleted when the card closes; (e) who merges on the client's repository (no agent does). Until then client work is "return to manager".
 
@@ -26,9 +26,10 @@ Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hin
 
 | Rule | Meaning |
 |---|---|
-| **Client-owned infrastructure only** | The client's equipment, VPS or cloud account. Never a Sekora machine, account or instance |
-| **Sekora is the remote operator** | Sekora builds and operates the automation for the client, on the client's infrastructure |
-| **The client pays** | Hosting, and the keys for any AI services the automation calls. Sekora keys are never used |
+| **Client-owned infrastructure only** | The client's equipment, VPS or cloud account, held and paid for by the client. Never a Sekora machine, account or instance |
+| **Sekora is the remote operator** | Sekora builds, configures and maintains the automation and the n8n application on the client's infrastructure, through accounts the client grants and can revoke. Sekora does not host |
+| **The client pays** | Hosting, and the keys for any AI services the automation calls, contracted and paid by the client directly with the provider. Sekora does not front, mark up, resell or invoice hosting, n8n plans or AI usage. Sekora keys are never used |
+| **The client is the licensee** | n8n is pulled from n8n's own distribution onto the client's infrastructure under n8n's license terms. The client holds any n8n license key. Sekora supplies no copy, image, fork or modified build of n8n |
 | **Git-only stays git-only** | A specialist that works git-only (such as the n8n engineer) builds in a repository and does not log in to the client's systems or instance. Any access arrangement to client systems is Sean's decision, written on the client's root card |
 
 If a request would run client automation on a Sekora machine or with a Sekora key, the manager does not accept it; it goes to `cto`.
@@ -48,6 +49,7 @@ Where a client's build lives is decided per client by Sean and written on the cl
 - [ ] Card tenant is `client-<slug>`, and matches the data classes in the intake
 - [ ] The profile's `org-workflow` copy contains the client rule (1.6.0 or later)
 - [ ] `clo` answered the first-build licensing question (root card)
+- [ ] n8n license: client is the licensee, contracts providers directly; n8n's written reply or Sean's decision, and dated license copies, on the root card
 - [ ] `security-engineer` input recorded
 - [ ] Access gate written on the root card (repository, separate account, token location, clone deletion, who merges)
 - [ ] Target is the client's own infrastructure; client pays hosting and AI keys

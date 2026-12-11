@@ -19,7 +19,7 @@ A name never contains a secret, a client's personal data or a client's real comp
 
 `<type>/<card-id>-<short-slug>` where type is `feat`, `fix`, `docs`, `chore` or `refactor`.
 
-Example: `feat/t_ab12cd34-daily-lead-summary`
+Example: `feat/t_<card-id>-daily-lead-summary`
 
 One card, one branch, one merge request. Start from a fresh copy of the default branch.
 
@@ -33,7 +33,7 @@ feat(daily-lead-summary): add failure alert to Sean
 The card requires an alert when the morning send fails. The alert
 uses the shared alert credential and runs on the error path only.
 
-Card: t_ab12cd34
+Card: t_<card-id>
 ```
 
 - Types: `feat` (new behaviour), `fix` (wrong behaviour corrected), `docs`, `chore` (tooling, housekeeping), `refactor` (no behaviour change).
@@ -94,7 +94,7 @@ Where the repository keeps a changelog, add one entry per merge request, newest 
 ```
 ## [1.2.0] - 2026-12-10
 ### Added
-- Failure alert to Sean when the morning send fails (card t_ab12cd34).
+- Failure alert to Sean when the morning send fails (card t_<card-id>).
 ### Changed
 - Send time is read from LEAD_SUMMARY_HOUR instead of fixed.
 ### Fixed
