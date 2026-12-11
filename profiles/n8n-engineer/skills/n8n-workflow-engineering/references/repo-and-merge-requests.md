@@ -29,7 +29,7 @@ The enforcement is server-side GitLab. The profile's instructions are the second
 
 1. `git -C ~/git/n8n-workflows fetch`; check out a fresh branch from `main` (`naming-versioning.md`).
 2. **Read the repository's README, AGENTS and CONTRIBUTING (if present) and follow them.** Do not assume the layout, naming, export format or process. The layout of the n8n-workflows repository is not assumed anywhere in this skill. They decide where workflow files go, what the canonical export form is, how files are validated and what an MR must contain.
-3. If README and AGENTS are absent or silent on something the card needs, ask the manager (return the card with `needs` listing the missing items). Do not invent a layout.
+3. If README and AGENTS are absent or silent on something the card needs, return the card to the manager with `needs` listing the missing items. Do not invent a layout.
 4. Say in the pyramid which files you read.
 5. Run `git status`. Check `.gitignore` covers `.env`, exports and local state. If the repository has `.gitlab-ci.yml`, read it (it is code that runs with the project's variables).
 

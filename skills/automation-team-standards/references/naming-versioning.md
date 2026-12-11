@@ -1,6 +1,6 @@
 # Naming and Versioning
 
-**The repository's own conventions come first.** Read its README, AGENTS and CONTRIBUTING. Use the defaults below only where the repository is silent, and do not invent a directory layout: where files go is the repository's decision. If the repository says nothing about where a new file belongs, ask the manager before creating it.
+**The repository's own conventions come first.** Read its README, AGENTS and CONTRIBUTING. Use the defaults below only where the repository is silent, and do not invent a directory layout: where files go is the repository's decision. If the repository says nothing about where a new file belongs, return the card to the manager with the question in `needs` before creating it.
 
 ## Names
 
@@ -10,7 +10,7 @@
 | Automation or workflow name (the display name) | `<Domain>: <what it does>`, sentence case, no version or date in the name | `Leads: send daily summary` |
 | Name of a helper or sub-automation | Same pattern with the word `Helper` or the caller named after the domain | `Leads: format summary (helper)` |
 | Step or node names inside an automation | Verb and object, in plain words, unique inside the automation | `Fetch new leads`, `Notify Sean on failure` |
-| Credentials | Named for the system and the purpose, never the person or the value | `crm-read`, `mail-send-alerts` |
+| Credentials | Named for the system and the purpose, never the person, the value, a client or an instance (credential names, node names and tags also appear in exports; the platform scanner checks them) | `crm-read`, `mail-send-alerts` |
 | Environment variables, parameters | The repository's convention; otherwise `UPPER_SNAKE_CASE` | `LEAD_SUMMARY_HOUR` |
 
 A name never contains a secret, a client's personal data or a client's real company name unless the repository is that client's.
@@ -83,7 +83,7 @@ Version each automation, or each package where the repository ships packages, wi
 | **MINOR** | New capability that keeps existing callers working: new optional input, new output field, a new step that adds behaviour |
 | **PATCH** | Fix or internal change with the same inputs and outputs |
 
-- Record the version where the repository records it (a field, a file, a tag). If it has no convention and a version is useful, propose one in the merge request description rather than inventing a layout.
+- Record the version where the repository records it (a field, a file, a tag). If it has no convention and a version is useful, propose one in the merge request description rather than inventing a layout. For n8n, where versions live and how to keep auto-changing export fields (`versionId`, timestamps) out of diffs is in `n8n-workflow-engineering` `references/workflow-json-format.md`.
 - The version bump size is a decision in the card. If it is not, the specialist proposes and the manager confirms in review.
 - A change that touches more than one automation bumps each one by its own change.
 

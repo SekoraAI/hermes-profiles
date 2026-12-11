@@ -4,6 +4,7 @@ skills:
     - org-workflow
     - artifact-pyramids
     - automation-team-standards
+    - n8n-workflow-engineering
 org:
   division: "Technology"
   team: "Automation"
@@ -11,6 +12,7 @@ org:
   reports_to: cto
   tagline: "automation standards, intake, review"
   works_with:
-    - security-engineer
+    - to: security-engineer
+      note: "secrets, exposure"
     - to: clo
       note: "licensing, client work"

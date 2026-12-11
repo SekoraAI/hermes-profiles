@@ -562,7 +562,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | cto | Technology | CEO | cfo, chief-of-staff, clo, coo, cpo |
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
-| automation-manager | Technology · Automation (lead) | CTO | security-engineer, clo (licensing, client work) |
+| automation-manager | Technology · Automation (lead) | CTO | security-engineer (secrets, exposure), clo (licensing, client work) |
 | n8n-engineer | Technology · Automation | automation-manager |  |
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
 | data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
@@ -578,7 +578,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | site-reliability-engineer | Technology · Platform & Reliability | CTO | technical-architect, implementation-planner, product-manager, data-architect, researcher, coo, customer-success-manager, debugger, platform-engineer |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager, platform-engineer, reviewer |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager (secrets, exposure), platform-engineer, reviewer |
 
 <!-- END GENERATED: roster -->
 

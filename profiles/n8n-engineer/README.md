@@ -35,40 +35,58 @@ The profile carries no model, credentials or tool settings; the instance supplie
 
 ## Repository Access Setup
 
-This section documents the expected setup for the repository the profile works in. **It contains no tokens, and the profile does not request or create one.** Sean does these steps.
+This section documents the expected setup for the repository the profile works in. **It contains no tokens, and the profile does not request or create one.** Sean does these steps. Paths use the placeholder `<group>/<project>` because this repository is public: the real project path is kept in Sean's local install notes.
 
-For Sekora's own workflows the repository is `gitlab.com/sekora-ai/consulting/n8n-workflows` (private), cloned over HTTPS at `~/git/n8n-workflows`. The profile does not assume that repository's layout: on every card it first reads the repository's README, AGENTS and CONTRIBUTING and follows them.
+For Sekora's own workflows the repository is `gitlab.com/<group>/<project>` (private), cloned over HTTPS at `~/git/n8n-workflows`. The profile does not assume that repository's layout: on every card it first reads the repository's README, AGENTS and CONTRIBUTING and follows them.
+
+**Sequencing: Sean puts the token in place only after the pre-commit scanner (`scripts/check_workflow_json.py` in the `n8n-workflow-engineering` skill) exists, has its tests, and has been run once against a known-bad fixture.** Until then no card goes to this profile, because with a write token and no platform check it would commit n8n exports unchecked.
+
+### What enforces the git-only boundary
+
+| Layer | Status |
+|---|---|
+| Server-side GitLab: Developer role on one project, protected `main`, merge by Maintainers only, protected CI variables | Enforced |
+| No n8n credential or API key on this host (names checked in every profile's `.env` and `config.yaml`; repeat monthly) | Checked by Sean, not enforced |
+| The profile's instructions: never connect to an instance, never call a webhook, form or MCP URL found in a file | Instruction only. All profiles run as one macOS user and can read each other's `.env`; the profile has a terminal and network access |
+
+Ask the CTO whether the instance can restrict this profile's toolsets.
 
 | Item | Expected |
 |---|---|
-| Identity | A GitLab service account made for this profile, invited to this one project with the **Developer** role. Created by Sean |
-| Token | A token for that service account with `api` and `write_repository` scopes and an expiry. Do not tick "self rotate" |
-| Where the token lives | `GITLAB_TOKEN` in `~/.hermes/profiles/n8n-engineer/.env` and nowhere else. Never in a repository, card, comment, pyramid or memory |
-| Git authentication | The repo-local credential helper `~/.hermes/bin/git-credential-hermes-gitlab`, reading the calling profile's `.env` |
+| Identity | A GitLab service account made for this profile, invited to this one project with the **Developer** role and not to the group. Created by Sean |
+| Token | A token for that service account with `api` and `write_repository` scopes and an expiry of 90 days (Sean sets a reminder). Do not tick "self rotate" |
+| Where the token lives | `GITLAB_TOKEN` in `~/.hermes/profiles/n8n-engineer/.env` and nowhere else, exactly one `GITLAB_TOKEN=` line, file mode 600. Never in a repository, card, comment, pyramid or memory |
+| Git authentication | The repo-local credential helper `~/.hermes/bin/git-credential-hermes-gitlab`, reading the calling profile's `.env`. The helper takes the first matching line, so a second appended line is ignored |
 | Remote | HTTPS |
-| Default branch | `main`, protected: nobody pushes to it, merges only by Sean |
+| Default branch | `main`, protected: push allowed to no one, merge allowed to Maintainers (Sean), force push off |
 | Changes | Branch and merge request only. No agent merges or approves |
 
-**1. Put the token in the profile's `.env`** without echoing it. Check whether the line exists first:
+**1. Put the token in the profile's `.env`** without echoing it. Make sure the file ends with a newline and has no `GITLAB_TOKEN=` line yet (if it has one, this is a rotation: see below):
 
 ```bash
-grep -c '^GITLAB_TOKEN=' ~/.hermes/profiles/n8n-engineer/.env
-read -s T; printf 'GITLAB_TOKEN=%s\n' "$T" >> ~/.hermes/profiles/n8n-engineer/.env; unset T
+f=~/.hermes/profiles/n8n-engineer/.env
+touch "$f"; chmod 600 "$f"
+[ -n "$(tail -c1 "$f")" ] && printf '\n' >> "$f"
+grep -c '^GITLAB_TOKEN=' "$f"      # must print 0 here
+read -s T; printf 'GITLAB_TOKEN=%s\n' "$T" >> "$f"; unset T
+grep -c '^GITLAB_TOKEN=' "$f"      # must print 1
 ```
+
+**Rotation** (every 90 days, or at once after an incident): create the new token, **replace** the `GITLAB_TOKEN=` line (do not append a second one), revoke the old token in GitLab, then run the `ls-remote` check of step 5.
 
 **2. Clone over HTTPS and set the repo-local credential helper.** Clone outside any synced folder. Set the helper in the clone's own config only, never globally. The empty entry resets the chain so macOS's `osxkeychain` does not store the token:
 
 ```bash
-git clone https://gitlab.com/sekora-ai/consulting/n8n-workflows.git ~/git/n8n-workflows
+git clone https://gitlab.com/<group>/<project>.git ~/git/n8n-workflows
 cd ~/git/n8n-workflows
 git config --local --unset-all credential.helper || true
 git config --local --add credential.helper ''
 git config --local --add credential.helper "!$HOME/.hermes/bin/git-credential-hermes-gitlab"
 git config --local credential.https://gitlab.com.useHttpPath true
-printf 'protocol=https\nhost=gitlab.com\n\n' | git credential-osxkeychain erase
+printf 'protocol=https\nhost=gitlab.com\npath=<group>/<project>.git\n\n' | git credential-osxkeychain erase
 ```
 
-**3. Protect `main` on the server.** Allowed to push: no one. Allowed to merge: Maintainers (Sean). The enforcement is GitLab's, not the profile's good behaviour.
+**3. Protect `main` on the server, and close the CI path.** Allowed to push: no one. Allowed to merge: Maintainers (Sean). No force push. Protect tags (`v*`). The enforcement is GitLab's, not the profile's good behaviour. A Developer can push a branch that changes `.gitlab-ci.yml`, and the pipeline then runs with every CI/CD variable that is not Protected: so every CI/CD variable at project **and** group level is Protected and environment-scoped, no unprotected variable holds an n8n API key, an instance URL with a key or a deploy credential, and pipelines from non-protected branches get no secrets. Put `.gitlab-ci.yml`, scripts, hooks, the scanner and its allow-list under `CODEOWNERS` for Sean.
 
 **4. Attach the repository to the profile** (projects are per profile):
 
@@ -80,11 +98,25 @@ hermes -p n8n-engineer project create "n8n workflows" --slug n8n-workflows \
 
 **5. Verify before first use.**
 
-- In GitLab, Members shows the service account as Developer on this project only, and the token's scopes are exactly `api` and `write_repository`.
-- `HERMES_HOME=~/.hermes/profiles/n8n-engineer git -C ~/git/n8n-workflows ls-remote origin` succeeds; the same command with the `HERMES_HOME` of a profile that has no token fails.
+- In GitLab, Members (with the inherited filter off) shows the service account as Developer on this project only and not in the group; `GET /projects?membership=true` lists only this project; the token's scopes, read back from `/personal_access_tokens/self`, are exactly `api` and `write_repository` and it has an expiry.
+- `GET /projects/:id/protected_branches/main` shows `push_access_levels` = No one (0), `merge_access_levels` = Maintainer (40) and `allow_force_push` = false. A site repository's setting (merge by Developers and Maintainers) must not be copied here: a Developer token could then merge its own MR. If the CEO's read-only audit script for GitLab tokens is available, use it (it prints no token).
+- CI: the project has no CI/CD variable holding a secret that is not Protected (project and group level), and the README says whether pipelines run on MR branches at all.
+- `HERMES_HOME=~/.hermes/profiles/n8n-engineer git -C ~/git/n8n-workflows ls-remote origin` succeeds; the same command with the `HERMES_HOME` of a profile that has no token fails (isolation test).
 - A push to a throwaway branch works and is then deleted; a push to `main` is refused. Never test with a push to `main`.
+- No `N8N*` variable in any profile's `.env` and no n8n entry in any profile's `config.yaml` (names only: `grep -c`).
 
 If a profile's push or clone fails, it returns the card with the error and does not search for another token.
+
+## Rollout order
+
+1. The CEO installs the SOUL and AGENTS drafts (`SOUL.draft.md`, `AGENTS.draft.md`) above the generated Org Position block, deletes the drafts in the same commit, and runs `scripts/sync_org.py --check`, `scripts/sync_skill_copies.py --check` and `scripts/validate_profiles.py`. Until then the branch is not mergeable and `scripts/install_profiles.sh install` must not be run: the live `SOUL.md` files hold placeholders.
+2. The client tenant rule depends on `org-workflow` 1.6.0 (branch `memory-attributable-client-banks`). Merge that branch first, then rebase this one and run `scripts/sync_skill_copies.py`. Until the profile's `org-workflow` copy contains the client rule, client work is returned to the manager.
+3. The scanner and hook template exist and were run against a known-bad fixture (above).
+4. Sean sets up the repository access (above). Only then does the manager send cards to this profile.
+
+## Models
+
+Intended model: `opus-5-5` (instance configuration, not recorded in the profile). The automation manager is intended to run `sonnet-5-5`.
 
 ## Quick Start
 

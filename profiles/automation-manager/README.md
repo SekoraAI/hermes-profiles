@@ -24,6 +24,8 @@ scripts/install_profiles.sh check --only automation-manager
 
 The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards, so run it on a strong model (see "Managers" in `INSTALL.md`; the n8n engineer's cards depend on its intake being right).
 
+**Do not install before the CEO has installed the SOUL and AGENTS drafts** (`SOUL.draft.md`, `AGENTS.draft.md`) above the generated Org Position block and deleted the drafts: until then the live `SOUL.md` is a placeholder, and a manager that can create cards would run with no principles and no output contract. The full rollout order is in the n8n engineer's README.
+
 ## Quick Start
 
 Send the profile a card, or a request that names the outcome:
@@ -56,6 +58,23 @@ More platform specialists will join under the manager. The standards stay the sa
 | `org-workflow` | How work is taken, handed on and reported in the org (the manager loop) |
 | `artifact-pyramids` | Progressive disclosure output format |
 | `automation-team-standards` | The team's standards: intake checklist, triage, definition of done, merge request review checklist, secrets rule, naming and versioning, repository access, client tenant rule |
+| `n8n-workflow-engineering` | Used on review only: `references/review-points.md` is the n8n half of checklist row 13, with the offline commands to re-run. A platform skill for a future specialist is added the same way |
+
+## Repository Access Setup (read-only, for review)
+
+The manager reviews the real merge request, so it needs to read the repository. Sean does these steps; this section contains no tokens.
+
+| Item | Expected |
+|---|---|
+| Identity | A second GitLab service account, **Reporter** role on the one project (`<group>/<project>`), not in the group. Created by Sean |
+| Token | `read_api` scope only (no `write_repository`), expiry 90 days, in `~/.hermes/profiles/automation-manager/.env` as exactly one `GITLAB_TOKEN=` line, file mode 600. Same repo-local credential helper as the n8n engineer's setup |
+| Use | `git fetch` the pushed branch and `git show <sha>` for every commit in the range; read the MR, its approvals and the merge actor; re-run the scanner on the head commit and the range. Never the engineer's token |
+
+Verify: the manager's token can read the merge request and diff, and a push attempt with it (to a throwaway branch) is refused. If Sean prefers not to create a second account, the engineer instead records the full diff and the head SHA in its pyramid L3 and definition of done B2 is read as "verified against the engineer's recorded diff", which is weaker.
+
+## Models
+
+Intended model: `sonnet-5-5` (instance configuration, not recorded in the profile). The n8n engineer is intended to run `opus-5-5`: a Sonnet-class reviewer works from `review-points.md` and the commands in it, not from judging the JSON unaided.
 
 ## Output Format
 

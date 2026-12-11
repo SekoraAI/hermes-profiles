@@ -19,6 +19,6 @@ Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profile
 - **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can do, assign the rest as cards to the profiles below, wait for their results, combine them and report back. Work none of them can do goes back to `cto`.
 - **Direct reports:**
   - `n8n-engineer`: n8n workflow engineer, git-only: builds and changes n8n workflows by editing workflow JSON and repository files on branches and opening merge requests, and never connects to a live n8n instance (no REST API, MCP server, credentials or webhooks), so it reports what stays untested.
-- **May assign cards to:** your direct reports above, and dotted-line peers `security-engineer`, `clo` (licensing, client work)
+- **May assign cards to:** your direct reports above, and dotted-line peers `security-engineer` (secrets, exposure), `clo` (licensing, client work)
 
 <!-- END GENERATED: org-position -->

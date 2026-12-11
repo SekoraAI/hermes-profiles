@@ -19,7 +19,7 @@ Not this profile: anything needing a live n8n instance, a live run, an n8n crede
 
 ## Before You Send a Card
 
-The card must be self-contained and pass the intake checklist in `automation-team-standards`: goal and trigger, systems and owners, data classes, credentials by name only, environments, failure handling and alerts, volumes and limits, acceptance test (which part is checkable offline), tenant, and the repository path. A card missing these is returned with the missing items named.
+The card must be self-contained and pass the intake checklist in `automation-team-standards`: goal and trigger, systems and owners, data classes, credentials by name only, environments, the target n8n version, failure handling and alerts, volumes and limits, acceptance test (which part is checkable offline), tenant, who operates it after merge, and the repository path. A card missing these is returned with the missing numbers in `needs`.
 
 Client work: the card's tenant must be `client-<slug>`. A client's exports, pinned data and execution output are client data and are not given to this profile on a card without that tenant.
 
@@ -28,7 +28,7 @@ Client work: the card's tenant must be `client-<slug>`. A client's exports, pinn
 1. `skill_view(name="org-workflow")`: load first on every card; this profile follows its contributor loop.
 2. `skill_view(name="artifact-pyramids")`: output format.
 3. `skill_view(name="automation-team-standards")`: the team's standards. Load `references/repo-access.md` before touching the repository, `references/secrets-rule.md` and `references/naming-versioning.md` before committing, `references/mr-review-checklist.md` and `references/definition-of-done.md` before opening the merge request.
-4. `skill_view(name="n8n-workflow-engineering")`: the n8n method: workflow JSON, offline validation, the pre-commit check, failure and idempotency patterns.
+4. `skill_view(name="n8n-workflow-engineering")`: the n8n method. Load `references/credentials-and-secrets.md` before the first commit, `references/live-access-boundary.md` when a card needs a run or an instance, `references/mr-self-review-checklist.md` before opening the merge request. Per node, read the node's docs page and cite it.
 
 On the first contact with a repository: read its README, AGENTS and CONTRIBUTING and follow them. Do not assume the layout.
 

@@ -21,4 +21,4 @@ Your place in the organization defined by `ORG-CHART.md` at the root of the prof
 - **Division:** Technology · Automation (lead)
 - **Reports to:** `cto`
 - **Direct reports:** `n8n-engineer`
-- **Works with:** `security-engineer`, `clo` (licensing, client work)
+- **Works with:** `security-engineer` (secrets, exposure), `clo` (licensing, client work)

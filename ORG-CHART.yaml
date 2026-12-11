@@ -976,6 +976,7 @@ profiles:
     - n8n-engineer
     works_with:
     - profile: security-engineer
+      note: secrets, exposure
     - profile: clo
       note: licensing, client work
     may_assign_to:
@@ -1319,6 +1320,7 @@ profiles:
       - sends: threat model
     - profile: clo
     - profile: automation-manager
+      note: secrets, exposure
     - profile: platform-engineer
     - profile: reviewer
       handoffs:

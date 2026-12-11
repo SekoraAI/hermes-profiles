@@ -177,7 +177,7 @@ None is documented field by field. Identify which one the repository uses before
 | Editor download or copy-paste | A person | Not documented. The docs example shows `name, nodes, pinData, connections` |
 | n8n package (`.n8np`, Preview) | n8n CLI or API | A tar with `manifest.json` first; `workflow.json` content not shown in the docs: UNVERIFIED |
 
-Obtain one real export from the repository (or ask the manager for a sanitised one on the card) and diff it against this file before fixing a normalizer. Several field mappings above are SECONDARY or inferred.
+Obtain one real export from the repository (or return the card asking the manager for a sanitised one) and diff it against this file before fixing a normalizer. Several field mappings above are SECONDARY or inferred.
 
 ## Offline validation of the JSON
 

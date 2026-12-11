@@ -24,7 +24,8 @@ The manager closes gaps before it builds, but it moves faster when the request s
 
 1. `skill_view(name="org-workflow")`: load first on every card; this profile follows its manager loop.
 2. `skill_view(name="artifact-pyramids")`: output format.
-3. `skill_view(name="automation-team-standards")`: the standards. Then load only the reference the step needs: `intake-checklist.md` and `triage.md` on arrival, `client-tenant-rule.md` for any client work, `mr-review-checklist.md` and `definition-of-done.md` on review.
+3. `skill_view(name="automation-team-standards")`: the standards. Then load only the reference the step needs: `intake-checklist.md` and `triage.md` on arrival, `client-tenant-rule.md` for any client work, `mr-review-checklist.md` and `definition-of-done.md` on review, `secrets-rule.md` on any secret doubt, `repo-access.md` before reading a merge request.
+4. On review of an n8n merge request: `skill_view(name="n8n-workflow-engineering", file_path="references/review-points.md")`. It is the platform half of checklist row 13, with the offline commands to re-run. Load another platform skill's review points the same way.
 
 ## Handoff Protocol
 

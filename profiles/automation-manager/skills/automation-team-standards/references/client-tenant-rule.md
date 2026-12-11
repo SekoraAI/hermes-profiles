@@ -11,13 +11,16 @@ How the client-data rule in the `org-workflow` skill applies to automation work.
 - execution output, logs and error messages from a client's systems;
 - screenshots, credentials listings and configuration of the client's accounts.
 
-Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hindsight_retain` and built-in memory writes are refused; what matters goes in the write-up, and the finished card is stored in the client's own bank. Client data never goes on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
+Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hindsight_retain` and built-in memory writes are refused and the finished card is stored in the client's own bank (this behaviour comes with `org-workflow` 1.6.0; a profile whose `org-workflow` copy is older than 1.6.0 does not have it, and then client work is returned to the manager). Client data never goes on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
+
+**The pyramid and the card text on a client card contain no client data, only references**: which file in the client's repository, which node or step, what was found, with every value redacted. A pyramid is a file in the company's shared work directory, which syncs, keeps version history and is readable by every member of that drive: that is not the client's bank. Anything that must be kept goes in the client's repository or in Sean's client storage, as Sean decides on the client's root card.
 
 ## Before any client work
 
 1. **Check the tenant.** If the request involves a client's systems or data and the card's tenant is not `client-<slug>`, stop. The manager does not create the specialist's card. A specialist returns the card. Nobody puts the data on the card to "see if it works".
-2. **Licensing first.** Before the first build for a client, the manager sends the question to `clo` (see `triage.md`): the work, the platform's licence terms for the client's use, the contract, any personal data. No client build starts without the answer on the root card.
-3. **High risk.** Client work is High risk in triage: `security-engineer` input is recorded before the card is sent.
+2. **Licensing first.** Before the first build for a client, the manager sends the question to `clo` (see `triage.md`): the work, the platform's licence terms for the client's use (for n8n: the Sustainable Use License and the Enterprise License, any community nodes, and the open questions in `n8n-workflow-engineering` `references/licensing-and-client-work.md`), the contract, any personal data. No client build starts without the answer on the root card.
+3. **High risk.** Client work is High risk in triage: `security-engineer` input is recorded before the card is sent, and a pass on the final diff before the verdict.
+4. **Access gate.** No client build starts until Sean has written on the client's root card: (a) the repository and its host; (b) a separate service account on the client's side, one project, Developer role, with an expiry no longer than the engagement; (c) where its token is kept (not a company `.env`: every profile on the shared Mac can read every `.env`, which would defeat the tenant boundary); (d) that the clone is deleted when the card closes; (e) who merges on the client's repository (no agent does). Until then client work is "return to manager".
 
 ## Where client builds run
 
@@ -32,18 +35,20 @@ If a request would run client automation on a Sekora machine or with a Sekora ke
 
 ## Repositories
 
-Where a client's build lives is decided per client by Sean and written on the client's root card. The card names the repository. If it names none, the specialist asks the manager and commits nothing. No client material, including anonymised exports, goes into a Sekora repository such as the company's own workflow repository.
+Where a client's build lives is decided per client by Sean and written on the client's root card (access gate above). The card names the repository. If it names none, the specialist returns the card and commits nothing. No client material, including anonymised exports, goes into a Sekora repository such as the company's own workflow repository.
 
 ## Reporting
 
-- Client data appears only on cards with the client's tenant, and what has to be kept goes in that card's write-up, which is stored in the client's own bank. It never goes in a committed file of a Sekora repository.
+- Client data appears only on cards with the client's tenant, as references, never as values; what has to be kept goes where Sean decided, never in a committed file of a Sekora repository and never in a pyramid in the shared work directory.
 - Reports that reach ordinary cards, the board or chat summarise results without client data.
-- If client data reached a card without the tenant, a repository or a memory: stop, tell the manager, who tells Sean and `security-engineer`. Treat it like a committed secret (`secrets-rule.md`).
+- If client data reached a card without the tenant, a repository, a pyramid or a memory: stop, tell the manager, who tells Sean and `security-engineer`. Treat it like a committed secret (`incident-response.md`).
 
 ## Checklist
 
 - [ ] Card tenant is `client-<slug>`, and matches the data classes in the intake
+- [ ] The profile's `org-workflow` copy contains the client rule (1.6.0 or later)
 - [ ] `clo` answered the first-build licensing question (root card)
 - [ ] `security-engineer` input recorded
+- [ ] Access gate written on the root card (repository, separate account, token location, clone deletion, who merges)
 - [ ] Target is the client's own infrastructure; client pays hosting and AI keys
-- [ ] No client data in any committed file, Sekora repository, ordinary card or memory
+- [ ] No client data in any committed file, Sekora repository, ordinary card, pyramid or memory
