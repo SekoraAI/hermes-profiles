@@ -28,3 +28,12 @@ If you are the `reviewer`, `security-engineer` or `cto` on a card with a PR, loa
 - End by posting through the skill's helper (a formal review plus the `agent-review/<role>` check). If the head has moved, re-review the new head instead of posting on the old one.
 - The review body is public, and so is the check run: the verdict, the sha and the findings in plain words. No local paths, card ids, user names, client data or secrets in anything posted to GitHub; your pyramid path and card id go only in the Kanban handoff.
 - Complete with `metadata.pr_url` and `metadata.head_sha` (the sha you posted on), and the review and check-run URLs in your pyramid.
+
+## Docs-only fast path
+
+When **every** file the PR changes is exactly one of the top-level paths `README.md`, `LICENSE`, `CONTRIBUTING.md` or `INSTALL.md`, the `security-engineer` and the `cto` may post their check as `success` with the summary "not required: docs-only", without a review (`github-pr-review --docs-only`). Its limits:
+
+- **The reviewer always reviews.** The fast path is never available to the `reviewer` role.
+- **The helper decides, not the caller.** It fetches the PR's changed-file list from GitHub itself (all pages) and accepts no file list, flag or variable that asserts docs-only.
+- **Exact paths only.** Nested (`docs/README.md`), differently cased (`readme.md`) or suffixed (`README.md.bak`) paths, any rename or copy (in either direction), an empty file list, a list that cannot be read completely, or a head that moved while it was read: all refused, nothing posted. A refusal means the role reviews the PR as usual.
+- The manager still creates all three review cards; the fast path only shortens the security and CTO cards. The check is tied to the head sha like any other: a new push needs fresh cards.

@@ -6,6 +6,12 @@ named agent-review/<role> on the same sha. With --start it posts only an in_prog
 check run; the final post then completes that run (PATCH) instead of adding a second
 one. Python 3 standard library only; the JWT is signed with `openssl dgst`.
 
+With --docs-only (roles security and cto only) it posts no review: it fetches the PR's
+changed-file list itself, and only when every changed file is one of the top-level paths
+README.md, LICENSE, CONTRIBUTING.md or INSTALL.md (exact match, no rename or copy) does it
+post a success check run with the summary "not required: docs-only". The flag only asks
+for the fast path; the helper decides, and refuses with nothing posted otherwise.
+
 Nothing about Kanban goes to GitHub: no card id, no pyramid path. The check-run summary
 is only the verdict, the reviewed sha and the review URL.
 
@@ -13,6 +19,7 @@ Usage:
   github-pr-review --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
                    --body-file <md>
   github-pr-review --start --repo OWNER/REPO --pr N --sha <40-hex>
+  github-pr-review --docs-only --repo OWNER/REPO --pr N --sha <40-hex>
 
 Credentials (the calling profile's own, never another profile's):
   $HERMES_HOME/github-app.pem            the App's private key
@@ -24,15 +31,18 @@ Credentials (the calling profile's own, never another profile's):
   a non-https value is accepted only for 127.0.0.1 / localhost.
 
 Stdout: the review URL, the check-run URL and the conclusion, one per line
-(--start: the check-run URL and "in_progress"). Nothing else; tokens, the JWT and the
+(--start: the check-run URL and "in_progress"; --docs-only: the check-run URL and
+"success"). Nothing else; tokens, the JWT and the
 key are never printed.
 
 Exit codes:
   0 success
   2 usage or configuration error
-  3 refused: PR not open, head moved, or malformed sha
+  3 refused: PR not open, head moved, malformed sha, or (--docs-only) role reviewer,
+    no changed files, or a changed file outside the docs-only paths
   4 refused: review-body hygiene (secret markers, local paths, card ids, user name)
-  5 GitHub API or network error
+  5 GitHub API or network error (with --docs-only: also a changed-file list that cannot
+    be read completely and unambiguously)
 """
 
 import argparse
@@ -53,6 +63,12 @@ EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API = 0, 2, 3, 4, 5
 ROLES = ("reviewer", "security", "cto")
 DEFAULT_API = "https://api.github.com"
 PROG = "github-pr-review"
+# The docs-only fast path: exact top-level paths, case-sensitive. Never the reviewer.
+DOCS_ONLY_PATHS = frozenset(("README.md", "LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
+DOCS_ONLY_ROLES = ("security", "cto")
+DOCS_ONLY_SUMMARY = "not required: docs-only"
+FILES_PER_PAGE = 100
+FILES_MAX = 3000  # GitHub lists at most 3000 files of a PR; at that size the list may be cut
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -96,7 +112,12 @@ class UsageParser(argparse.ArgumentParser):
 
 def parse_args(argv):
     p = UsageParser(prog=PROG, description="Post a PR review and an agent-review/<role> check run.")
-    p.add_argument("--start", action="store_true", help="post only an in_progress check run")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--start", action="store_true", help="post only an in_progress check run")
+    mode.add_argument("--docs-only", action="store_true",
+                      help="security/cto only: post a success check without a review if the helper "
+                           "verifies that every changed file is a top-level README.md, LICENSE, "
+                           "CONTRIBUTING.md or INSTALL.md")
     p.add_argument("--repo", required=True, help="OWNER/REPO")
     p.add_argument("--pr", required=True, type=int, help="pull request number")
     p.add_argument("--sha", required=True, help="the full 40-hex head sha that was reviewed")
@@ -109,11 +130,12 @@ def parse_args(argv):
         raise Fail(EXIT_USAGE, "--repo must be OWNER/REPO")
     if a.pr <= 0:
         raise Fail(EXIT_USAGE, "--pr must be a positive number")
-    if a.start:
+    if a.start or a.docs_only:
         extra = [f for f, v in (("--verdict", a.verdict), ("--approve", a.approve),
                                 ("--body-file", a.body_file)) if v]
         if extra:
-            raise Fail(EXIT_USAGE, "--start takes only --repo, --pr and --sha; got " + ", ".join(extra))
+            mode = "--start" if a.start else "--docs-only"
+            raise Fail(EXIT_USAGE, f"{mode} takes only --repo, --pr and --sha; got " + ", ".join(extra))
     else:
         missing = [f for f, v in (("--verdict", a.verdict), ("--body-file", a.body_file)) if not v]
         if missing:
@@ -301,13 +323,77 @@ def mint_token(cfg):
 
 
 def check_pr(cfg, token, repo, pr, sha):
+    """Refuse unless the PR is open with head sha; return the PR object."""
     res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}", token, "reading the pull request")
+    if not isinstance(res, dict):
+        raise Fail(EXIT_API, "reading the pull request failed: unexpected response")
     state = res.get("state")
-    head = (res.get("head") or {}).get("sha", "")
+    head = str((res.get("head") or {}).get("sha", ""))
     if state != "open":
         raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is {state or 'not open'}, not open; nothing posted")
     if head.lower() != sha:
         raise Fail(EXIT_REFUSED, f"refused: PR #{pr} head moved to {head}; re-review that sha instead; nothing posted")
+    return res
+
+
+def list_pr_files(cfg, token, repo, pr, expected):
+    """Every changed file of the PR, all pages. expected is the PR's changed_files count.
+
+    Fails (exit 5) unless the list is complete and unambiguous: every page is a JSON list of
+    objects with a string filename, the pages end with a short page, and the total equals
+    changed_files and stays below GitHub's 3000-file listing limit.
+    """
+    step = "listing the pull request files"
+    if not isinstance(expected, int) or isinstance(expected, bool) or expected < 0:
+        raise Fail(EXIT_API, f"{step} failed: the pull request has no usable changed_files count; nothing posted")
+    if expected >= FILES_MAX:
+        raise Fail(EXIT_API, f"{step} failed: {expected} changed files reach GitHub's listing limit, "
+                             "the list may be cut; nothing posted")
+    files = []
+    page = 1
+    while True:
+        query = urllib.parse.urlencode({"per_page": FILES_PER_PAGE, "page": page})
+        res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}/files?{query}", token, step)
+        if not isinstance(res, list):
+            raise Fail(EXIT_API, f"{step} failed: page {page} is not a JSON list; nothing posted")
+        if len(res) > FILES_PER_PAGE:
+            raise Fail(EXIT_API, f"{step} failed: page {page} has more entries than requested; nothing posted")
+        for f in res:
+            if not isinstance(f, dict) or not isinstance(f.get("filename"), str) or not f["filename"]:
+                raise Fail(EXIT_API, f"{step} failed: page {page} has an entry without a file name; nothing posted")
+        files.extend(res)
+        if len(files) > expected:
+            raise Fail(EXIT_API, f"{step} failed: more files listed than the {expected} the PR reports; "
+                                 "nothing posted")
+        if len(res) < FILES_PER_PAGE:
+            break
+        page += 1
+        if page > FILES_MAX // FILES_PER_PAGE + 1:
+            raise Fail(EXIT_API, f"{step} failed: the list does not end; nothing posted")
+    if len(files) != expected:
+        raise Fail(EXIT_API, f"{step} failed: {len(files)} files listed but the PR reports {expected} "
+                             "(incomplete list); nothing posted")
+    return files
+
+
+def docs_only_refusal(files):
+    """None when every changed file is an allowed docs-only path, else the reason it is not."""
+    def shown(path):  # file names come from the PR: escaped by repr, and cut short
+        text = repr(path)
+        return text if len(text) <= 120 else text[:117] + "..."
+
+    if not files:
+        return "the PR has no changed files"
+    for f in files:
+        name = f["filename"]
+        status = f.get("status")
+        previous = f.get("previous_filename")
+        if status in ("renamed", "copied") or previous is not None:
+            return (f"{shown(name)} was {'copied' if status == 'copied' else 'renamed'} from "
+                    f"{shown(previous)}; renames and copies always need a review")
+        if name not in DOCS_ONLY_PATHS:
+            return f"{shown(name)} is not one of the top-level docs-only paths"
+    return None
 
 
 def find_open_run(cfg, token, repo, sha, check_name):
@@ -332,16 +418,22 @@ def run(argv):
     check_sha(sha)
 
     body = None
-    if not a.start:
+    if not (a.start or a.docs_only):
         body = read_body(a.body_file)
         hygiene(body, "the review body")
 
     cfg = load_config(a.repo)
     role = cfg["role"]
     check_name = f"agent-review/{role}"
+    if a.docs_only and role not in DOCS_ONLY_ROLES:
+        raise Fail(EXIT_REFUSED, f"refused: --docs-only is not available to the {role} role "
+                                 "(it always reviews); nothing posted")
 
     token = mint_token(cfg)
-    check_pr(cfg, token, a.repo, a.pr, sha)
+    pr = check_pr(cfg, token, a.repo, a.pr, sha)
+
+    if a.docs_only:
+        return post_docs_only(cfg, token, a, sha, role, check_name, pr)
 
     if a.start:
         summary = f"{role} review in progress on {sha}"
@@ -392,6 +484,35 @@ def run(argv):
         raise Fail(e.code, e.message + "; the review above WAS posted: do not re-run, report the missing check in the handoff")
     print(check.get("html_url", ""))
     print(conclusion)
+    return EXIT_OK
+
+
+def post_docs_only(cfg, token, a, sha, role, check_name, pr):
+    """The docs-only fast path: verify the changed files, then post a success check on sha."""
+    files = list_pr_files(cfg, token, a.repo, a.pr, pr.get("changed_files"))
+    why = docs_only_refusal(files)
+    if why:
+        raise Fail(EXIT_REFUSED, f"refused: not docs-only: {why}; review the PR instead; nothing posted")
+    # GitHub lists the files of the PR's head at listing time, not of a given sha. Re-read
+    # the head now: if it moved while the files were listed, the list may be another sha's.
+    again = check_pr(cfg, token, a.repo, a.pr, sha)
+    if again.get("changed_files") != pr.get("changed_files"):
+        raise Fail(EXIT_REFUSED, f"refused: PR #{a.pr} changed while its files were listed; nothing posted")
+    # One run per role and sha: complete an own --start run in place, else create one.
+    open_run = find_open_run(cfg, token, a.repo, sha, check_name)
+    final = {
+        "status": "completed",
+        "conclusion": "success",
+        "output": {"title": f"{role}: not required", "summary": DOCS_ONLY_SUMMARY},
+    }
+    if open_run is not None:
+        check = api(cfg, "PATCH", f"/repos/{a.repo}/check-runs/{open_run['id']}", token,
+                    "completing the in-progress check run", final)
+    else:
+        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run",
+                    dict({"name": check_name, "head_sha": sha}, **final))
+    print(check.get("html_url", ""))
+    print("success")
     return EXIT_OK
 
 

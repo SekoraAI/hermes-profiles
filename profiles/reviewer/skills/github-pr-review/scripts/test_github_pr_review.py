@@ -20,6 +20,7 @@ import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 
 HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "github-pr-review")
 REPO = "ExampleOrg/example-repo"
@@ -45,6 +46,15 @@ def check_url(run_id):
     return f"https://github.example/{REPO}/runs/{run_id}"
 
 
+def doc_file(filename, status="modified", previous=None):
+    """One entry of GET /repos/<repo>/pulls/<n>/files, as GitHub shapes it."""
+    entry = {"sha": "1" * 40, "filename": filename, "status": status, "additions": 1, "deletions": 0,
+             "changes": 1}
+    if previous is not None:
+        entry["previous_filename"] = previous
+    return entry
+
+
 def make_run(run_id, status="in_progress", app_id=int(APP_ID), name="agent-review/reviewer", sha=SHA):
     return {"id": run_id, "name": name, "head_sha": sha, "status": status,
             "conclusion": None if status != "completed" else "success",
@@ -61,6 +71,11 @@ class FakeGitHub:
         self.fail = {}  # (method, path-suffix without query) -> (status, message)
         self.check_runs = []  # what GET .../commits/<sha>/check-runs returns (it ignores the filters)
         self.next_run_id = 99
+        # GET .../pulls/<n>/files serves self.files page by page (per_page and page honoured).
+        self.files = []
+        self.changed_files = None  # what the PR reports; None means len(self.files)
+        self.files_raw = None  # bytes served as the files response instead of JSON, if set
+        self.head_after_files = None  # if set, the PR head moves to this sha once files are listed
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -83,7 +98,18 @@ class FakeGitHub:
                 if self.headers.get("Authorization") != "Bearer " + TOKEN:
                     return self._send(401, {"message": "Bad credentials"})
                 if self.command == "GET" and path == f"/repos/{REPO}/pulls/{PR}":
-                    return self._send(200, {"number": PR, "state": fake.pr_state, "head": {"sha": fake.head_sha}})
+                    changed = len(fake.files) if fake.changed_files is None else fake.changed_files
+                    return self._send(200, {"number": PR, "state": fake.pr_state, "head": {"sha": fake.head_sha},
+                                            "changed_files": changed})
+                if self.command == "GET" and path == f"/repos/{REPO}/pulls/{PR}/files":
+                    if fake.head_after_files:
+                        fake.head_sha = fake.head_after_files
+                    if fake.files_raw is not None:
+                        return self._send_raw(200, fake.files_raw)
+                    q = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                    per_page = int(q.get("per_page", ["30"])[0])
+                    page = int(q.get("page", ["1"])[0])
+                    return self._send(200, fake.files[(page - 1) * per_page:page * per_page])
                 if self.command == "POST" and path == f"/repos/{REPO}/pulls/{PR}/reviews":
                     return self._send(200, {"id": 1, "html_url": REVIEW_URL, "state": (body or {}).get("event")})
                 if self.command == "GET" and path.startswith(f"/repos/{REPO}/commits/") and path.endswith("/check-runs"):
@@ -106,7 +132,9 @@ class FakeGitHub:
                 return self._send(404, {"message": "Not Found"})
 
             def _send(self, status, obj):
-                data = json.dumps(obj).encode()
+                self._send_raw(status, json.dumps(obj).encode())
+
+            def _send_raw(self, status, data):
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
@@ -524,6 +552,226 @@ class HelperTest(unittest.TestCase):
                 p = self.run_helper(*(self.start_args() + extra))
                 self.assertEqual(p.returncode, 2, p.stderr)
                 self.assertEqual(self.fake.requests, [])
+
+    # -- docs-only fast path ------------------------------------------------------------
+
+    def docs_args(self, sha=SHA):
+        return ["--docs-only", "--repo", REPO, "--pr", str(PR), "--sha", sha]
+
+    def assert_refused_nothing_posted(self, p, code, needle):
+        self.assertEqual(p.returncode, code, p.stderr)
+        self.assertEqual(p.stdout, "")
+        self.assertIn(needle, p.stderr)
+        self.assertEqual(self.fake.writes(), [])
+
+    def test_docs_only_passes_for_security_and_cto(self):
+        for role in ("security", "cto"):
+            with self.subTest(role=role):
+                self.fake.requests.clear()
+                self.fake.check_runs[:] = []
+                self.fake.next_run_id = 99
+                self.write_env(role=role)
+                self.fake.files = [doc_file("README.md"), doc_file("LICENSE", "added"),
+                                   doc_file("CONTRIBUTING.md"), doc_file("INSTALL.md", "removed")]
+                p = self.run_helper(*self.docs_args())
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(p.stdout.splitlines(), [CHECK_URL, "success"])
+                self.assertEqual(p.stderr, "")
+                self.assertEqual(self.fake.find("POST", "/reviews"), [])
+                [check] = self.fake.find("POST", "/check-runs")
+                b = check["body"]
+                self.assertEqual(b["name"], f"agent-review/{role}")
+                self.assertEqual(b["head_sha"], SHA)
+                self.assertEqual((b["status"], b["conclusion"]), ("completed", "success"))
+                self.assertEqual(b["output"], {"title": f"{role}: not required",
+                                               "summary": "not required: docs-only"})
+                # Order: mint, PR, files, PR again (head re-read before posting), list runs, post.
+                self.assertEqual(self.order(), [("POST", "access_tokens"), ("GET", str(PR)), ("GET", "files"),
+                                                ("GET", str(PR)), ("GET", "check-runs"), ("POST", "check-runs")])
+                [files] = self.fake.find("GET", "/files")
+                self.assertIn("per_page=100", files["path"])
+                self.assertIn("page=1", files["path"])
+
+    def test_docs_only_completes_own_start_run_in_place(self):
+        self.write_env(role="security")
+        self.fake.files = [doc_file("README.md")]
+        self.fake.check_runs[:] = [make_run(55, name="agent-review/security")]
+        p = self.run_helper(*self.docs_args())
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [check_url(55), "success"])
+        self.assertEqual(self.fake.find("POST", "/check-runs"), [])
+        [patch] = self.fake.find("PATCH", "/check-runs/55")
+        self.assertEqual(patch["body"]["conclusion"], "success")
+        self.assertEqual(patch["body"]["output"]["summary"], "not required: docs-only")
+
+    def test_docs_only_refused_for_reviewer_before_any_request(self):
+        self.write_env(role="reviewer")
+        self.fake.files = [doc_file("README.md")]
+        p = self.run_helper(*self.docs_args())
+        self.assert_refused_nothing_posted(p, 3, "not available to the reviewer role")
+        self.assertEqual(self.fake.requests, [])
+
+    def test_docs_only_refuses_non_docs_files(self):
+        cases = {
+            "one extra file": [doc_file("README.md"), doc_file("scripts/tool.py")],
+            "nested README": [doc_file("docs/README.md")],
+            "nested LICENSE": [doc_file("README.md"), doc_file("sub/LICENSE")],
+            "lower case": [doc_file("readme.md")],
+            "suffix": [doc_file("README.md.bak")],
+            "prefix": [doc_file("OLD_README.md")],
+            "leading slash": [doc_file("/README.md")],
+            "dot segment": [doc_file("./README.md")],
+            "trailing space": [doc_file("README.md ")],
+        }
+        for label, files in cases.items():
+            for role in ("security", "cto"):
+                with self.subTest(case=label, role=role):
+                    self.fake.requests.clear()
+                    self.write_env(role=role)
+                    self.fake.files = files
+                    p = self.run_helper(*self.docs_args())
+                    self.assert_refused_nothing_posted(p, 3, "not docs-only")
+                    self.assertIn("is not one of the top-level docs-only paths", p.stderr)
+                    self.assertEqual(self.fake.find("GET", "/check-runs"), [])
+
+    def test_docs_only_refuses_renames_and_copies(self):
+        cases = {
+            "renamed from a code path to README.md": doc_file("README.md", "renamed", "setup.py"),
+            "renamed from README.md to another path": doc_file("docs/intro.md", "renamed", "README.md"),
+            "renamed between allowed paths": doc_file("INSTALL.md", "renamed", "README.md"),
+            "copied to README.md": doc_file("README.md", "copied", "LICENSE"),
+            "previous_filename without a rename status": doc_file("README.md", "modified", "run.sh"),
+        }
+        self.write_env(role="security")
+        for label, f in cases.items():
+            with self.subTest(case=label):
+                self.fake.requests.clear()
+                self.fake.files = [doc_file("LICENSE"), f]
+                p = self.run_helper(*self.docs_args())
+                self.assert_refused_nothing_posted(p, 3, "renames and copies always need a review")
+
+    def test_docs_only_refuses_empty_file_list(self):
+        self.write_env(role="cto")
+        self.fake.files = []
+        p = self.run_helper(*self.docs_args())
+        self.assert_refused_nothing_posted(p, 3, "the PR has no changed files")
+
+    def test_docs_only_reads_every_page(self):
+        self.write_env(role="security")
+        allowed = sorted(("README.md", "LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
+        page1 = [doc_file(allowed[i % 4]) for i in range(100)]
+        with self.subTest(case="extra file on page 2 refuses"):
+            self.fake.files = page1 + [doc_file("README.md"), doc_file("src/app.py")]
+            p = self.run_helper(*self.docs_args())
+            self.assert_refused_nothing_posted(p, 3, "'src/app.py' is not one of the top-level docs-only paths")
+            pages = [r["path"] for r in self.fake.find("GET", "/files")]
+            self.assertEqual(len(pages), 2)
+            self.assertIn("page=2", pages[1])
+        with self.subTest(case="all pages allowed passes"):
+            self.fake.requests.clear()
+            self.fake.files = page1 * 2 + [doc_file("LICENSE")]
+            p = self.run_helper(*self.docs_args())
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(len(self.fake.find("GET", "/files")), 3)
+        with self.subTest(case="exactly 100 files reads an empty page 2"):
+            self.fake.requests.clear()
+            self.fake.check_runs[:] = []
+            self.fake.files = page1
+            p = self.run_helper(*self.docs_args())
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(len(self.fake.find("GET", "/files")), 2)
+
+    def test_docs_only_refuses_incomplete_or_ambiguous_list(self):
+        self.write_env(role="security")
+        cases = {
+            "fewer files than changed_files": dict(files=[doc_file("README.md")], changed=2),
+            "more files than changed_files": dict(files=[doc_file("README.md"), doc_file("LICENSE")], changed=1),
+            "no changed_files count": dict(files=[doc_file("README.md")], changed="many"),
+            "at GitHub's 3000-file listing limit": dict(files=[doc_file("README.md")], changed=3000),
+        }
+        for label, c in cases.items():
+            with self.subTest(case=label):
+                self.fake.requests.clear()
+                self.fake.files = c["files"]
+                self.fake.changed_files = c["changed"]
+                p = self.run_helper(*self.docs_args())
+                self.assert_refused_nothing_posted(p, 5, "listing the pull request files failed")
+
+    def test_docs_only_refuses_when_files_cannot_be_fetched(self):
+        self.write_env(role="cto")
+        self.fake.files = [doc_file("README.md")]
+        with self.subTest(case="HTTP error"):
+            self.fake.fail[("GET", "/files")] = (500, "Server Error")
+            p = self.run_helper(*self.docs_args())
+            self.assert_refused_nothing_posted(p, 5, "listing the pull request files failed: HTTP 500")
+            self.fake.fail.clear()
+        bad = {
+            "not JSON": (b"<html>oops</html>", "response is not JSON"),
+            "truncated JSON": (b'[{"filename": "README.md"', "response is not JSON"),
+            "an object instead of a list": (b'{"filename": "README.md"}', "is not a JSON list"),
+            "an entry without a file name": (b'[{"status": "modified"}]', "without a file name"),
+            "a file name that is not a string": (b'[{"filename": ["README.md"]}]', "without a file name"),
+        }
+        for label, (raw, needle) in bad.items():
+            with self.subTest(case=label):
+                self.fake.requests.clear()
+                self.fake.files_raw = raw
+                p = self.run_helper(*self.docs_args())
+                self.assert_refused_nothing_posted(p, 5, needle)
+        with self.subTest(case="unreachable API"):
+            port = self.fake.server.server_address[1]
+            self.fake.stop()
+            p = self.run_helper(*self.docs_args(), env_extra={"GITHUB_API_URL": f"http://127.0.0.1:{port}"})
+            self.fake = FakeGitHub()  # tearDown stops it again
+            self.assertEqual(p.returncode, 5, p.stderr)
+            self.assertEqual(p.stdout, "")
+
+    def test_docs_only_refuses_when_head_moves_while_listing(self):
+        self.write_env(role="security")
+        self.fake.files = [doc_file("README.md")]
+        self.fake.head_after_files = OTHER_SHA
+        p = self.run_helper(*self.docs_args())
+        self.assert_refused_nothing_posted(p, 3, f"head moved to {OTHER_SHA}")
+        self.assertEqual(len(self.fake.find("GET", "/files")), 1)
+        self.assertEqual(self.fake.find("GET", "/check-runs"), [])
+
+    def test_docs_only_refuses_when_head_already_moved(self):
+        self.write_env(role="security")
+        self.fake.files = [doc_file("README.md")]
+        self.fake.head_sha = OTHER_SHA
+        p = self.run_helper(*self.docs_args())
+        self.assert_refused_nothing_posted(p, 3, "head moved")
+        self.assertEqual(self.fake.find("GET", "/files"), [])
+
+    def test_docs_only_takes_no_review_arguments_and_no_file_list(self):
+        self.write_env(role="security")
+        cases = [
+            ["--verdict", "pass"], ["--approve"], ["--body-file", "x.md"], ["--start"],
+            ["--files", "README.md"], ["--docs-only-files", "README.md"],
+        ]
+        for extra in cases:
+            with self.subTest(extra=extra):
+                p = self.run_helper(*(self.docs_args() + extra))
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertEqual(self.fake.requests, [])
+
+    def test_docs_only_ignores_caller_environment(self):
+        # No variable can assert docs-only: the helper always lists the files itself.
+        self.write_env(role="security", extra="GITHUB_DOCS_ONLY=1\nDOCS_ONLY=true\n")
+        self.fake.files = [doc_file("README.md"), doc_file("Makefile")]
+        p = self.run_helper(*self.docs_args(), env_extra={"GITHUB_DOCS_ONLY": "1", "DOCS_ONLY": "true",
+                                                          "GITHUB_PR_FILES": "README.md"})
+        self.assert_refused_nothing_posted(p, 3, "'Makefile' is not one of the top-level docs-only paths")
+
+    def test_docs_only_check_failure_reports_api_error(self):
+        self.write_env(role="cto")
+        self.fake.files = [doc_file("README.md")]
+        self.fake.fail[("POST", "/check-runs")] = (422, "Invalid head_sha")
+        p = self.run_helper(*self.docs_args())
+        self.assertEqual(p.returncode, 5, p.stderr)
+        self.assertEqual(p.stdout, "")
+        self.assertIn("HTTP 422: Invalid head_sha", p.stderr)
+        self.assertEqual(self.fake.find("POST", "/reviews"), [])
 
     # -- usage and configuration (exit 2) ----------------------------------------------
 
