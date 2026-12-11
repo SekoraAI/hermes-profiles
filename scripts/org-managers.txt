@@ -3,6 +3,7 @@
 ceo
 chief-of-staff
 orchestrator
+chro
 cmo
 editor
 coo

@@ -24,7 +24,7 @@ principal:
   id: principal
   description: The human who runs Hermes; the CEO profile reports to them.
 counts:
-  profiles: 44
+  profiles: 46
   divisions: 10
   executives: 8
 entry_points:
@@ -66,6 +66,9 @@ entry_points:
 - when: Onboard a customer, assess account health or plan a renewal
   start_with:
   - customer-success-manager
+- when: Propose a new agent, review agents' performance, or recommend skill, model or plugin changes
+  start_with:
+  - chro
 divisions:
 - name: Office of the CEO
   head: ceo
@@ -82,6 +85,9 @@ divisions:
   head: cfo
 - name: People
   head: chro
+  members:
+  - performance-reviewer
+  - talent-scout
 - name: Legal
   head: clo
 - name: Marketing & Content
@@ -246,6 +252,8 @@ profiles:
     - wonderer
     - cfo
     - chro
+    - performance-reviewer
+    - talent-scout
     - clo
     - cmo
     - brand-designer
@@ -363,7 +371,7 @@ profiles:
       - receives: CAC / LTV
     - profile: chro
       handoffs:
-      - receives: headcount, comp
+      - receives: model and tool cost
     - profile: clo
       handoffs:
       - receives: compliance costs
@@ -375,27 +383,64 @@ profiles:
       - receives: forecast, discount guardrails
     - profile: data-scientist
   chro:
-    description: CHRO — owns organizational design, talent strategy, and culture architecture. Evaluates
-      whether the right people exist for the work, identifies skill gaps, designs compensation and incentive
-      structures, manages the hiring pipeline, and assesses organizational health. Optimizes for organizational
-      capability, talent density, and cultural coherence.
+    description: 'Agent-workforce HR lead: turns capability gaps, performance evidence and tool requests
+      into recommendations for the owner on hiring new agent profiles, changing skills, models, plugins
+      and connectors, and retiring what is not used. Manages talent-scout and performance-reviewer; recommends
+      only, never changes another profile, and sends approved changes to the CEO for a pull request.'
     role: executive
     division: People
     reports_to: ceo
     escalation_path:
     - ceo
     - principal
+    direct_reports:
+    - performance-reviewer
+    - talent-scout
     works_with:
-    - profile: clo
-      handoffs:
-      - receives: employment law
-    - profile: cfo
-      handoffs:
-      - sends: headcount, comp
     - profile: cpo
       handoffs:
-      - sends: capability gaps
+      - receives: capability gaps
+    - profile: cfo
+      handoffs:
+      - sends: model and tool cost
+    - profile: clo
+      handoffs:
+      - sends: connector and vendor terms
+    - profile: cto
+      handoffs:
+      - sends: skills, plugins, model config
     - profile: chief-of-staff
+    may_assign_to:
+    - performance-reviewer
+    - talent-scout
+    - cpo
+    - cfo
+    - clo
+    - cto
+    - chief-of-staff
+  performance-reviewer:
+    description: 'Agent performance reviewer: builds evidence-based reviews of each profile from board
+      history, skills, model and config, checks what an agent claimed against what was verified, and recommends
+      skill, model, plugin and connector changes with evidence and risk. Read-only; recommends only.'
+    role: specialist
+    division: People
+    reports_to: chro
+    escalation_path:
+    - chro
+    - ceo
+    - principal
+  talent-scout:
+    description: 'Capability-gap scout and hire-proposal writer: finds work the org could not serve (returned,
+      rerouted and escalated cards, requests with no owner), checks whether an existing profile or a skill
+      could cover it, and drafts a hire proposal (new profile or extension) for the CHRO. Read-only; recommends
+      only.'
+    role: specialist
+    division: People
+    reports_to: chro
+    escalation_path:
+    - chro
+    - ceo
+    - principal
   clo:
     description: CLO/General Counsel — owns legal strategy, regulatory risk, and IP protection. Flags
       regulatory exposure in proposals, evaluates open-source license compatibility, assesses contract
@@ -417,12 +462,12 @@ profiles:
     - profile: cfo
       handoffs:
       - sends: compliance costs
-    - profile: chro
-      handoffs:
-      - sends: employment law
     - profile: account-executive
     - profile: automation-manager
       note: licensing, client work
+    - profile: chro
+      handoffs:
+      - receives: connector and vendor terms
     - profile: cro
       handoffs:
       - receives: contract terms
@@ -682,7 +727,7 @@ profiles:
     - profile: chief-of-staff
     - profile: chro
       handoffs:
-      - receives: capability gaps
+      - sends: capability gaps
     - profile: clo
       handoffs:
       - receives: regulatory limits
@@ -870,6 +915,9 @@ profiles:
       handoffs:
       - receives: tech investment ROI, TCO
     - profile: chief-of-staff
+    - profile: chro
+      handoffs:
+      - receives: skills, plugins, model config
     - profile: clo
       handoffs:
       - receives: license / IP risk
@@ -893,6 +941,7 @@ profiles:
     - technical-writer
     - cfo
     - chief-of-staff
+    - chro
     - clo
     - coo
     - cpo
