@@ -2,7 +2,7 @@
 
 Capability-gap scout and hire-proposal writer for the agent workforce. It reports to the [CHRO](../chro/README.md). It finds work the org could not serve: returned, rerouted and escalated cards, and requests with no owner. For each cluster it classifies the cards (misrouted, under-equipped, unserved, or a one-off), checks whether a routing fix, a skill or an extension of an existing profile would cover the work, and drafts a hire proposal (a new profile, or an extension) for the CHRO. There is no event hook on the board, so it finds these cards by scanning the board in the weekly review and on request.
 
-It is read-only and recommends only. A proposal can honestly end in "do not hire", and the cheaper options always come first. It writes a scope statement for the owner to approve, not a SOUL; nothing it writes can be installed. The owner approves every change, and an approved proposal becomes a card to `ceo`, which runs its rollout.
+It is read-only and recommends only. A proposal can honestly end in "do not hire", and the cheaper options always come first. It writes a scope statement for the owner to approve, not a SOUL; nothing it writes can be installed. The owner approves every change, and an approved proposal becomes a card to `ceo`, which runs its rollout and opens a pull request that only the owner merges.
 
 ## What It Reads, and What It Never Reads
 
@@ -57,7 +57,7 @@ It scans, classifies, compares the options and writes the proposal. Where a prop
 
 - **Recommends only.** It writes a proposal, not a profile, and never asks another profile for anything. It creates no cards.
 - **These are rules, not isolation.** All profiles on an instance run as one operating-system user. Its read limits are enforced by its SOUL, the `agent-workforce-review` skill and the snapshot script's allow-list; they do not stop a profile, tool or person that ignores them. The script and the rules make an honest HR profile safe and a manipulated one visible, not stopped.
-- **Evidence has a floor.** Two or more unserved cards from two or more root cards, or a capability-gap card from `ceo`; below that it is a Watch item. Work done in chat never reaches the board and cannot be counted.
+- **Evidence has a floor.** Two or more unserved cards from two or more root cards, or a "capability gap: hire proposal" card from `ceo`; below that it is a Watch item. Work done in chat never reaches the board and cannot be counted.
 - **No client work.** Cards with a tenant (`client-<slug>`) are returned, and a gap that came from client work reaches it without card ids.
 
 ## Output Format

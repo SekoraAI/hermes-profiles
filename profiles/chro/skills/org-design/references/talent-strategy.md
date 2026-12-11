@@ -157,5 +157,5 @@ Planning here means deciding, from what the board shows, whether the roster fits
 | Frequency | Activity | Who |
 |---|---|---|
 | Weekly | The workforce review: board scan, profile screen, recommendations (`agent-workforce-review`, `weekly-review-runbook.md`) | `chro` with `talent-scout` and `performance-reviewer` |
-| On demand | A capability-gap card from `ceo`; a review of a named profile; a tool, model or connector question | `chro` and the reports |
+| On demand | A "capability gap: hire proposal" card from `ceo`; a review of a named profile; a tool, model or connector question | `chro` and the reports |
 | Quarterly (suggested) | A roster review: for each profile, its reason, its demand, any retirement candidates, and the skill coverage map | `chro`, requested through `ceo` |

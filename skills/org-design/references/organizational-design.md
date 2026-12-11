@@ -25,7 +25,7 @@ Levers for closing a capability gap, **cheapest first**:
 | 5. New profile | A new role, SOUL, place in the org, its own review | The highest: another profile to review, keep consistent and retire | Retire it |
 | 6. Merge or retire | Remove or fold a profile | Rework of routing that pointed to it | Restore from the repository history |
 
-A change at levers 2 to 6 is made by the CEO's rollout, as a pull request the owner merges. HR recommends; it never edits a profile.
+A change at levers 2 to 6 is made by the CEO's rollout: a pull request the owner merges for what lives in the repository, an instance command or the owner for the rest (`agent-workforce-review`, `review-and-recommendation-format.md`, "Change channel"). HR recommends; it never edits a profile.
 
 ## 2. Team topologies for agents
 

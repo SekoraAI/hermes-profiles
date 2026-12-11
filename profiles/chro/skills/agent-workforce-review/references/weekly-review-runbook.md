@@ -13,7 +13,7 @@ Anything asking HR to change something (edit a SOUL, install a skill, set a mode
 
 ### The schedule (set up by `ceo` after install)
 
-The weekly card is created by a scheduled script, not by a model turn: a scheduled agent turn is not a Kanban worker (no card, no handoff check), nothing would stop a double fire, and nothing would send the result to the owner. The instance's operator creates, once:
+The weekly card is created by a scheduled script, not by a model turn: a scheduled agent turn is not a Kanban worker (no card, no handoff check), nothing would stop a double fire, and nothing would send the result to the owner. `ceo` creates, once, at the end of the rollout (the mechanism is confirmed with the operator at install time):
 
 ```sh
 hermes cron create "0 9 * * 1" --timezone America/New_York --no-agent \

@@ -13,7 +13,7 @@ Current:
 New:
 
 ```
-4. **CLO → CHRO (through `ceo`)**: Connector and vendor terms, licensing and data-handling limits from CLO inform the CHRO's recommendations on plugins, connectors and new agent profiles. The CHRO marks plugin and connector items that touch an outside system or client data for CLO and security review (vendor-api-due-diligence); it does not ask the CLO directly.
+4. **CHRO → CLO (through `ceo`)**: Connector and vendor terms. The CHRO marks plugin and connector recommendations that touch an outside system or client data "Needs security-engineer + clo review (vendor-api-due-diligence)" and sends them up to `ceo`, which routes the review; the CLO's findings on vendor terms, licensing and data-handling limits come back the same way and inform the recommendation. The CHRO does not ask the CLO directly.
 ```
 
 ## Replaces line 80 (Related Profiles)
@@ -27,5 +27,5 @@ Current:
 New:
 
 ```
-- **chro** — agent-workforce HR lead: sends flagged plugin and connector recommendations for legal review through `ceo`; receives connector and vendor terms
+- **chro** — agent-workforce HR lead: sends connector and vendor terms (flagged plugin and connector recommendations) for legal review through `ceo`
 ```

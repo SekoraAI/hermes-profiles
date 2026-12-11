@@ -68,7 +68,7 @@ The profile takes one snapshot, decides the windows and rules, creates one card 
 
 ## Dotted Lines
 
-The org chart draws dotted lines from the CHRO to `cpo`, `cfo`, `clo`, `cto` and `chief-of-staff`. The profile's `org.assign_only: reports` setting makes the generated Org Position list only `talent-scout` and `performance-reviewer` under "May assign cards to" and the peers under "Works with": **the CHRO assigns cards only to its two reports.** The peers are consulted, or named as reviewers, inside recommendations, and every request to them goes through `ceo`.
+The org chart draws dotted lines between the CHRO and `cpo`, `cfo`, `clo`, `cto` and `chief-of-staff`. The profile's `org.assign_only: reports` setting makes the generated Org Position list only `talent-scout` and `performance-reviewer` under "May assign cards to" and the peers under "Works with": **the CHRO assigns cards only to its two reports.** The peers are consulted, or named as reviewers, inside recommendations, and every request to them goes through `ceo`.
 
 | Peer | Relationship |
 |---|---|

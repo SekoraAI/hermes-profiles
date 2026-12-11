@@ -37,7 +37,7 @@ One sentence naming the options and your recommendation: "Choose between extendi
 
 | Card | What was needed (own words) | What happened | Class | Pyramid |
 |---|---|---|---|---|
-| `<card id>` | one sentence | returned / rerouted / no owner / stuck, by `<profile>` | Misrouted / Under-equipped / Unserved / One-off | `<absolute path>/00-index.md` or none |
+| `<card id>` | one sentence | returned / rerouted / no owner / stuck, by `<profile>` | Misrouted / Under-equipped / Unserved / Not a recurring need | `<absolute path>/00-index.md` or none |
 
 Under the table: the number of cards, the number of root cards, the period, and the sample statement ("checked all 6 cited cards", or "checked 5 of 12 found in the scan, chosen as the 5 most recent"). Demand as a count of cards and a trend, never as a forecast.
 
@@ -63,7 +63,7 @@ Include the dotted-line peer you would ask: `cpo` whether the demand is real and
 
 State the **recommended** option and why. If you recommend D, write one sentence for each of A, B and C saying why it does not cover the work. If you cannot, the recommendation is not D.
 
-### 5. Draft profile (only for options C and D)
+### 5. Draft profile (only for option D)
 
 A scope statement for the owner to approve, **not a SOUL file**. The SOUL is written during the rollout.
 
@@ -93,7 +93,7 @@ Division, team if any, `reports_to`, dotted lines (`works_with`), and the effect
 
 ### 9. Toolsets, plugins and connectors
 
-Each item: what for, which cards need it, whether it touches an outside system or client data, and its **change channel** (`review-and-recommendation-format.md`, "Change channel"): a model, plugin outside the repo, MCP server, hook or connector is applied on the instance or by the owner, not by the pull request. If it touches an outside system or client data, add the flag exactly: **needs security-engineer + clo review (vendor-api-due-diligence)**. A credential is named by purpose only, never by value.
+Each item: what for, which cards need it, whether it touches an outside system or client data, and its **change channel** (`review-and-recommendation-format.md`, "Change channel"): a model, plugin outside the repo, MCP server, hook or connector is applied on the instance or by the owner, not by the pull request. If it touches an outside system or client data, add the flag exactly: **Needs security-engineer + clo review (vendor-api-due-diligence).** A credential is named by purpose only, never by value.
 
 ### 10. Risk
 

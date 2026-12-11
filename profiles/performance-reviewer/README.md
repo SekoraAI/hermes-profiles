@@ -2,7 +2,7 @@
 
 Agent performance reviewer for the agent workforce. It reports to the [CHRO](../chro/README.md). It builds evidence-based reviews of each profile from board history, skills, model and configuration, and checks what an agent claimed against what an independent card or check verified. A run that ended `completed` is not a run that was right, and most claims turn out to be unverified; the review says which are which.
 
-From that it recommends the smallest change the evidence supports: add, update or remove a skill, change a model, add a plugin or connector, or fix routing. "No change recommended" is a normal result. It is read-only and recommends only; the owner approves every change, and an approved recommendation becomes a card to `ceo`, which runs its rollout. It reviews a role and its setup, never a person, and it does not review the three HR profiles: a judgement on them goes through `ceo`.
+From that it recommends the smallest change the evidence supports: add, update or remove a skill, change a model, add a plugin or connector, or fix routing. "No change recommended" is a normal result. It is read-only and recommends only; the owner approves every change, and an approved recommendation becomes a card to `ceo`, which runs its rollout and opens a pull request that only the owner merges. It reviews a role and its setup, never a person, and it does not review the three HR profiles: a judgement on them goes through `ceo`.
 
 ## What It Reads, and What It Never Reads
 
