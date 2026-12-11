@@ -109,10 +109,9 @@ If a profile's push or clone fails, it returns the card with the error and does 
 
 ## Rollout order
 
-1. The CEO installs the SOUL and AGENTS drafts (`SOUL.draft.md`, `AGENTS.draft.md`) above the generated Org Position block, deletes the drafts in the same commit, and runs `scripts/sync_org.py --check`, `scripts/sync_skill_copies.py --check` and `scripts/validate_profiles.py`. Until then the branch is not mergeable and `scripts/install_profiles.sh install` must not be run: the live `SOUL.md` files hold placeholders.
-2. The client tenant rule depends on `org-workflow` 1.6.0 (branch `memory-attributable-client-banks`). Merge that branch first, then rebase this one and run `scripts/sync_skill_copies.py`. Until the profile's `org-workflow` copy contains the client rule, client work is returned to the manager.
-3. The scanner and hook template exist and were run against a known-bad fixture (above).
-4. Sean sets up the repository access (above). Only then does the manager send cards to this profile.
+1. The client tenant rule depends on `org-workflow` 1.6.0 (branch `memory-attributable-client-banks`). Merge that branch first, then rebase this one and run `scripts/sync_skill_copies.py`. Until the profile's `org-workflow` copy contains the client rule, client work is returned to the manager.
+2. The scanner and hook template exist and were run against a known-bad fixture (above).
+3. Sean sets up the repository access (above). Only then does the manager send cards to this profile.
 
 ## Models
 
