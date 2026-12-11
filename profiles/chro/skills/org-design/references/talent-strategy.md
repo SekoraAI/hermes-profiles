@@ -10,11 +10,11 @@ The inventory answers "what can this workforce do, and who does it?". Keep one r
 
 | Field | Source |
 |---|---|
-| Role in one line, division, team, manager, dotted lines | The org chart the instance provides; the profile's Org Position; snapshot `org` |
-| Model and provider | Snapshot `model` |
-| Toolsets, plugins, MCP servers, connectors | Snapshot (names only) |
-| Skills with versions; declared but not installed | Snapshot `skills`, `declared_skills_not_installed` |
-| Demand | Snapshot `kanban`: runs, cards, returned, reroute, blocked |
+| Role in one line, division, team, manager, dotted lines | The org chart the instance provides; the profile's Org Position; snapshot `untrusted_profile.org` |
+| Model and provider | Snapshot `untrusted_config.model` |
+| Toolsets, plugins, MCP servers, hooks | Snapshot (names only; hosted connector accounts are not in profile files) |
+| Skills with versions; declared but not installed | Snapshot `untrusted_skills`, `untrusted_declared_skills_not_installed` |
+| Demand | Snapshot `kanban`: runs, cards, returned (an upper bound), reroute, blocked for a person |
 | Output contract | The profile's handoffs; "not verified" when it has not been established |
 
 ### Per capability: the coverage map
@@ -141,7 +141,7 @@ Planning here means deciding, from what the board shows, whether the roster fits
 | Returned and rerouted cards by kind | Snapshot `board` | Misrouting or unserved demand |
 | Unowned and stuck cards | Snapshot `board` | Demand with no supply |
 | `ceo` escalations and "capability gap" cards | Board scan | Demand the org could not place |
-| Skill drift and dead declarations | Snapshot `skills` | Maintenance debt |
+| Skill drift and declared skills not installed | Snapshot `untrusted_skills`, `untrusted_declared_skills_not_installed` | Maintenance debt, or an install gap |
 | Cost and vendor terms | `cfo`, `clo` through `ceo` | The price of the supply |
 
 ### Rules

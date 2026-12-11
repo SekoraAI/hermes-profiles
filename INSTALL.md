@@ -298,6 +298,12 @@ done
 
 Set `model.provider` and `model.base_url` too when the model comes from a different provider. A custom (local) endpoint is defined in the default profile's `config.yaml` under `providers:`; a named profile needs that entry in its own `config.yaml` (and the endpoint key in its `.env`, which `--with-credentials` copies) before it can use it. `org-managers.txt` is regenerated when the org changes, so run this again after an `update` that adds a manager. Record the installation's actual assignments in its own deployment docs.
 
+### The HR profiles
+
+`chro`, `talent-scout` and `performance-reviewer` review the agent workforce (`profiles/chro/README.md`). They are recommend-only, and they read other profiles' skills and configuration, so give them a minimal toolset as a recommendation: the terminal (to run `skills/agent-workforce-review/scripts/workforce_snapshot.py`), file read and write in the work directory, and Kanban. Leave out browsing, messaging, scheduling and delegation. The platform does not enforce this, and all profiles run as one operating-system user, so the toolset narrows what an honest or manipulated HR profile is likely to do; it does not stop it.
+
+`update` copies `SOUL.md` and skills, but not `profile.yaml` or `AGENTS.md`, and it never deletes a skill that the repository no longer has. A removed skill, a changed model, a plugin or MCP server outside this repository and connector accounts are applied on the instance, not by pulling the repository.
+
 ## What the installer runs
 
 For each profile it runs `hermes profile create <name> --no-credentials --no-skills --no-alias`, copies `SOUL.md`, `profile.yaml` and each entry of `skills/` into the directory Hermes created, and sets the model with `hermes -p <name> config set`. Then it runs `org-setup` ([Org workflow](#org-workflow)). It finds each profile's directory with `hermes -p <name> config path`, so it does not depend on where the instance keeps its data. The three flags:

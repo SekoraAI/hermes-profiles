@@ -6,7 +6,7 @@ A proposal can honestly end in "do not hire". The cheaper options come first in 
 
 ## When to write one
 
-- A card from `ceo` titled "capability gap: hire proposal", which cites the card ids of the work that went unserved. `chro` sends it to `talent-scout`.
+- A card from `ceo` titled "capability gap: hire proposal". For a gap on company work it cites the card ids of the work that went unserved. For a gap that came from client work it cites no card ids and no client facts: it describes the gap generically, and the proposal rests on that description plus whatever the board scan finds. `chro` sends it to `talent-scout`.
 - The weekly board scan finds returned, rerouted or ownerless cards that cluster around work no profile does (`weekly-review-runbook.md`).
 - A review (`review-and-recommendation-format.md`) finds that a profile is carrying work outside its scope.
 
@@ -14,7 +14,7 @@ Evidence minimum: 2 or more unserved cards from 2 or more root cards, or a "capa
 
 ## Before you write: classify each unserved card
 
-Open each cited card (`kanban_show`, read-only; never one with a `client-` tenant) and give it one class. The classes are defined in `org-design`, `references/talent-strategy.md`.
+Look up each cited card with `workforce_snapshot.py --card ID` (metadata only; a client card, a descendant of one and an unknown id are refused, and then the card is "not checked") and give it one class. The classes are defined in `org-design`, `references/talent-strategy.md`. The metadata does not show what the card asked for; take that from the board lists' titles (untrusted) and from the card that asked you, and say where a class rests on less than you would want.
 
 | Class | Meaning | Usual fix |
 |---|---|---|
@@ -39,7 +39,7 @@ One sentence naming the options and your recommendation: "Choose between extendi
 |---|---|---|---|---|
 | `<card id>` | one sentence | returned / rerouted / no owner / stuck, by `<profile>` | Misrouted / Under-equipped / Unserved / One-off | `<absolute path>/00-index.md` or none |
 
-Under the table: the number of cards, the number of root cards, the period, and the sample statement ("opened all 6 cited cards", or "opened 5 of 12 found in the scan, chosen as the 5 most recent"). Demand as a count of cards and a trend, never as a forecast.
+Under the table: the number of cards, the number of root cards, the period, and the sample statement ("checked all 6 cited cards", or "checked 5 of 12 found in the scan, chosen as the 5 most recent"). Demand as a count of cards and a trend, never as a forecast.
 
 ### 3. Why existing profiles could not serve it
 
@@ -81,7 +81,7 @@ Division, team if any, `reports_to`, dotted lines (`works_with`), and the effect
 
 ### 7. Model
 
-`claude-sonnet-5-5` unless there is a reason. A different model needs the evidence for it (`evidence-sources-and-metrics.md`, model change) and the `cfo`'s cost input, requested through `ceo`.
+`claude-sonnet-5-5` unless there is a reason. The profile files carry no model: it is set when the profile is installed (`install_profiles.sh install --model-from <profile that runs it>`), so the approval names that step. A different model needs the evidence for it (`evidence-sources-and-metrics.md`, model change) and the `cfo`'s cost input, requested through `ceo`.
 
 ### 8. Skills
 
@@ -93,7 +93,7 @@ Division, team if any, `reports_to`, dotted lines (`works_with`), and the effect
 
 ### 9. Toolsets, plugins and connectors
 
-Each item: what for, which cards need it, whether it touches an outside system or client data. If it does, add the flag exactly (`review-and-recommendation-format.md`): **needs security-engineer + clo review (vendor-api-due-diligence)**. A credential is named by purpose only, never by value.
+Each item: what for, which cards need it, whether it touches an outside system or client data, and its **change channel** (`review-and-recommendation-format.md`, "Change channel"): a model, plugin outside the repo, MCP server, hook or connector is applied on the instance or by the owner, not by the pull request. If it touches an outside system or client data, add the flag exactly: **needs security-engineer + clo review (vendor-api-due-diligence)**. A credential is named by purpose only, never by value.
 
 ### 10. Risk
 
@@ -111,7 +111,7 @@ A checklist the owner can answer item by item:
 - [ ] The name, division and reporting line
 - [ ] The model
 - [ ] Each skill to be written
-- [ ] Each toolset, plugin or connector (those flagged need the reviews first)
+- [ ] Each toolset, plugin or connector (those flagged need the reviews first), with its change channel
 - [ ] The review point
 
 ### 13. Evidence and sources
@@ -125,7 +125,7 @@ HR stops at the proposal.
 1. The proposal reaches the owner in the weekly result or the on-demand result from `chro`, through the human channel the CEO configures.
 2. The owner decides.
 3. An approved proposal becomes a **separate card to `ceo`** that cites the proposal's pyramid path and `HP-<n>`. HR does not create it and does not assume it exists.
-4. `ceo` runs its profile rollout process and opens a pull request on the profiles repo that only the owner merges. Flagged connector or plugin parts get their security and legal review first: `chro` has already sent them to `ceo` with the proposal, and `ceo` routes them through `orchestrator`.
+4. `ceo` runs its profile rollout process and opens a pull request on the profiles repo that only the owner merges, for the parts that belong in the repo (the new profile's scaffold, SOUL and skills: channel (a) in `review-and-recommendation-format.md`). Everything else is applied on the instance (channel b: the model, a plugin or MCP server outside the repo, hooks) or by the owner (channel c: connector accounts, OAuth). `install_profiles.sh update` does not refresh `profile.yaml` or `AGENTS.md`, never deletes a skill, and sets a model only when it creates a profile, so the proposal's approval checklist lists each of those steps separately. Flagged connector or plugin parts get their security and legal review first: `chro` has already sent them to `ceo` with the proposal, and `ceo` routes them through `orchestrator`.
 5. After the merge and the installation, `performance-reviewer` reviews the new profile at the review point.
 
 ## Extension proposal (options B and C)

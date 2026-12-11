@@ -11,7 +11,7 @@ A **profile** is defined by:
 | Role | What the profile is for, its principles, its boundaries | `SOUL.md` |
 | Skills | The methodology it loads on demand | Shared skills, bundled into the profile |
 | Model | The language model it runs on | `config.yaml` |
-| Tools | Toolsets, plugins, MCP servers, connectors | `config.yaml` |
+| Tools | Toolsets, plugins, MCP servers, hooks; hosted connector accounts (owner-connected, not in `config.yaml`) | `config.yaml`, and the owner's `hermes connectors` |
 | Place in the org | Division, team, who it reports to, who it may assign cards to, dotted lines | The `org:` block in `profile.yaml`; rendered into the profile's Org Position |
 
 Levers for closing a capability gap, **cheapest first**:
@@ -95,11 +95,11 @@ request ─▶ the profile that owns the domain ─▶ its reports (manager loop
                   │
                   ▼ no profile owns it
                  ceo ──▶ escalates to the human principal
-                  └───▶ also: card "capability gap: hire proposal" to chro
+                  └───▶ company work only: card "capability gap: hire proposal" to chro
 ```
 
 - **Up, not sideways.** A profile that cannot do a card returns it (`returned`) or, having done its part, sends the rest up (`reroute`), naming what is needed and which part of the org it thinks owns it.
-- **Unowned work reaches `ceo`**, the only profile that escalates to the human principal. When `ceo` escalates a capability gap, or `orchestrator` reports that no profile fits, `ceo` also sends `chro` a card, "capability gap: hire proposal", citing the unserved card ids. `chro` sends it to `talent-scout`.
+- **Unowned work reaches `ceo`**, the only profile that escalates to the human principal. When `ceo` escalates a capability gap on company work, or `orchestrator` reports that no profile fits, `ceo` also sends `chro` a card, "capability gap: hire proposal", citing the unserved card ids; it links the card, waits on it, and puts the proposal into its question to the principal. `chro` sends it to `talent-scout`. A gap on client work cannot be sent to `chro` from the client card (the new card would inherit the client tenant, and HR returns client cards): `ceo` describes it generically to the principal, with no card ids and no client facts, or raises it from a company card.
 - **There is no event when a card is returned.** A returned or rerouted card is found by scanning the board (the weekly review, or on request), not by waiting for a notification.
 - **Dotted lines** are two-way consults and named handoffs. Whether a profile may create cards for a dotted-line peer is set by its own Org Position; a profile that may not asks through its manager or through `ceo`.
 - **Gates** (verification, review, audit) sit outside the chain that produced the work and report to a different manager.
