@@ -40,6 +40,9 @@ jobs:
       - name: Run the n8n workflow JSON scanner tests
         run: python3 skills/n8n-workflow-engineering/scripts/test_check_workflow_json.py
 
+      - name: Run the workforce snapshot tests (agent-workforce-review)
+        run: python3 -m unittest discover -s skills/agent-workforce-review/scripts
+
       - name: Check the n8n pre-commit hook template (POSIX sh)
         run: shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
 
