@@ -1,7 +1,7 @@
 ---
 name: n8n-workflow-engineering
 description: "Use when building, changing or reviewing n8n workflows git-only: editing workflow JSON and repository files on a branch and opening a merge request, never connecting to a live n8n instance. Covers the workflow JSON format and diff noise, node types and versions, expressions and the data model, flow logic and error handling, the Code node, AI and MCP nodes in JSON, credentials and the no-secrets pre-commit check, export/import and source control, hosting and version context, licensing for client work, the live-access boundary, and the n8n review points for a merge request."
-version: 1.0.0
+version: 1.1.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -61,7 +61,8 @@ This skill adds n8n specifics to `automation-team-standards` (intake, triage, de
 ## Files in this skill
 
 - `references/`: the files above.
-- `scripts/check_workflow_json.py`: the pre-commit scanner (stdlib Python 3, usage `check_workflow_json.py <file-or-dir>...`, exit 0 clean, 1 findings, 2 internal error or unexaminable input; never prints a secret value). Specified by Appendix A of `references/credentials-and-secrets.md`.
+- `scripts/check_workflow_json.py`: the pre-commit scanner (stdlib Python 3.9+, usage `check_workflow_json.py <file-or-dir>... [--allow-file SPEC]` or `--staged`, exit 0 clean, 1 findings, 2 internal error or unexaminable input; never prints a secret value). Specified by Appendix A of `references/credentials-and-secrets.md`; `--list-rules` prints the rule table.
+- `scripts/test_check_workflow_json.py`: its unittest suite (stdlib; run `python3 test_check_workflow_json.py`).
 - `templates/pre-commit`: git hook template that runs the scanner on staged files.
 
 ## What this skill is not
