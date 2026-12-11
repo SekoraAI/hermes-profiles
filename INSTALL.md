@@ -20,9 +20,9 @@ On 2026-12-06 it was installed in the official Docker image, Hermes Agent v0.23.
 - The CTO wrote its combined pyramid in its scratch workspace, so only the `00-index.md` it passed in `artifacts` survived (Hermes copies those to `kanban/attachments/<card>/`). Each card now creates its output directory as its first command, writes only with absolute paths, and checks the pyramid before it reports.
 - On a second run the CTO created its child cards with its own card in `parents`, which deadlocks: Hermes turned its dependency block into `needs_input`. The manager loop now forbids that, and says how to recover, since workers cannot unlink cards.
 
-With 1.2.0 a third run (card `t_b98ec2ea`, about 9 minutes) worked: correct links between cards, and all three pyramids complete in the work directory. But the CTO linked to its children's pyramids with relative paths one directory off, and no card set `metadata.status` or `metadata.pyramid`. A fourth run showed why instructions alone were not enough with `claude-haiku-4-5`: one profile skipped the check entirely, and its nested `metadata` turned into text inside `summary` (a malformed tool call). The children also named their directories `<root>_arch` and `<root>_sec`, because the card template asked the manager for an id that does not exist until the card is created.
+With 1.2.0 a third run (about 9 minutes) worked: correct links between cards, and all three pyramids complete in the work directory. But the CTO linked to its children's pyramids with relative paths one directory off, and no card set `metadata.status` or `metadata.pyramid`. A fourth run showed why instructions alone were not enough with `claude-haiku-4-5`: one profile skipped the check entirely, and its nested `metadata` turned into text inside `summary` (a malformed tool call). The children also named their directories `<root>_arch` and `<root>_sec`, because the card template asked the manager for an id that does not exist until the card is created.
 
-1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (card `t_85f43672`, about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
+1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
 
 Shared company memory was set up on 2026-12-06 and 2026-12-07 in the same Docker instance, with all 42 profiles recalling from one Hindsight bank (`org-setup --memory-bank <company bank> --memory-url ...`; `check` reported 0 problems). On a throwaway bank, a card's result was stored by the `org-memory` plugin, and a later card in another profile recalled it; the bank was then deleted. The real bank was not written to during testing. Rolling it out to 42 profiles in one run, and later in batches of 5, was followed by a host crash of the Docker Desktop VM; batches of 3 finished, and the installer can be rerun safely after a crash. A weekly review of the bank by the curator profile is not set up.
 
@@ -52,7 +52,7 @@ Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/`
 | `skills/` (every entry) | `<profile dir>/skills/` | Lists each skill for the agent, which loads one with `skill_view('<skill>')`. A category directory such as `architecture/` is copied whole. |
 | `profile.yaml` | `<profile dir>/profile.yaml` | Reads `description`, which the Kanban decomposer uses to route tasks by role. Hermes ignores the `skills:` and `org:` blocks. |
 
-Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 44 profiles this is 44 profile directories and 169 skill directories.
+Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 46 profiles this is 46 profile directories and 177 skill directories.
 
 `hermes profile create` adds the rest of the directory itself: an empty `.env`, the session database, and folders for memories, sessions, logs and cron jobs.
 
@@ -297,6 +297,27 @@ done
 ```
 
 Set `model.provider` and `model.base_url` too when the model comes from a different provider. A custom (local) endpoint is defined in the default profile's `config.yaml` under `providers:`; a named profile needs that entry in its own `config.yaml` (and the endpoint key in its `.env`, which `--with-credentials` copies) before it can use it. `org-managers.txt` is regenerated when the org changes, so run this again after an `update` that adds a manager. Record the installation's actual assignments in its own deployment docs.
+
+### The HR profiles
+
+`chro`, `talent-scout` and `performance-reviewer` review the agent workforce (`profiles/chro/README.md`). They are recommend-only, and they read other profiles' skills and configuration, so give them a minimal toolset as a recommendation: the terminal (to run `skills/agent-workforce-review/scripts/workforce_snapshot.py`), file read and write in the work directory, and Kanban. Leave out browsing, messaging, scheduling and delegation. The platform does not enforce this, and all profiles run as one operating-system user, so the toolset narrows what an honest or manipulated HR profile is likely to do; it does not stop it.
+
+`update` copies `SOUL.md` and skills, but not `profile.yaml` or `AGENTS.md`, and it never deletes a skill that the repository no longer has. A removed skill, a changed model, a plugin or MCP server outside this repository and connector accounts are applied on the instance, not by pulling the repository.
+
+**Install `talent-scout` and `performance-reviewer` with the model of `chro`.** All three HR profiles run on `claude-sonnet-5-5`. The two new profiles do not exist on an instance that was set up before they were added, and `update` does not create a profile: use `install`. A plain `install` copies the **default profile's** model, which on many instances is not `claude-sonnet-5-5`, and the manager tier command above moves only the profiles in `scripts/org-managers.txt` (`chro`, not the two reports). So copy the model from `chro`, whose model is already set:
+
+```sh
+scripts/install_profiles.sh install --only "talent-scout performance-reviewer" --model-from chro
+```
+
+Add the instance's usual `--memory-bank`, `--memory-url` and `--workdir` flags. If `chro`'s model is not `claude-sonnet-5-5` yet, or you installed with a plain `install`, set the model by hand for each of the two:
+
+```sh
+hermes -p talent-scout config set model.default claude-sonnet-5-5
+hermes -p performance-reviewer config set model.default claude-sonnet-5-5
+```
+
+Set `model.provider` and `model.base_url` too when the model comes from a different provider. Check the result with `hermes -p talent-scout config show`.
 
 ## What the installer runs
 

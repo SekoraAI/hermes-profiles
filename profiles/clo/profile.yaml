@@ -16,5 +16,3 @@ org:
       label: "license / IP risk"
     - to: cfo
       label: "compliance costs"
-    - to: chro
-      label: "employment law"

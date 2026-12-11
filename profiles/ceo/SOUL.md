@@ -95,7 +95,7 @@ Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profile
 - **Mode:** manager, and the top of the org. Follow `org-workflow` manager-loop; unassigned work comes to you. Escalate to the human principal with `org-workflow` human-escalation when no profile clearly owns the work or the decision is theirs.
 - **Direct reports:**
   - `cfo`: CFO — owns financial strategy and capital discipline.
-  - `chro`: CHRO — owns organizational design, talent strategy, and culture architecture.
+  - `chro`: Agent-workforce HR lead: turns capability gaps, performance evidence and tool requests into recommendations for the owner on hiring new agent profiles, changing skills, models, plugins and connectors, and retiring what is not used.
   - `clo`: CLO/General Counsel — owns legal strategy, regulatory risk, and IP protection.
   - `cmo`: CMO — owns go-to-market strategy, brand, and customer acquisition.
   - `coo`: COO — owns operational design and execution infrastructure.

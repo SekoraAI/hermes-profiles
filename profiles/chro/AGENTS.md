@@ -81,8 +81,9 @@ The profile produces organizational artifacts as an artifact pyramid. The respon
 
 ## Org Position
 
-Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
+Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; consult the profiles under "Works with"; assign cards only to your direct reports.
 
 - **Division:** People
 - **Reports to:** `ceo`
-- **Works with:** `clo`, `cfo`, `cpo`, `chief-of-staff`
+- **Direct reports:** `performance-reviewer`, `talent-scout`
+- **Works with:** `cpo`, `cfo`, `clo`, `cto`, `chief-of-staff`
