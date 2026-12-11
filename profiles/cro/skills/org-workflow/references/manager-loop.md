@@ -39,7 +39,7 @@ For each part, call `kanban_create`:
 <what the original request was, who it is for, links or paths to inputs>
 
 ## Decisions already made
-<the decisions from step 2 this card depends on>
+<the decisions from step 2 this card depends on. For code: the repository, the branch and the draft PR/MR URL once it exists, so every card pushes to the same branch>
 
 ## Output
 Root card: <root card id>. An artifact pyramid in <absolute work dir>/<root card id>/<your own card id>/
@@ -79,6 +79,7 @@ When you are started again:
 2. Check each result against what you asked for. For a child that came back with `metadata.status: "returned"` or `"reroute"`, or with work that does not meet the request:
    - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
    - none fits: treat it as out of scope (below).
+   - a child **returned** because it could not push or open the PR/MR (its `needs` says why): route the push to a profile in **May assign cards to** that can make it, with the branch, local path, commit sha and reason in the card body, **before** asking anyone to review. If none can, that is out of scope (below), and the question to the owner is about the missing access.
 3. Make sure your output directory exists in this new run: run the command in `intake.md` step 4 again (it is the same path as before). You are in a fresh scratch workspace.
 4. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by their absolute paths (for example `[architecture](/abs/work/dir/<root>/<child id>/00-index.md)`), never with `../`.
 
@@ -97,6 +98,8 @@ kanban_complete(
 
 Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
+**If the work includes code,** the PR/MR URL goes first in `summary`, and `metadata` gains `pr_url` and `head_sha` (the URL and sha your children reported, or the ones you pushed). Keep the PR/MR a draft until the work's reviews are done, then mark it ready for review; never merge. A report that asks for a review without the PR/MR URL is incomplete (`artifacts.md`, "Code changes").
+
 Completing your card wakes whoever is waiting on it: your manager's card, or the chat that created it.
 
 ### Report what actually happened
@@ -113,6 +116,7 @@ Your report is read by a person who cannot see the board. Before you write it:
 Work that no profile in **May assign cards to** can do goes up, not sideways:
 
 - **Not the CEO:** `kanban_complete` with `metadata.status: "reroute"` and `metadata.needs: "<the work, and which part of the org you think owns it>"`, after finishing every part that was yours. Your manager resumes and routes it.
+- **No profile fits:** when no profile in your list and no one else in the org can do the work, say so in a way the CEO can cite: `metadata.status: "reroute"` and a `metadata.needs` that starts with `capability gap:`, followed by the work and, for company cards, the ids of the cards left unserved. If the unserved work is on a `client-<slug>` card, or descends from one, describe the gap generically instead: no card ids, no client name, no client facts. Use that prefix only when the work has no owner in the org; otherwise write the "which part of the org you think owns it" text above. `orchestrator` does the same when no profile fits. Contributors do not use the prefix (`contributor-loop.md`, step 4).
 - **The CEO:** load `human-escalation.md`.
 
 If you only need a fact or an opinion from a peer that is not in your list, say so in your result. Do not create the card.

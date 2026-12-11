@@ -16,6 +16,7 @@ Compare the request with your role (SOUL.md) and your skills.
 - Write your pyramid where the card body's **Output** section says, which is under the instance work directory (`cat "$HERMES_HOME/org-workdir"`). Your directory is always `<work dir>/<root card id>/<your card id>/`, with your own card id (`$HERMES_KANBAN_TASK`) as its name. If the Output section names another directory (a Kanban workspace `…/kanban/workspaces/…`, or a made-up name such as `<root>_arch`), take only the root card id from it and use that directory instead. See `artifacts.md`.
 - Respect every item in the card's **Decisions already made**. If one is wrong, say so in your result instead of quietly changing it.
 - On long work, call `kanban_heartbeat(note="…")` at least once an hour.
+- **If you change code in a repository, it reaches the owner as a PR/MR** (`artifacts.md`, "Code changes"). If the card or an earlier card names a branch and PR/MR, push to that branch. If you are the first to commit to the repository for this work, push the branch and open a **draft** PR/MR. Do not mark it ready and never merge.
 
 ## 3. Report
 
@@ -31,6 +32,17 @@ kanban_complete(
 
 Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
+When the work is code, put the PR/MR URL first in `summary` and add `pr_url` and `head_sha` to `metadata`:
+
+```
+kanban_complete(
+    summary="<PR/MR URL> <the answer in one or two sentences> Pyramid: <abs path>/00-index.md",
+    metadata={"status": "done", "pyramid": "<abs path>/00-index.md",
+              "pr_url": "<PR/MR URL>", "head_sha": "<sha pushed>"},
+    artifacts=["<abs path>/00-index.md"],
+)
+```
+
 ## 4. Return work that is not yours
 
 ```
@@ -40,6 +52,8 @@ kanban_complete(
               "pyramid": "<abs path>/00-index.md, only if you did a part"},
 )
 ```
+
+If the work is done but you cannot push or open the PR/MR, return it the same way, with the exact reason, the branch, the local path and the commit sha in `needs` (`artifacts.md`, "Code changes"). Do not ask the owner anything yourself; the manager routes the push.
 
 Completing, not blocking, matters here. The profile that sent the card is waiting on it, and a completed card wakes it so it can route the work again. A blocked card leaves it waiting and asks a human instead.
 

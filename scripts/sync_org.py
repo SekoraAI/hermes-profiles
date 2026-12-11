@@ -11,6 +11,9 @@ Each profile's `org:` block is the source of truth:
       staff: true                       # optional: staff role, not a line manager
       tagline: "flow, WIP, board design" # optional: short text shown in charts
       routes_to_any: true               # optional: routes to every profile (orchestrator)
+      assign_only: reports              # optional: may assign cards to its direct reports and
+                                        # staff only; dotted-line peers are consulted, never
+                                        # assigned (needs at least one report)
       works_with:                       # dotted lines; each one shows on both profiles
         - reviewer                      # plain link
         - to: backend-engineer          # link drawn in the declaring profile's chart
@@ -50,11 +53,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_profiles import load_yaml  # noqa: E402  (rejects duplicate YAML keys)
 
 PRINCIPAL = "principal"
-ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "works_with"}
+ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "assign_only",
+            "works_with"}
+ASSIGN_ONLY_VALUES = {"reports"}
 ENTRY_KEYS = {"to", "label", "note", "direction", "draw"}
 POSITION_INTRO = (
     "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under \"Works with\"."
+)
+# `assign_only: reports`: the peers under "Works with" are consulted, never assigned cards.
+POSITION_INTRO_ASSIGN_ONLY = (
+    "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
+    "Take mandates from the profile you report to and escalate to it; consult the profiles under \"Works with\"; "
+    "assign cards only to your direct reports."
 )
 
 
@@ -104,6 +115,13 @@ class Org:
                     self.err(p, f"{k}: must be true or false")
             if o.get("lead") and "team" not in o:
                 self.err(p, "lead: needs a `team`")
+            if "assign_only" in o:
+                if not isinstance(o["assign_only"], str) or o["assign_only"] not in ASSIGN_ONLY_VALUES:
+                    self.err(p, "assign_only: must be `reports`")
+                elif o.get("routes_to_any"):
+                    self.err(p, "assign_only: cannot be combined with `routes_to_any`")
+                elif not any(q.get("reports_to") == p for q in self.data.values()):
+                    self.err(p, "assign_only: needs at least one profile that reports to it")
             boss = o.get("reports_to")
             if boss == PRINCIPAL:
                 roots.append(p)
@@ -251,12 +269,18 @@ class Org:
         return [n for n in self.links[p] if n in self.data and n != boss and n not in self.reports[p]]
 
     def may_assign(self, p: str) -> list[str]:
-        """Profiles p may assign Kanban cards to; empty for individual contributors."""
+        """Profiles p may assign Kanban cards to; empty for individual contributors.
+
+        `assign_only: reports` limits the list to p's direct reports and staff; its
+        dotted-line peers stay under "Works with" as profiles to consult.
+        """
         if not self.is_manager(p):
             return []
         if self.data[p].get("routes_to_any"):
             return [x for x in self.order() if x not in (p, self.ceo)]
         out = list(self.reports[p])
+        if self.data[p].get("assign_only") == "reports":
+            return out
         out += [n for n in self.peers(p) if n not in out and n != self.ceo]
         return out
 
@@ -336,6 +360,10 @@ class Org:
             peers = [n for n in self.peers(p) if n != self.ceo] if not self.is_manager(p) else []
             if peers:
                 lines.append("- **Dotted lines (name them when you return work):** " + ", ".join(peer_text(n) for n in peers))
+            consult = [n for n in self.peers(p) if n != self.ceo] if o.get("assign_only") == "reports" else []
+            if consult:
+                lines.append("- **Works with (consult them; never assign them cards):** "
+                             + ", ".join(peer_text(n) for n in consult))
         if PRINCIPAL in self.links[p] and p != self.ceo:
             lines.append("- **Serves the human principal directly** as well as through `" + o["reports_to"] + "`.")
         return "\n".join(lines) + "\n"
@@ -343,7 +371,8 @@ class Org:
 
     def position(self, p: str) -> str:
         o = self.data[p]
-        lines = ["## Org Position", "", POSITION_INTRO, "",
+        intro = POSITION_INTRO_ASSIGN_ONLY if o.get("assign_only") == "reports" else POSITION_INTRO
+        lines = ["## Org Position", "", intro, "",
                  f"- **Division:** {self.division_text(p)}",
                  f"- **Reports to:** {self.boss_text(p)}" + (" (staff role, not a line manager)" if o.get("staff") else "")]
         line_reports = [c for c in self.reports[p] if not self.data[c].get("staff")]
@@ -604,6 +633,8 @@ class Org:
             assign = self.may_assign(p)
             if assign:
                 rec["may_assign_to"] = assign
+            if o.get("assign_only"):
+                rec["assign_only"] = o["assign_only"]
             if PRINCIPAL in self.links[p] or any(e["to"] == PRINCIPAL for e in self.entries[p]):
                 rec["serves_principal_directly"] = True
             profiles[p] = rec
@@ -654,7 +685,9 @@ class Org:
                 "role is one of ceo, staff, executive, team-lead or specialist. Staff roles coordinate but manage "
                 "no one's work; a profile with routes_to_any may route work to any profile.",
                 "may_assign_to lists the only profiles a profile may assign Kanban cards to: its direct reports, "
-                "its staff and its dotted-line peers. A profile without it does its own work and returns work "
+                "its staff and its dotted-line peers, or only its direct reports and staff when it has "
+                "assign_only: reports (its peers are then consulted, never assigned). A profile without it does "
+                "its own work and returns work "
                 "that is not its own to whoever sent it. The org-workflow skill describes the loop.",
                 "Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff "
                 "passes that path, not a summary.",

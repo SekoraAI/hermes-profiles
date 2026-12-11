@@ -1,62 +1,59 @@
 ---
 name: org-design
-description: >-
-  CHRO methodology — organizational design (team topologies, span of control,
-  reporting structures), talent strategy (make-vs-buy, skill taxonomies,
-  succession planning), compensation frameworks (market benchmarking, equity
-  design, leveling), culture architecture (values codification, rituals,
-  psychological safety), organizational health metrics (eNPS, retention risk,
-  engagement surveys), DEI strategy (inclusive design, equitable systems,
-  belonging).
-version: 1.0.0
+description: "Use when designing or changing the structure of an agent workforce: where a profile sits, who it reports to, how work is routed and escalated, whether a capability gap needs a new profile, an extension of one, or only a skill, and when a profile should be merged or retired. Covers team topology for agents, spans of control and the Kanban manager and contributor loops, decision rights, capability inventory, skill taxonomy and workforce planning from demand evidence."
+version: 2.0.0
 author: Hermes Agent community
 license: MIT
 metadata:
   hermes:
-    tags: [org-design, chro, hr, talent-strategy, compensation, culture, organizational-health, dei, succession-planning]
+    tags: [org-design, chro, agent-workforce, team-topology, routing, capability-gaps, skills, workforce-planning]
 ---
 
-# Organizational Design — CHRO Methodology
+# Org Design for an Agent Workforce
 
-CHRO-level methodology for organizational design, talent strategy, compensation, culture, and organizational health. This skill provides the frameworks and reference material for a chief human resources officer profile.
+Methodology for designing the structure of a workforce of agent profiles: what each profile is for, how work reaches it, who it reports to, and how the structure changes when the work changes. It is used by `chro` and `talent-scout`, and by any profile asked to judge where a new capability belongs.
 
-## When to Load
+A profile is a role (its SOUL), a set of skills, a model, tools (toolsets, plugins, connectors) and a place in the org (its Org Position). Designing the workforce means choosing what goes in which profile, and the cheapest change that closes a gap.
 
-| Trigger | What's Needed |
-|---------|---------------|
-| Design organizational structure | `references/organizational-design.md` — team topologies, span of control, reporting structures, health metrics |
-| Develop talent strategy | `references/talent-strategy.md` — make-vs-buy, skill taxonomies, succession planning, 9-box grid |
-| Build compensation frameworks | `references/compensation-frameworks.md` — market benchmarking, equity design, leveling bands, variable pay |
-| Define culture and values | `references/culture-architecture.md` — values codification, rituals, psychological safety, eNPS, DEI |
-| Assess org health | `references/culture-architecture.md` — engagement drivers, retention indicators, DEI maturity |
-| Plan succession pipeline | `references/talent-strategy.md` — pipeline coverage, 9-box grid, talent review cadence |
+This skill is methodology only. Whoever uses it **recommends**: a structural change reaches the profiles repo through the rollout the CEO runs, as a pull request that only the owner merges. Evidence for a recommendation comes from `agent-workforce-review`.
 
-## Loading Order
+## When to load
 
-```text
-skill_view('org-design')
-# Then domain-specific references:
-skill_view('org-design', file_path='references/organizational-design.md')
-skill_view('org-design', file_path='references/talent-strategy.md')
-skill_view('org-design', file_path='references/compensation-frameworks.md')
-skill_view('org-design', file_path='references/culture-architecture.md')
-```
+| Trigger | Load |
+|---|---|
+| Place a profile in the org, choose a manager or a team, set spans of control, decide whether a profile manages or contributes | `references/organizational-design.md` |
+| Work is being returned, rerouted or has no owner; decide how it should be routed or escalated | `references/organizational-design.md` (routing and escalation) |
+| Decide whether a gap needs a new profile, an extended profile or a skill | `references/organizational-design.md` (add, extend or skill), then `references/talent-strategy.md` (capability-gap analysis, make, extend or retire) |
+| Take stock of what the workforce can do, check skill coverage, or plan from demand | `references/talent-strategy.md` |
+| Judge whether a profile should be kept, merged or retired | `references/talent-strategy.md` (lifecycle and retirement) |
 
-## Reference Files
+Load with `skill_view(name="org-design", file_path="references/<file>")`.
 
-| Reference | Purpose |
-|-----------|---------|
-| `references/organizational-design.md` | Team topologies (stream-aligned, enabling, complicated-subsystem, platform), span of control, reporting structures (functional, matrix, stream-aligned), organizational health metrics |
-| `references/talent-strategy.md` | Make-vs-buy decision matrix, skill taxonomies, succession planning (pipeline coverage, 9-box grid), talent review cadence, retention risk indicators |
-| `references/compensation-frameworks.md` | Market benchmarking (Radford, Levels.fyi), equity instruments (ISO, NSO, RSU), grant benchmarks by level, vesting schedules, leveling bands, variable pay, comp review cadence |
-| `references/culture-architecture.md` | Values codification template, rituals cadence, psychological safety (4 stages, measurement, building), organizational health metrics (eNPS benchmarks, engagement drivers, retention indicators), DEI strategy and maturity model |
+## References
 
-## Output Contract
+| File | Content |
+|---|---|
+| `references/organizational-design.md` | The unit of design and the levers, ordered by cost; team topologies for agents (stream-aligned, enabling, complicated-subsystem, platform) and interaction modes; spans of control and depth; the manager and contributor loops; routing and escalation; decision rights; when to add a profile, extend one or add a skill; structural health diagnostics |
+| `references/talent-strategy.md` | Capability inventory; skill taxonomy for agent profiles; capability-gap analysis with its four classes; make, extend or retire; profile lifecycle and retirement criteria; workforce planning from demand evidence |
 
-The profile using this skill produces artifact pyramids. The response to any caller is the absolute path to `00-index.md`. See `artifact-pyramids` skill for the specification.
+## Principles
 
-## Related Skills
+1. **Use the cheapest change that closes the gap.** A routing fix costs less than a skill change, a skill change less than extending a profile, extending a profile less than a new profile. Each step up adds something to review, maintain and keep consistent.
+2. **Structure follows observed work.** Design from cards that were returned, rerouted, blocked or never owned, not from a picture of what an organization of this kind usually has.
+3. **A profile exists for a reason that can be stated and checked.** Role, boundaries and an output contract. If its scope cannot be told apart from a neighbour's, it is a routing problem waiting to happen.
+4. **Work goes up, not sideways.** A profile that cannot do a card returns it or sends it to its manager; unowned work reaches `ceo`. Dotted lines are for consults and handoffs the Org Position allows.
+5. **Gates stay independent of the work they check.** A verifier, reviewer or auditor does not report to the profile whose output it judges.
+6. **Say what is not known.** Roles, teams and reports come from the org chart and the cards, not from memory. Where the evidence is thin, write "not decided" or "role scope not verified".
 
-- `artifact-pyramids` — output contract
-- `implementation-planning` — team-level work breakdown
-- `product-strategy` — CPO methodology (complementary for org design around product teams)
+## Output contract
+
+The profile using this skill produces artifact pyramids. The reply is the absolute path to `00-index.md` (`artifact-pyramids`).
+
+## Related skills
+
+- `agent-workforce-review`: evidence sources, metrics, the hire-proposal and review formats, the read-only snapshot script.
+- `org-workflow`: how cards, loops and escalation work on an instance.
+- `executive-methodology`: shared decision frameworks for C-suite profiles, loaded by `chro`.
+- `operational-design`: COO methodology for process design, scaling and team topology.
+- `orchestration-methodology`: decomposing and routing multi-specialist work.
+- `artifact-pyramids`: output contract.

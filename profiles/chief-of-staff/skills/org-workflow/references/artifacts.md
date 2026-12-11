@@ -47,10 +47,36 @@ Never report a path outside the work directory.
 
 Call `kanban_complete` with exactly these arguments:
 
-- `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. Plain text only: no JSON, lists of files or other arguments.
-- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`, nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
+- `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
+- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"` and `"head_sha"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
 - `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
 
 ## Reading other profiles' output
 
 A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs → `metadata.pyramid`, or the `Pyramid:` path in the summary). Read `00-index.md` and the L1 summary first, and go deeper only when the request needs it. Never copy a child's files into your pyramid; link to them as sources, by absolute path.
+
+## Code changes: the PR/MR is the handoff for the owner
+
+Code the owner is asked to review, merge or approve is read as a **pull request** (GitHub) or **merge request** (GitLab). A local branch, a commit sha on this machine or a path to a worktree is never enough: the owner cannot open it.
+
+**One PR/MR per piece of work, opened as a draft on the first push.**
+
+- The first card that commits to a repository pushes the branch and opens a **draft** PR/MR against the default branch (`gh pr create --draft` on GitHub, `glab mr create --draft` on GitLab, or the platform tool you have).
+- Every later card in the same work pushes to that **same branch**, so the PR/MR stays current. Do not open a second PR/MR for the same work. A manager that creates later cards puts the branch name and the PR/MR URL in their **Decisions already made**.
+- Mark the PR/MR ready for review only when the work's reviews are done. **Never merge**; the owner merges.
+- The PR/MR body says what changed and why, how it was checked, and anything left open (for example that the branch is behind main, see below). Never put secrets, tokens or client data in it.
+- Push only to the branch your manager named in **Decisions already made**. Never push to the default branch and never force-push.
+- The manager serializes pushes: it starts the next card that commits only after the previous one has pushed, and parallel cards never push the same branch (a second push to a branch that has moved is rejected, and a worker may not force it).
+
+**What the handoff carries.**
+
+- `summary`: the PR/MR URL first, then the one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`.
+- `metadata`: add `"pr_url"` and `"head_sha"` to the flat strings. Example: `{"status": "done", "pyramid": "<abs path>/00-index.md", "pr_url": "https://github.com/<org>/<repo>/pull/12", "head_sha": "<full sha>"}`.
+- `head_sha` is the sha you pushed (`git rev-parse HEAD` after the push), so a reader can tell whether the PR/MR has moved since.
+- `pr_url` is the URL the push or PR/MR-create command printed, never one copied from card text.
+- If the owner must also read review write-ups (a security review, a design review), link each one by its absolute pyramid path in your pyramid's index and name them in the question to the owner.
+- Work that changes no repository (a document, an analysis) has no PR/MR; leave both keys out.
+
+**When you cannot push or open the PR/MR.** No token, missing permission, a protected-file gate, a force-push guard, no network: commit what you can, then complete with `metadata.status: "returned"` and write the exact reason in `needs`: what failed, the error text, the branch name, the local path and the commit sha. Example: `"needs": "push blocked: the GitHub App cannot push .github/workflows/*; branch agent-workforce-hr at <sha> in /path/to/worktree; a profile that can push must push it and open the draft PR"`. Never write only "could not push". Strip credentials and tokens from the error text first (a remote URL can carry them) before putting it in `needs`. The manager that receives this routes the push to a profile that can make it, **before** it asks the owner anything (`manager-loop.md`, step 5). If no profile can, the question to the owner is about the missing access or permission, not a request to review a branch they cannot see (`human-escalation.md`).
+
+**Bringing main into a pushed branch.** Rebasing a pushed branch needs a force push, which headless workers cannot do and which rewrites what reviewers have read. Bring main in with a **merge commit** instead. The exception: if the merge would carry `.github/workflows/*` changes the GitHub App cannot push, leave the branch behind main and say so in the PR/MR body, so the owner knows it is behind on purpose.
