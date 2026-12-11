@@ -3,14 +3,21 @@
 
 One run posts (a) a formal PR review on the reviewed head sha and (b) one check run
 named agent-review/<role> on the same sha. With --start it posts only an in_progress
-check run; the final post then completes that run (PATCH) instead of adding a second
-one. Python 3 standard library only; the JWT is signed with `openssl dgst`.
+check run (or reuses this App's run already on that sha); the final post then completes
+that run (PATCH) instead of adding a second one. Python 3.9 or newer, standard library
+only; the JWT is signed with `openssl dgst`.
 
-With --docs-only (roles security and cto only) it posts no review: it fetches the PR's
-changed-file list itself, and only when every changed file is one of the top-level paths
-README.md, LICENSE, CONTRIBUTING.md or INSTALL.md (exact match, no rename or copy) does it
-post a success check run with the summary "not required: docs-only". The flag only asks
-for the fast path; the helper decides, and refuses with nothing posted otherwise.
+Re-running is safe. If this App already has a review on the sha with the same verdict,
+the full post does not post a second review: it posts only the check, if that is
+missing. --check-only does only that, and refuses when there is no such review.
+
+With --docs-only (roles security and cto only) it posts no review: it requires the PR's
+base to be the repository's default branch, reads the changed files of exactly
+<base sha>...<sha> from GitHub itself, and only when every changed file (added, modified
+or deleted) is one of the top-level paths README.md, LICENSE, CONTRIBUTING.md or
+INSTALL.md (exact match, no rename or copy) does it post a success check run with the
+summary "not required: docs-only". The flag only asks for the fast path; the helper
+decides, and refuses with nothing posted otherwise.
 
 Nothing about Kanban goes to GitHub: no card id, no pyramid path. The check-run summary
 is only the verdict, the reviewed sha and the review URL.
@@ -19,28 +26,34 @@ Usage:
   github-pr-review --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
                    --body-file <md>
   github-pr-review --start --repo OWNER/REPO --pr N --sha <40-hex>
+  github-pr-review --check-only --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
   github-pr-review --docs-only --repo OWNER/REPO --pr N --sha <40-hex>
 
 Credentials (the calling profile's own, never another profile's):
-  $HERMES_HOME/github-app.pem            the App's private key
+  $HERMES_HOME/github-app.pem            the App's private key (mode 600: refused if group
+                                         or others can read it)
   $HERMES_HOME/.env                      GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID,
                                          GITHUB_APP_REPOS (comma list of repo names),
                                          GITHUB_REVIEW_ROLE (reviewer | security | cto)
-  Real environment variables of the same names override .env values.
-  GITHUB_API_URL overrides https://api.github.com. It exists for the offline tests only;
-  a non-https value is accepted only for 127.0.0.1 / localhost.
+  GITHUB_REVIEW_ROLE is read from .env only; an environment variable of that name is
+  ignored. For the other three names a real environment variable overrides .env.
+  GITHUB_API_URL overrides https://api.github.com for the offline tests only: it is
+  accepted only for a loopback host (127.0.0.1, localhost, ::1).
+  The installation token is narrowed to GITHUB_APP_REPOS and to contents:read,
+  pull_requests:write and checks:write, and revoked when the run ends. Redirects are
+  refused.
 
-Stdout: the review URL, the check-run URL and the conclusion, one per line
-(--start: the check-run URL and "in_progress"; --docs-only: the check-run URL and
-"success"). Nothing else; tokens, the JWT and the
-key are never printed.
+Stdout: the review URL, the check-run URL and the conclusion, one per line (also for
+--check-only; --start: the check-run URL and its status; --docs-only: the check-run URL
+and "success"). Nothing else; tokens, the JWT and the key are never printed.
 
 Exit codes:
-  0 success
+  0 success (also when everything was already posted and nothing new was needed)
   2 usage or configuration error
-  3 refused: PR not open, head moved, malformed sha, or (--docs-only) role reviewer,
+  3 refused: PR not open, head moved, malformed sha; --check-only: no review of this App
+    with that verdict on the sha; --docs-only: role reviewer, base not the default branch,
     no changed files, or a changed file outside the docs-only paths
-  4 refused: review-body hygiene (secret markers, local paths, card ids, user name)
+  4 refused: review-body hygiene (secret markers, local paths, card or session ids, user name)
   5 GitHub API or network error (with --docs-only: also a changed-file list that cannot
     be read completely and unambiguously)
 """
@@ -48,53 +61,74 @@ Exit codes:
 import argparse
 import base64
 import getpass
+import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+try:
+    import pwd
+except ImportError:  # not on POSIX
+    pwd = None
+
 EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API = 0, 2, 3, 4, 5
 ROLES = ("reviewer", "security", "cto")
 DEFAULT_API = "https://api.github.com"
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 PROG = "github-pr-review"
 # The docs-only fast path: exact top-level paths, case-sensitive. Never the reviewer.
 DOCS_ONLY_PATHS = frozenset(("README.md", "LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
 DOCS_ONLY_ROLES = ("security", "cto")
 DOCS_ONLY_SUMMARY = "not required: docs-only"
-FILES_PER_PAGE = 100
 FILES_MAX = 3000  # GitHub lists at most 3000 files of a PR; at that size the list may be cut
+COMPARE_FILES_MAX = 300  # the compare endpoint returns at most 300 files
+REVIEW_PAGES_MAX = 30
+# What the installation token may do: read the diff (compare), post reviews, post checks.
+TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
+# The review state GitHub reports for each review event this helper posts.
+EVENT_STATE = {"COMMENT": "COMMENTED", "APPROVE": "APPROVED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 # Token and key markers that must never reach a public review body.
 SECRET_PATTERNS = [
-    ("ghs_", re.compile(r"ghs_")),
-    ("ghp_", re.compile(r"ghp_")),
-    ("gho_", re.compile(r"gho_")),
-    ("ghu_", re.compile(r"ghu_")),
-    ("ghr_", re.compile(r"ghr_")),
-    ("github_pat_", re.compile(r"github_pat_")),
-    ("glpat-", re.compile(r"glpat-")),
-    ("-----BEGIN", re.compile(r"-----BEGIN")),
-    ("xox[bpa]-", re.compile(r"xox[bpa]-")),
+    ("ghs_", re.compile(r"ghs_", re.IGNORECASE)),
+    ("ghp_", re.compile(r"ghp_", re.IGNORECASE)),
+    ("gho_", re.compile(r"gho_", re.IGNORECASE)),
+    ("ghu_", re.compile(r"ghu_", re.IGNORECASE)),
+    ("ghr_", re.compile(r"ghr_", re.IGNORECASE)),
+    ("github_pat_", re.compile(r"github_pat_", re.IGNORECASE)),
+    ("glpat-", re.compile(r"glpat-", re.IGNORECASE)),
+    ("-----BEGIN", re.compile(r"-----BEGIN", re.IGNORECASE)),
+    ("xox[bpa]-", re.compile(r"xox[bpa]-", re.IGNORECASE)),
+    # Case-sensitive on purpose: the macOS home prefix. A lower-case /users/ is a common
+    # URL path (the GitHub API has one) and is not refused.
     ("/Users/", re.compile(r"/Users/")),
 ]
 # Markers of the private side (Kanban, the work directory, this machine) that must never
 # reach a public review body. The user name and the home path are checked in hygiene().
 LOCAL_PATTERNS = [
-    ("a Kanban card id", re.compile(r"\bt_[0-9a-f]{8}\b")),
+    # No word boundary: pr_t_<hex>, card_t_<hex> and longer ids are caught too.
+    ("a Kanban card id", re.compile(r"t_[0-9a-f]{8,}", re.IGNORECASE)),
+    ("a session id", re.compile(r"local-[0-9a-f]{16,}", re.IGNORECASE)),
+    ("a session id", re.compile(r"(?<![0-9])[0-9]{8}_[0-9]{6}_[0-9a-f]{4,}", re.IGNORECASE)),
     ("'org-workdir'", re.compile(r"org-workdir", re.IGNORECASE)),
     ("'Google Drive'", re.compile(r"Google Drive", re.IGNORECASE)),
     ("'.hermes/'", re.compile(r"\.hermes/", re.IGNORECASE)),
     ("'~/'", re.compile(r"~/")),
     ("'.localdomain'", re.compile(r"\.localdomain", re.IGNORECASE)),
 ]
+# A Markdown backslash escape before ASCII punctuation (t\_abc renders as t_abc).
+MD_ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
 
 
 class Fail(Exception):
@@ -110,10 +144,24 @@ class UsageParser(argparse.ArgumentParser):
         raise Fail(EXIT_USAGE, message)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect: a redirect would carry the Authorization header to its target."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # urllib then raises HTTPError with the 3xx code
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def parse_args(argv):
-    p = UsageParser(prog=PROG, description="Post a PR review and an agent-review/<role> check run.")
+    p = UsageParser(prog=PROG, description="Post a PR review and an agent-review/<role> check run.",
+                    allow_abbrev=False)
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--start", action="store_true", help="post only an in_progress check run")
+    mode.add_argument("--start", action="store_true",
+                      help="post only an in_progress check run (reuses this App's run on the sha)")
+    mode.add_argument("--check-only", action="store_true",
+                      help="post only the check run for this App's review already on the sha")
     mode.add_argument("--docs-only", action="store_true",
                       help="security/cto only: post a success check without a review if the helper "
                            "verifies that every changed file is a top-level README.md, LICENSE, "
@@ -136,12 +184,17 @@ def parse_args(argv):
         if extra:
             mode = "--start" if a.start else "--docs-only"
             raise Fail(EXIT_USAGE, f"{mode} takes only --repo, --pr and --sha; got " + ", ".join(extra))
+    elif a.check_only:
+        if a.body_file:
+            raise Fail(EXIT_USAGE, "--check-only takes no --body-file (the review is already posted)")
+        if not a.verdict:
+            raise Fail(EXIT_USAGE, "missing --verdict")
     else:
         missing = [f for f, v in (("--verdict", a.verdict), ("--body-file", a.body_file)) if not v]
         if missing:
             raise Fail(EXIT_USAGE, "missing " + ", ".join(missing))
-        if a.approve and a.verdict != "pass":
-            raise Fail(EXIT_USAGE, "--approve is allowed only with --verdict pass")
+    if a.approve and a.verdict != "pass":
+        raise Fail(EXIT_USAGE, "--approve is allowed only with --verdict pass")
     return a
 
 
@@ -150,20 +203,39 @@ def check_sha(sha):
         raise Fail(EXIT_REFUSED, "refused: --sha must be the full 40-character lowercase hex head sha")
 
 
-def current_user():
+def passwd_entry():
+    """The passwd entry of the real user id, or None. Not derived from $USER or $HOME."""
+    if pwd is None:
+        return None
     try:
-        return getpass.getuser()
+        return pwd.getpwuid(os.getuid())
+    except (KeyError, OSError):
+        return None
+
+
+def current_users():
+    """The OS user name as the environment and as the passwd entry see it."""
+    found = set()
+    try:
+        found.add(getpass.getuser())
     except Exception:  # no LOGNAME/USER/LNAME/USERNAME and no passwd entry
-        return ""
+        pass
+    entry = passwd_entry()
+    if entry is not None and entry.pw_name:
+        found.add(entry.pw_name)
+    return {u for u in found if u}
 
 
 def home_dirs():
-    """The home directory as expanduser and Path.home() see it (normally the same path)."""
+    """The home directory as $HOME (expanduser, Path.home()) and the passwd entry see it."""
     found = set()
     try:
         candidates = [os.path.expanduser("~"), str(Path.home())]
     except (RuntimeError, KeyError):
         candidates = [os.path.expanduser("~")]
+    entry = passwd_entry()
+    if entry is not None and entry.pw_dir:
+        candidates.append(entry.pw_dir)
     for h in candidates:
         h = h.rstrip("/")
         if h and h != "~":
@@ -171,23 +243,38 @@ def home_dirs():
     return found
 
 
+def normalised(text):
+    """The text as a reader sees it rendered: entities decoded, NFKC (fullwidth and other
+    compatibility forms folded), format characters (zero-width space, joiners, BOM)
+    removed and Markdown backslash escapes undone."""
+    t = html.unescape(text)
+    t = unicodedata.normalize("NFKC", t)
+    t = "".join(ch for ch in t if unicodedata.category(ch) != "Cf")
+    t = MD_ESCAPE_RE.sub(r"\1", t)
+    return unicodedata.normalize("NFKC", t)
+
+
 def hygiene(text, what):
-    """Exit 4 when text carries a secret marker, a local path, a card id or the user name.
+    """Exit 4 when text carries a secret marker, a local path, a card or session id, or the
+    user name, in the raw text or in its normalised and case-folded form.
 
     Messages name the kind of match, never the matched text.
     """
+    norm = normalised(text)
+    variants = (text, norm, norm.casefold())
     for name, rx in SECRET_PATTERNS:
-        if rx.search(text):
+        if any(rx.search(v) for v in variants):
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains '{name}' (the PR is public)")
     for name, rx in LOCAL_PATTERNS:
-        if rx.search(text):
+        if any(rx.search(v) for v in variants):
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains {name} (the PR is public; "
                                      "card ids and the pyramid go only in the Kanban handoff)")
-    user = current_user()
-    if user and re.search(r"\b" + re.escape(user) + r"\b", text, re.IGNORECASE):
-        raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local user name (the PR is public)")
+    for user in current_users():
+        rx = re.compile(r"\b" + re.escape(user) + r"\b", re.IGNORECASE)
+        if any(rx.search(v) for v in variants):
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local user name (the PR is public)")
     for home in home_dirs():
-        if home in text:
+        if any(home in v for v in (text, norm)) or home.casefold() in norm.casefold():
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
 
 
@@ -238,7 +325,9 @@ def load_config(repo):
         "app_id": get("GITHUB_APP_ID"),
         "installation_id": get("GITHUB_APP_INSTALLATION_ID"),
         "repos": [r.strip() for r in get("GITHUB_APP_REPOS").split(",") if r.strip()],
-        "role": get("GITHUB_REVIEW_ROLE"),
+        # The role comes from the profile's own .env only: a process environment variable
+        # must not turn one profile into another role (the reviewer always reviews).
+        "role": dotenv.get("GITHUB_REVIEW_ROLE", ""),
         "key": os.path.join(home, "github-app.pem"),
         "api": (os.environ.get("GITHUB_API_URL") or DEFAULT_API).rstrip("/"),
     }
@@ -256,9 +345,13 @@ def load_config(repo):
         raise Fail(EXIT_USAGE, "--repo is not listed in GITHUB_APP_REPOS")
     if not os.access(cfg["key"], os.R_OK):
         raise Fail(EXIT_USAGE, "missing or unreadable $HERMES_HOME/github-app.pem")
-    u = urllib.parse.urlparse(cfg["api"])
-    if not (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1"))):
-        raise Fail(EXIT_USAGE, "GITHUB_API_URL must be https (http only for 127.0.0.1/localhost in tests)")
+    if os.stat(cfg["key"]).st_mode & 0o077:
+        raise Fail(EXIT_USAGE, "$HERMES_HOME/github-app.pem is open to group or others: chmod 600 it")
+    if cfg["api"] != DEFAULT_API:
+        u = urllib.parse.urlparse(cfg["api"])
+        if u.scheme not in ("http", "https") or u.hostname not in LOOPBACK_HOSTS:
+            raise Fail(EXIT_USAGE, "GITHUB_API_URL is for the offline tests only: "
+                                   "it must point to 127.0.0.1, localhost or ::1")
     return cfg
 
 
@@ -267,12 +360,15 @@ def b64url(data):
 
 
 def make_jwt(app_id, key_path):
+    openssl = shutil.which("openssl")
+    if not openssl or not os.path.isabs(openssl):
+        raise Fail(EXIT_USAGE, "openssl is not available (on an absolute PATH entry) to sign the App JWT")
     now = int(time.time())
     header = b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = b64url(json.dumps({"iat": now - 60, "exp": now + 540, "iss": app_id}, separators=(",", ":")).encode())
     signing_input = f"{header}.{payload}".encode("ascii")
     try:
-        proc = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key_path, "-binary"],
+        proc = subprocess.run([openssl, "dgst", "-sha256", "-sign", key_path, "-binary"],
                               input=signing_input, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               timeout=30, check=False)
     except (OSError, subprocess.SubprocessError):
@@ -293,33 +389,54 @@ def api(cfg, method, path, auth, step, payload=None):
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with OPENER.open(req, timeout=30) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as e:
+        if 300 <= e.code < 400:
+            raise Fail(EXIT_API, f"{step} failed: HTTP {e.code}: redirect refused")
         message = ""
         try:
             message = str(json.loads(e.read().decode("utf-8", "replace")).get("message", ""))
-        except (ValueError, AttributeError, OSError):
+        except Exception:
             pass
         message = " ".join(message.split())[:300]
         raise Fail(EXIT_API, f"{step} failed: HTTP {e.code}" + (f": {message}" if message else ""))
     except (urllib.error.URLError, OSError) as e:
         reason = getattr(e, "reason", e)
         raise Fail(EXIT_API, f"{step} failed: network error ({reason.__class__.__name__})")
+    except Exception as e:  # e.g. http.client.IncompleteRead, which is not an OSError
+        raise Fail(EXIT_API, f"{step} failed: unexpected error ({e.__class__.__name__})")
     try:
         return json.loads(raw.decode("utf-8")) if raw else {}
     except ValueError:
         raise Fail(EXIT_API, f"{step} failed: response is not JSON")
 
 
-def mint_token(cfg):
-    jwt = make_jwt(cfg["app_id"], cfg["key"])
+def app_bot_login(cfg, jwt):
+    """The login this App's reviews carry (<slug>[bot]), read with the App JWT."""
+    res = api(cfg, "GET", "/app", jwt, "reading the App")
+    slug = res.get("slug") if isinstance(res, dict) else None
+    if not isinstance(slug, str) or not slug or str(res.get("id", "")) != cfg["app_id"]:
+        raise Fail(EXIT_API, "reading the App failed: no slug, or not the App of GITHUB_APP_ID")
+    return slug + "[bot]"
+
+
+def mint_token(cfg, jwt):
     res = api(cfg, "POST", f"/app/installations/{cfg['installation_id']}/access_tokens", jwt,
-              "minting the installation token", {"repositories": cfg["repos"]})
+              "minting the installation token",
+              {"repositories": cfg["repos"], "permissions": TOKEN_PERMISSIONS})
     token = res.get("token") if isinstance(res, dict) else None
     if not token:
         raise Fail(EXIT_API, "minting the installation token failed: no token in the response")
     return token
+
+
+def revoke_token(cfg, token):
+    """Best effort: end the installation token's life with the run."""
+    try:
+        api(cfg, "DELETE", "/installation/token", token, "revoking the installation token")
+    except Exception:
+        pass
 
 
 def check_pr(cfg, token, repo, pr, sha):
@@ -330,49 +447,51 @@ def check_pr(cfg, token, repo, pr, sha):
     state = res.get("state")
     head = str((res.get("head") or {}).get("sha", ""))
     if state != "open":
-        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is {state or 'not open'}, not open; nothing posted")
+        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is {state or 'in an unknown state'}, not open; nothing posted")
     if head.lower() != sha:
         raise Fail(EXIT_REFUSED, f"refused: PR #{pr} head moved to {head}; re-review that sha instead; nothing posted")
     return res
 
 
-def list_pr_files(cfg, token, repo, pr, expected):
-    """Every changed file of the PR, all pages. expected is the PR's changed_files count.
+def pr_base(pr):
+    base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
+    return str(base.get("ref") or ""), str(base.get("sha") or "").lower()
 
-    Fails (exit 5) unless the list is complete and unambiguous: every page is a JSON list of
-    objects with a string filename, the pages end with a short page, and the total equals
-    changed_files and stays below GitHub's 3000-file listing limit.
+
+def default_branch(cfg, token, repo):
+    res = api(cfg, "GET", f"/repos/{repo}", token, "reading the repository")
+    branch = res.get("default_branch") if isinstance(res, dict) else None
+    if not isinstance(branch, str) or not branch:
+        raise Fail(EXIT_API, "reading the repository failed: no default branch in the response")
+    return branch
+
+
+def compare_files(cfg, token, repo, base_sha, sha, expected):
+    """The changed files of exactly base_sha...sha (three dots: from the merge base to sha).
+
+    expected is the PR's changed_files count. Fails (exit 5) unless the list is complete
+    and unambiguous: a JSON object whose files are objects with a string filename, fewer
+    than the endpoint's 300-file cap, and as many as the PR reports.
     """
-    step = "listing the pull request files"
+    step = "listing the changed files"
     if not isinstance(expected, int) or isinstance(expected, bool) or expected < 0:
         raise Fail(EXIT_API, f"{step} failed: the pull request has no usable changed_files count; nothing posted")
     if expected >= FILES_MAX:
         raise Fail(EXIT_API, f"{step} failed: {expected} changed files reach GitHub's listing limit, "
                              "the list may be cut; nothing posted")
-    files = []
-    page = 1
-    while True:
-        query = urllib.parse.urlencode({"per_page": FILES_PER_PAGE, "page": page})
-        res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}/files?{query}", token, step)
-        if not isinstance(res, list):
-            raise Fail(EXIT_API, f"{step} failed: page {page} is not a JSON list; nothing posted")
-        if len(res) > FILES_PER_PAGE:
-            raise Fail(EXIT_API, f"{step} failed: page {page} has more entries than requested; nothing posted")
-        for f in res:
-            if not isinstance(f, dict) or not isinstance(f.get("filename"), str) or not f["filename"]:
-                raise Fail(EXIT_API, f"{step} failed: page {page} has an entry without a file name; nothing posted")
-        files.extend(res)
-        if len(files) > expected:
-            raise Fail(EXIT_API, f"{step} failed: more files listed than the {expected} the PR reports; "
-                                 "nothing posted")
-        if len(res) < FILES_PER_PAGE:
-            break
-        page += 1
-        if page > FILES_MAX // FILES_PER_PAGE + 1:
-            raise Fail(EXIT_API, f"{step} failed: the list does not end; nothing posted")
+    res = api(cfg, "GET", f"/repos/{repo}/compare/{base_sha}...{sha}", token, step)
+    files = res.get("files") if isinstance(res, dict) else None
+    if not isinstance(files, list):
+        raise Fail(EXIT_API, f"{step} failed: the comparison has no list of files; nothing posted")
+    for f in files:
+        if not isinstance(f, dict) or not isinstance(f.get("filename"), str) or not f["filename"]:
+            raise Fail(EXIT_API, f"{step} failed: an entry without a file name; nothing posted")
+    if len(files) >= COMPARE_FILES_MAX:
+        raise Fail(EXIT_API, f"{step} failed: {len(files)} files reach the comparison's limit, "
+                             "the list may be cut; nothing posted")
     if len(files) != expected:
-        raise Fail(EXIT_API, f"{step} failed: {len(files)} files listed but the PR reports {expected} "
-                             "(incomplete list); nothing posted")
+        raise Fail(EXIT_API, f"{step} failed: {len(files)} files in the comparison but the PR reports "
+                             f"{expected}; nothing posted")
     return files
 
 
@@ -396,8 +515,8 @@ def docs_only_refusal(files):
     return None
 
 
-def find_open_run(cfg, token, repo, sha, check_name):
-    """This App's queued or in_progress run of check_name on sha (the --start run), or None."""
+def own_runs(cfg, token, repo, sha, check_name):
+    """This App's runs of check_name on sha, oldest first."""
     query = urllib.parse.urlencode({"check_name": check_name, "filter": "all", "per_page": 100})
     res = api(cfg, "GET", f"/repos/{repo}/commits/{sha}/check-runs?{query}", token, "listing the check runs")
     runs = res.get("check_runs") if isinstance(res, dict) else None
@@ -406,10 +525,60 @@ def find_open_run(cfg, token, repo, sha, check_name):
         if not isinstance(r, dict) or not isinstance(r.get("id"), int):
             continue
         app_id = str((r.get("app") or {}).get("id", ""))
-        if (r.get("name") == check_name and str(r.get("head_sha", "")).lower() == sha
-                and app_id == cfg["app_id"] and r.get("status") in ("in_progress", "queued")):
+        if r.get("name") == check_name and str(r.get("head_sha", "")).lower() == sha and app_id == cfg["app_id"]:
             mine.append(r)
+    return sorted(mine, key=lambda r: r["id"])
+
+
+def find_open_run(runs):
+    """The newest queued or in_progress run (the --start run), or None."""
+    open_runs = [r for r in runs if r.get("status") in ("in_progress", "queued")]
+    return open_runs[-1] if open_runs else None
+
+
+def find_own_review(cfg, token, repo, pr, sha, bot_login):
+    """This App's newest review on sha, or None. Reads every page of the PR's reviews."""
+    step = "listing the reviews"
+    mine = []
+    page = 1
+    while True:
+        query = urllib.parse.urlencode({"per_page": 100, "page": page})
+        res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}/reviews?{query}", token, step)
+        if not isinstance(res, list):
+            raise Fail(EXIT_API, f"{step} failed: page {page} is not a JSON list")
+        for r in res:
+            if not isinstance(r, dict) or not isinstance(r.get("id"), int):
+                continue
+            login = str((r.get("user") or {}).get("login", ""))
+            if login == bot_login and str(r.get("commit_id", "")).lower() == sha:
+                mine.append(r)
+        if len(res) < 100:
+            break
+        page += 1
+        if page > REVIEW_PAGES_MAX:
+            raise Fail(EXIT_API, f"{step} failed: the list does not end")
     return max(mine, key=lambda r: r["id"]) if mine else None
+
+
+def field(obj, key):
+    return str(obj.get(key, "")) if isinstance(obj, dict) else ""
+
+
+def post_check(cfg, token, repo, sha, check_name, runs, final, reuse_completed):
+    """Complete an own open run in place, else (unless reuse_completed finds the same
+    conclusion already posted) create one. Returns (check URL, posted?)."""
+    open_run = find_open_run(runs)
+    if open_run is not None:
+        check = api(cfg, "PATCH", f"/repos/{repo}/check-runs/{open_run['id']}", token,
+                    "completing the in-progress check run", final)
+        return field(check, "html_url"), True
+    if reuse_completed:
+        done = [r for r in runs if r.get("status") == "completed"]
+        if done and done[-1].get("conclusion") == final["conclusion"]:
+            return field(done[-1], "html_url"), False
+    check = api(cfg, "POST", f"/repos/{repo}/check-runs", token, "posting the check run",
+                dict({"name": check_name, "head_sha": sha}, **final))
+    return field(check, "html_url"), True
 
 
 def run(argv):
@@ -418,7 +587,7 @@ def run(argv):
     check_sha(sha)
 
     body = None
-    if not (a.start or a.docs_only):
+    if not (a.start or a.docs_only or a.check_only):
         body = read_body(a.body_file)
         hygiene(body, "the review body")
 
@@ -429,34 +598,68 @@ def run(argv):
         raise Fail(EXIT_REFUSED, f"refused: --docs-only is not available to the {role} role "
                                  "(it always reviews); nothing posted")
 
-    token = mint_token(cfg)
-    pr = check_pr(cfg, token, a.repo, a.pr, sha)
+    jwt = make_jwt(cfg["app_id"], cfg["key"])
+    needs_reviews = not (a.start or a.docs_only)
+    bot_login = app_bot_login(cfg, jwt) if needs_reviews else None
+    token = mint_token(cfg, jwt)
+    del jwt
+    try:
+        pr = check_pr(cfg, token, a.repo, a.pr, sha)
+        if a.docs_only:
+            return post_docs_only(cfg, token, a, sha, role, check_name, pr)
+        if a.start:
+            return post_start(cfg, token, a, sha, role, check_name)
+        return post_verdict(cfg, token, a, sha, role, check_name, body, bot_login)
+    finally:
+        revoke_token(cfg, token)
 
-    if a.docs_only:
-        return post_docs_only(cfg, token, a, sha, role, check_name, pr)
 
-    if a.start:
-        summary = f"{role} review in progress on {sha}"
-        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
-            "name": check_name,
-            "head_sha": sha,
-            "status": "in_progress",
-            "output": {"title": "review in progress", "summary": summary},
-        })
-        print(check.get("html_url", ""))
-        print("in_progress")
+def post_start(cfg, token, a, sha, role, check_name):
+    """An in_progress run, unless this App already has a run of that name on the sha."""
+    runs = own_runs(cfg, token, a.repo, sha, check_name)
+    if runs:
+        latest = find_open_run(runs) or runs[-1]
+        status = latest.get("status") if latest.get("status") != "completed" else latest.get("conclusion")
+        print(f"{PROG}: this App already has an {check_name} run on {sha}; nothing new posted",
+              file=sys.stderr)
+        print(field(latest, "html_url"))
+        print(status or "")
         return EXIT_OK
-
-    # Looked up before the review is posted, so a listing error leaves nothing posted.
-    open_run = find_open_run(cfg, token, a.repo, sha, check_name)
-
-    event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
-    review = api(cfg, "POST", f"/repos/{a.repo}/pulls/{a.pr}/reviews", token, "posting the review", {
-        "commit_id": sha,
-        "event": event,
-        "body": body,
+    check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run", {
+        "name": check_name,
+        "head_sha": sha,
+        "status": "in_progress",
+        "output": {"title": "review in progress", "summary": f"{role} review in progress on {sha}"},
     })
-    review_url = review.get("html_url", "")
+    print(field(check, "html_url"))
+    print("in_progress")
+    return EXIT_OK
+
+
+def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login):
+    """The full post (review, then check), or with --check-only the check alone."""
+    event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
+    # Both lookups happen before anything is posted, so a lookup error leaves nothing posted.
+    runs = own_runs(cfg, token, a.repo, sha, check_name)
+    existing = find_own_review(cfg, token, a.repo, a.pr, sha, bot_login)
+    same = existing is not None and existing.get("state") == EVENT_STATE[event]
+
+    if a.check_only and not same:
+        found = f"its latest review there is {existing.get('state')}" if existing else "it has no review there"
+        raise Fail(EXIT_REFUSED, f"refused: --check-only needs this App's {EVENT_STATE[event]} review on "
+                                 f"{sha}, but {found}; post the full verdict instead; nothing posted")
+    if same:
+        review_url = field(existing, "html_url")
+        if not a.check_only:
+            print(f"{PROG}: this App's {EVENT_STATE[event]} review is already on {sha}; "
+                  "not posting a second one", file=sys.stderr)
+    else:
+        review = api(cfg, "POST", f"/repos/{a.repo}/pulls/{a.pr}/reviews", token, "posting the review", {
+            "commit_id": sha,
+            "event": event,
+            "body": body,
+        })
+        review_url = field(review, "html_url")
     print(review_url, flush=True)
 
     conclusion = "success" if a.verdict == "pass" else "failure"
@@ -473,45 +676,50 @@ def run(argv):
         "output": {"title": title, "summary": summary},
     }
     try:
-        if open_run is not None:
-            # Finish the --start run in place: one agent-review/<role> run per sha.
-            check = api(cfg, "PATCH", f"/repos/{a.repo}/check-runs/{open_run['id']}", token,
-                        "completing the in-progress check run", final)
-        else:
-            check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run",
-                        dict({"name": check_name, "head_sha": sha}, **final))
-    except Fail as e:
-        raise Fail(e.code, e.message + "; the review above WAS posted: do not re-run, report the missing check in the handoff")
-    print(check.get("html_url", ""))
+        check_url, posted = post_check(cfg, token, a.repo, sha, check_name, runs, final, reuse_completed=same)
+    except Exception as e:
+        message = e.message if isinstance(e, Fail) else f"posting the check run failed: unexpected error ({e.__class__.__name__})"
+        flags = " --approve" if a.approve else ""
+        raise Fail(EXIT_API, message + "; the review above WAS posted: post only the check with "
+                   f"--check-only --repo {a.repo} --pr {a.pr} --sha {sha} --verdict {a.verdict}{flags} "
+                   "(re-running the full command is also safe: it does not post a second review)")
+    if not posted:
+        print(f"{PROG}: the {check_name} check with conclusion {conclusion} is already on {sha}; "
+              "nothing new posted", file=sys.stderr)
+    print(check_url)
     print(conclusion)
     return EXIT_OK
 
 
 def post_docs_only(cfg, token, a, sha, role, check_name, pr):
-    """The docs-only fast path: verify the changed files, then post a success check on sha."""
-    files = list_pr_files(cfg, token, a.repo, a.pr, pr.get("changed_files"))
+    """The docs-only fast path: verify the changed files of exactly base...sha, then post a
+    success check on sha."""
+    branch = default_branch(cfg, token, a.repo)
+    base_ref, base_sha = pr_base(pr)
+    if base_ref != branch:
+        raise Fail(EXIT_REFUSED, f"refused: the PR's base is {base_ref or 'unknown'}, not the default "
+                                 f"branch {branch}; the docs-only path needs the default branch; "
+                                 "review the PR instead; nothing posted")
+    if not SHA_RE.match(base_sha):
+        raise Fail(EXIT_API, "reading the pull request failed: no usable base sha; nothing posted")
+    files = compare_files(cfg, token, a.repo, base_sha, sha, pr.get("changed_files"))
     why = docs_only_refusal(files)
     if why:
         raise Fail(EXIT_REFUSED, f"refused: not docs-only: {why}; review the PR instead; nothing posted")
-    # GitHub lists the files of the PR's head at listing time, not of a given sha. Re-read
-    # the head now: if it moved while the files were listed, the list may be another sha's.
+    # Re-read the PR now: the head, the base and the file count must be what was compared.
     again = check_pr(cfg, token, a.repo, a.pr, sha)
-    if again.get("changed_files") != pr.get("changed_files"):
-        raise Fail(EXIT_REFUSED, f"refused: PR #{a.pr} changed while its files were listed; nothing posted")
+    if pr_base(again)[0] != base_ref or again.get("changed_files") != pr.get("changed_files"):
+        raise Fail(EXIT_REFUSED, f"refused: PR #{a.pr} changed while its files were read; nothing posted")
     # One run per role and sha: complete an own --start run in place, else create one.
-    open_run = find_open_run(cfg, token, a.repo, sha, check_name)
+    runs = own_runs(cfg, token, a.repo, sha, check_name)
     final = {
         "status": "completed",
         "conclusion": "success",
         "output": {"title": f"{role}: not required", "summary": DOCS_ONLY_SUMMARY},
     }
-    if open_run is not None:
-        check = api(cfg, "PATCH", f"/repos/{a.repo}/check-runs/{open_run['id']}", token,
-                    "completing the in-progress check run", final)
-    else:
-        check = api(cfg, "POST", f"/repos/{a.repo}/check-runs", token, "posting the check run",
-                    dict({"name": check_name, "head_sha": sha}, **final))
-    print(check.get("html_url", ""))
+    # A re-run finds its own success already there and posts nothing new.
+    check_url, _ = post_check(cfg, token, a.repo, sha, check_name, runs, final, reuse_completed=True)
+    print(check_url)
     print("success")
     return EXIT_OK
 
