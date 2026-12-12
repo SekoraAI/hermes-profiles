@@ -41,7 +41,7 @@ jobs:
       - name: Check the installer (POSIX sh) and the plugin
         run: |
           shellcheck -s sh scripts/install_profiles.sh
-          python3 -m py_compile plugins/org-human-channels/__init__.py plugins/org-handoff-check/__init__.py plugins/org-memory/__init__.py
+          python3 -m py_compile plugins/org-human-channels/__init__.py plugins/org-handoff-check/__init__.py plugins/org-memory/__init__.py profiles/email-assistant/hooks/card_tool_guard.py
           python3 -c "import json; json.load(open('plugins/org-memory/bank.json'))"
 
       - name: Run the n8n workflow JSON scanner tests
@@ -54,10 +54,20 @@ jobs:
         run: python3 -m unittest discover -s skills/github-pr-review/scripts
 
       - name: Run the org chart generator tests
+        if: ${{ !cancelled() }}
         run: python3 scripts/test_sync_org.py
 
       - name: Run the profile validator tests
+        if: ${{ !cancelled() }}
         run: python3 scripts/test_validate_profiles.py
+
+      - name: Run the installer tests (install manual key, stub hermes)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/test_install_profiles.py
+
+      - name: Run the email-assistant card-tool guard hook tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/test_card_tool_guard.py
 
       - name: Check the n8n pre-commit hook template (POSIX sh)
         run: shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
