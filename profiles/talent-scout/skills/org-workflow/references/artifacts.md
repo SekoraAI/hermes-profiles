@@ -63,10 +63,22 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 
 - The first card that commits to a repository pushes the branch and opens a **draft** PR/MR against the default branch (`gh pr create --draft` on GitHub, `glab mr create --draft` on GitLab, or the platform tool you have).
 - Every later card in the same work pushes to that **same branch**, so the PR/MR stays current. Do not open a second PR/MR for the same work. A manager that creates later cards puts the branch name and the PR/MR URL in their **Decisions already made**.
-- Mark the PR/MR ready for review only when the work's reviews are done. **Never merge**; the owner merges.
+- The PR/MR stays a draft until the whole chain is done (next section). **Never merge**; the owner merges.
 - The PR/MR body says what changed and why, how it was checked, and anything left open (for example that the branch is behind main, see below). Never put secrets, tokens or client data in it.
 - Push only to the branch your manager named in **Decisions already made**. Never push to the default branch and never force-push.
 - The manager serializes pushes: it starts the next card that commits only after the previous one has pushed, and parallel cards never push the same branch (a second push to a branch that has moved is rejected, and a worker may not force it).
+
+**Keep it a draft until the whole chain is done.** A PR/MR that is not ready to merge must not be mergeable by accident. It is a draft (GitHub draft PR; GitLab MR whose title starts with `Draft:`) from the first push until every step of the work is done: reviews, fixes, and any supervised SOUL/AGENTS install and regeneration.
+
+- **Who converts it to ready: only the last card in the chain, or the CEO.** You are the last card when both are true: no later card in the chain will push to or review this PR/MR, and every review your card depends on is done. If either is false, leave it a draft and say in your result what is left. A manager that creates the final card says in its body "this card converts the PR/MR to ready". Reviewers and mid-chain cards never convert, whatever their verdict.
+- **First line of the body.** While it is a draft, the first line of the body is exactly `⛔ Not ready to merge: <what is left>`, short, for example `⛔ Not ready to merge: SOUL/AGENTS install pending` or `⛔ Not ready to merge: waiting for review`. Update it when what is left changes. Remove it when you convert to ready. Edit the body with `gh pr edit <n> --body-file <file>` (GitHub) or `glab mr update <iid> --description "<text>"` (GitLab); both replace the whole body, so read it first with `gh pr view <n> --json body -q .body` or `glab mr view <iid> --output json --jq .description`.
+- **Convert to ready** (last card or CEO only): `gh pr ready <n>` on GitHub, `glab mr update <iid> --ready` on GitLab (removes the `Draft:` prefix).
+- **If the owner marks it ready early,** the agent that notices converts it back to draft and leaves a PR/MR comment saying why. Any card that pushes to, reviews, or reports on the PR/MR checks its draft state first: `gh pr view <n> --json isDraft -q .isDraft` (GitHub), `glab mr view <iid> --output json --jq .draft` (GitLab), either prints `true` for a draft. If it should still be a draft:
+  - GitHub: `gh api graphql -f query='mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { number isDraft } } }' -f id="$(gh pr view <n> --json id -q .id)"` (`gh pr ready <n> --undo` does the same where your plan supports it).
+  - GitLab: `glab mr update <iid> --draft` (adds the `Draft:` prefix).
+  - Restore the `⛔` line if the owner's edit removed it, and comment, for example "Converted back to draft: the SOUL/AGENTS install is still pending."
+- **Plain words, no internals, on public repositories.** On this org's public repositories (its GitHub ones), the `⛔` line, the comments and the rest of the PR text carry no card ids, no local paths, no pyramid references and no hostnames. Say what is left in plain words. A private repository's own conventions (for example the automation team's merge request template) may name a card; the `⛔` line is still short and plain.
+- **Enforcement.** The repository's validator (`scripts/validate_profiles.py`) fails the Profile Checks check when a `*.draft.md` file, or a `TODO:` placeholder line in a profile's `SOUL.md` or `AGENTS.md`, is present, so a PR that still carries drafts cannot pass checks. A scaffold branch is expected to fail until the install; the draft state and the `⛔` line explain why.
 
 **What the handoff carries.**
 

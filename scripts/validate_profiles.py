@@ -10,11 +10,14 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
+- unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
+  lines in a profile's SOUL.md or AGENTS.md
 """
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -129,10 +132,57 @@ def reachable_profile_skills(profile_dir: Path) -> set[str]:
     return skill_names_under(skill_dir.resolve())
 
 
-def main() -> int:
+# A line that, after optional indentation and any mix of list (`-`, `*`), quote (`>`) and
+# heading (`#` to `######`) markers, starts with `TODO:`, also in bold (`**TODO:**`,
+# `**TODO**:`, `__TODO:__`). `TODO:` later in a line is prose and passes.
+TODO_LINE = re.compile(r"^\s*(?:(?:[-*>]|#{1,6})\s+)*(?:\*\*|__)?TODO(?:\*\*|__)?:")
+
+
+def check_unfinished_drafts(root: Path) -> list[str]:
+    """Report drafts that must be installed or written before a merge.
+
+    - any file under profiles/ (including skills/ copies) named `*.draft.md`, any case;
+    - `TODO:` placeholder lines (see TODO_LINE) in each profile's SOUL.md and AGENTS.md
+      (one error per file, with the first line number and the number of such lines).
+      A UTF-8 byte order mark at the start of the file is dropped before matching, so
+      it cannot hide a placeholder on the first line.
+    """
+    errors: list[str] = []
+    profiles_dir = root / "profiles"
+    if not profiles_dir.is_dir():
+        return errors
+
+    for path in sorted(profiles_dir.rglob("*")):
+        if path.name.lower().endswith(".draft.md") and not path.is_dir():
+            errors.append(
+                f"{path.relative_to(root)}: draft file; install it over the real file "
+                "(SOUL.md/AGENTS.md) and delete the draft before merge"
+            )
+
+    for profile_dir in sorted(p for p in profiles_dir.iterdir() if p.is_dir()):
+        for name in ("SOUL.md", "AGENTS.md"):
+            path = profile_dir / name
+            if not path.is_file():
+                continue
+            lines = [
+                number
+                for number, line in enumerate(
+                    path.read_text(encoding="utf-8-sig", errors="replace").splitlines(), start=1
+                )
+                if TODO_LINE.match(line)
+            ]
+            if lines:
+                errors.append(
+                    f"{path.relative_to(root)}:{lines[0]}: TODO placeholder line ({len(lines)} in file); "
+                    "write the content before merge"
+                )
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Repository root")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
     profiles_dir = root / "profiles"
@@ -196,6 +246,9 @@ def main() -> int:
     from sync_skill_copies import check as check_skill_copies
 
     errors.extend(check_skill_copies(root))
+
+    # Unfinished drafts: *.draft.md files and TODO: placeholder lines in SOUL.md/AGENTS.md.
+    errors.extend(check_unfinished_drafts(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

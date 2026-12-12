@@ -56,6 +56,9 @@ jobs:
       - name: Run the org chart generator tests
         run: python3 scripts/test_sync_org.py
 
+      - name: Run the profile validator tests
+        run: python3 scripts/test_validate_profiles.py
+
       - name: Check the n8n pre-commit hook template (POSIX sh)
         run: shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
 

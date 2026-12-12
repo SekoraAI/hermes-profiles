@@ -8,6 +8,7 @@ The manager's verdict is written in its pyramid and reported to Sean. It does no
 
 - [ ] The card passed intake (`intake-checklist.md`) and the tenant matches the data classes
 - [ ] You have the merge request URL, the branch and the head commit. Review that commit, and say which one in the verdict
+- [ ] The merge request's draft state is what it should be (a `Draft:` title and the `⛔ Not ready to merge` first body line while work is left). If Sean marked it ready early, convert it back with `glab mr update <iid> --draft` and comment why (`org-workflow`, `artifacts.md`, "Code changes"). A reviewer never converts it to ready
 - [ ] The repository's README, AGENTS and CONTRIBUTING were read by the specialist and you know what they require
 
 ## The checklist
