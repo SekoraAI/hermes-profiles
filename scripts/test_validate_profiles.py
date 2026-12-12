@@ -179,5 +179,58 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
 
 
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class InstallKeyTest(unittest.TestCase):
+    """The top-level `install` key: `manual` or absent; anything else, or a misspelled key, is an error."""
+
+    REL = "profiles/alpha/profile.yaml"
+
+    def errors(self, text: str) -> list[str]:
+        root = Path(tempfile.mkdtemp(prefix="validate-install-test-"))
+        try:
+            path = root / "profile.yaml"
+            path.write_text("description: x\n" + text + "skills:\n  required: []\n")
+            return validate_profiles.check_install_key(validate_profiles.load_yaml(path), self.REL)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_absent_and_manual_pass(self):
+        for text in ("", "install: manual\n", "install: \"manual\"\n", "install: 'manual'\n",
+                     "install: manual   # set up by hand\n", "install: manual\r\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.errors(text), [])
+
+    def test_other_values_fail(self):
+        for text, shown in (("install: Manual\n", "'Manual'"), ("install: 'manual '\n", "'manual '"),
+                            ("install: auto\n", "'auto'"), ("install: true\n", "True"), ("install:\n", "None"),
+                            ("install: [manual]\n", "['manual']"), ("install: {mode: manual}\n", "{'mode': 'manual'}"),
+                            ("install: manual# no space\n", "'manual# no space'")):
+            with self.subTest(text=text):
+                self.assertEqual(self.errors(text),
+                                 [f"{self.REL}: install: must be `manual` or left out (found {shown})"])
+
+    def test_misspelled_key_fails(self):
+        for key in ("Install", "instal", "installation", "INSTALL", "install_mode"):
+            with self.subTest(key=key):
+                self.assertEqual(self.errors(f"{key}: manual\n"),
+                                 [f"{self.REL}: `{key}`: unknown key; did you mean `install: manual`?"])
+
+    def test_cli_reports_a_bad_value(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-cli-"))
+        try:
+            d = root / "profiles" / "alpha"
+            d.mkdir(parents=True)
+            (d / "profile.yaml").write_text("description: x\ninstall: manaul\nskills:\n  required: []\n")
+            (root / "skills").mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(root)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"- {self.REL}: install: must be `manual` or left out (found 'manaul')", result.stderr)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

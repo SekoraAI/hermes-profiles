@@ -10,6 +10,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
+- the top-level `install` key: only `manual` or absent, and no misspelling of it
 - unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
   lines in a profile's SOUL.md or AGENTS.md
 """
@@ -137,6 +138,24 @@ def reachable_profile_skills(profile_dir: Path) -> set[str]:
 # `**TODO**:`, `__TODO:__`). `TODO:` later in a line is prose and passes.
 TODO_LINE = re.compile(r"^\s*(?:(?:[-*>]|#{1,6})\s+)*(?:\*\*|__)?TODO(?:\*\*|__)?:")
 
+# `install: manual` (top level of profile.yaml) makes scripts/install_profiles.sh leave a profile
+# alone. It is the only accepted value; the installer fails closed on anything else, and a key
+# that looks like a misspelling of `install` is reported so the profile is not installed with
+# every default by mistake.
+INSTALL_VALUES = ("manual",)
+INSTALL_LOOKALIKE = re.compile(r"^\W*inst\w*$", re.IGNORECASE)
+
+
+def check_install_key(data: dict[str, Any], rel: str) -> list[str]:
+    """Errors for the top-level `install` key of one profile.yaml (`rel` is its repo-relative path)."""
+    errors: list[str] = []
+    if "install" in data and data["install"] not in INSTALL_VALUES:
+        errors.append(f"{rel}: install: must be `manual` or left out (found {data['install']!r})")
+    for key in data:
+        if key != "install" and isinstance(key, str) and INSTALL_LOOKALIKE.match(key):
+            errors.append(f"{rel}: `{key}`: unknown key; did you mean `install: manual`?")
+    return errors
+
 
 def check_unfinished_drafts(root: Path) -> list[str]:
     """Report drafts that must be installed or written before a merge.
@@ -221,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             errors.append(str(exc).replace(str(root) + os.sep, ""))
             continue
+
+        errors.extend(check_install_key(data, str(profile_yaml_path.relative_to(root))))
 
         missing_from_repo = sorted(declared - shared_skills)
         if missing_from_repo:
