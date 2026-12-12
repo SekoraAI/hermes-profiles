@@ -1,0 +1,67 @@
+#!/bin/sh
+# pre-commit hook template for repositories that hold n8n workflow JSON.
+#
+# It runs check_workflow_json.py (n8n-workflow-engineering skill) on every
+# staged file, read from the git index, and blocks the commit when the scanner
+# exits non-zero: 1 means findings, 2 means something could not be examined
+# (invalid JSON, binary or unreadable file, invalid allow-list). Both block.
+#
+# Install (once per clone), from the repository root. "git rev-parse
+# --git-path" finds the hooks directory in a linked worktree (where .git is a
+# file) and honours core.hooksPath:
+#   hook=$(git rev-parse --git-path hooks/pre-commit)
+#   cp <skill_dir>/templates/pre-commit "$hook"
+#   chmod +x "$hook"
+# then set SCANNER below to the absolute path of the scanner, or export
+# N8N_WORKFLOW_SCANNER. To read the allow-list from the default branch (never
+# from the staged tree, so a change cannot allow its own findings), set
+# ALLOW_SPEC below, or export N8N_WORKFLOW_SCANNER_ALLOW, to
+#   git:<default-branch-ref>:<path of the allow-list in the repository>
+# for example git:origin/main:.n8n-scan-allow.json
+#
+# A hook is a local convenience: it is not cloned and "git commit --no-verify"
+# skips it. The CI job on every merge request is the enforced check.
+# This script is POSIX sh and prints only what the scanner prints (it never
+# prints a value).
+
+SCANNER="${N8N_WORKFLOW_SCANNER:-}"
+ALLOW_SPEC="${N8N_WORKFLOW_SCANNER_ALLOW:-}"
+PYTHON="${N8N_WORKFLOW_SCANNER_PYTHON:-python3}"
+
+fail() {
+    printf 'pre-commit: %s\n' "$1" >&2
+    printf 'pre-commit: commit blocked.\n' >&2
+    exit 1
+}
+
+if [ -z "$SCANNER" ]; then
+    fail "SCANNER is not set (edit this hook or export N8N_WORKFLOW_SCANNER)."
+fi
+if [ ! -f "$SCANNER" ]; then
+    fail "scanner not found at the configured path; do not commit n8n exports without it."
+fi
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    fail "$PYTHON not found; the scanner needs Python 3.9 or later."
+fi
+
+if [ -n "$ALLOW_SPEC" ]; then
+    "$PYTHON" "$SCANNER" --staged --allow-file "$ALLOW_SPEC"
+else
+    "$PYTHON" "$SCANNER" --staged
+fi
+status=$?
+
+case "$status" in
+    0)
+        exit 0
+        ;;
+    1)
+        fail "the scanner reported findings (file, pointer and rule above). Fix them; a tier A finding that was already committed or pushed is an incident (secrets-rule.md)."
+        ;;
+    2)
+        fail "the scanner could not examine everything (exit 2). An unexaminable file is a failure, never a pass."
+        ;;
+    *)
+        fail "the scanner exited with status $status."
+        ;;
+esac

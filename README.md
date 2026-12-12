@@ -104,6 +104,7 @@ hermes-profiles/
     ├── kanban-strategist/            ← Flow optimization, WIP calibration
     ├── ml-engineer/                  ← Model training, fine-tuning, evaluation, deployment
     ├── n8n-engineer/                 ← n8n workflows, git-only: workflow JSON, branches, merge requests
+    ├── n8n-operator/                 ← n8n workflows, live REST API, draft-only: inactive drafts, executions
     ├── orchestrator/                 ← Task decomposition, specialist routing
     ├── oss-contributor/              ← Open source contribution workflows
     ├── performance-reviewer/         ← Agent performance reviews: evidence, skill, model and plugin recommendations
