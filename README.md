@@ -20,6 +20,7 @@ and 20+ other coding agents. Those should work anywhere.
 ```
 hermes-profiles/
 ├── skills/
+│   ├── agent-workforce-review/
 │   ├── architecture/
 │   │   ├── adr-authoring/
 │   │   ├── arc42-context/
@@ -45,6 +46,7 @@ hermes-profiles/
 │   ├── executive-methodology/
 │   ├── financial-modeling/
 │   ├── frontend-engineering/
+│   ├── github-pr-review/
 │   ├── go-to-market/
 │   ├── implementation-planning/
 │   ├── kanban-guru/
@@ -104,6 +106,7 @@ hermes-profiles/
     ├── n8n-engineer/                 ← n8n workflows, git-only: workflow JSON, branches, merge requests
     ├── orchestrator/                 ← Task decomposition, specialist routing
     ├── oss-contributor/              ← Open source contribution workflows
+    ├── performance-reviewer/         ← Agent performance reviews: evidence, skill, model and plugin recommendations
     ├── platform-engineer/            ← CI/CD, IaC, container orchestration, service networking
     ├── product-manager/              ← Specs, prioritization, strategy
     ├── qa-engineer/                  ← Test strategy, automation, quality gates
@@ -113,6 +116,7 @@ hermes-profiles/
     ├── seo-specialist/               ← Search optimization, metadata
     ├── site-reliability-engineer/    ← SRE: reliability engineering, incident command, observability
     ├── spec-driven-development/      ← SDD: spec authoring, task decomposition, verification, phase-gate review
+    ├── talent-scout/                 ← Capability gaps, hire proposals for new agent profiles
     ├── technical-architect/          ← Systems architecture: C4 + ADRs + arc42
     ├── technical-writer/             ← API docs, READMEs, AGENTS.md, developer guides
     ├── ux-designer/                  ← User journeys, accessibility
@@ -130,7 +134,7 @@ hermes-profiles/
     ├── chief-of-staff/               ← Leader capacity amplification, gatekeeping, coordination
     ├── email-assistant/              ← Mailbox: read, summarize, Gmail drafts only (installed by hand)
     ├── clo/                          ← Legal strategy, regulatory risk, IP
-    ├── chro/                         ← Org design, talent strategy, culture
+    ├── chro/                         ← Agent workforce HR: hire proposals, performance reviews
     └── cro/                          ← Revenue strategy, forecasting, sales and success model
 ```
 

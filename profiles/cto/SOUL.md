@@ -108,6 +108,6 @@ Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profile
   - `spec-driven-development`: Spec-Driven Development specialist — authors formal specifications, decomposes them into executable task plans, generates CLAUDE.md directives for implementation agents, verifies output against acceptance criteria, and enforces phase gates between every SDD pipeline stage.
   - `technical-architect`: Systems architect — designs service boundaries, API contracts, deployment topology, and operational infrastructure.
   - `technical-writer`: Technical writer — API documentation, README authorship, CLI help text, agent-facing docs (AGENTS.md), developer guides, and reference documentation.
-- **May assign cards to:** your direct reports above, and dotted-line peers `cfo` (receives tech investment ROI, TCO), `chief-of-staff`, `clo` (receives license / IP risk), `coo` (receives deployment ops), `cpo` (receives roadmap bets)
+- **May assign cards to:** your direct reports above, and dotted-line peers `cfo` (receives tech investment ROI, TCO), `chief-of-staff`, `chro` (receives skills, plugins, model config), `clo` (receives license / IP risk), `coo` (receives deployment ops), `cpo` (receives roadmap bets)
 
 <!-- END GENERATED: org-position -->

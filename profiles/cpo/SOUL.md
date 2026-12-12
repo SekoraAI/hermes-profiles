@@ -100,6 +100,6 @@ Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profile
 - **Direct reports:**
   - `product-manager`: Writes specs, manages roadmaps, and aligns teams — translates customer needs into prioritized deliverables.
   - `ux-designer`: UX designer — maps user journeys, designs interaction flows, applies accessibility standards, and ensures product decisions account for human experience.
-- **May assign cards to:** your direct reports above, and dotted-line peers `cmo` (sends market analysis), `cfo` (sends opportunity sizing), `cto` (sends roadmap bets), `technical-architect`, `chief-of-staff`, `chro` (receives capability gaps), `clo` (receives regulatory limits), `cro` (receives win/loss, customer feedback), `data-scientist`
+- **May assign cards to:** your direct reports above, and dotted-line peers `cmo` (sends market analysis), `cfo` (sends opportunity sizing), `cto` (sends roadmap bets), `technical-architect`, `chief-of-staff`, `chro` (sends capability gaps), `clo` (receives regulatory limits), `cro` (receives win/loss, customer feedback), `data-scientist`
 
 <!-- END GENERATED: org-position -->

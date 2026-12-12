@@ -11,7 +11,7 @@ The specialist meets Part A before reporting. The manager checks Part A and meet
 | A1 | The card's intake was complete, or the gaps and assumptions are written down | Pyramid lists assumptions |
 | A2 | Every acceptance test from the card is addressed: passed offline, or marked untested with the reason | Table in the pyramid |
 | A3 | The repository's own README, AGENTS and CONTRIBUTING were read and followed | Pyramid names the files read |
-| A4 | A merge request is open against the default branch from a named branch; the head commit is stated | MR URL, branch, head commit |
+| A4 | A merge request is open against the default branch from a named branch, as a Draft (`Draft:` title prefix) with the first body line `⛔ Not ready to merge: <what is left>`; the head commit is stated. The specialist does not convert it (`org-workflow`, `artifacts.md`, "Code changes") | MR URL, branch, head commit |
 | A5 | The change is limited to the card's scope; nothing unrelated is touched | Diff summary matches card |
 | A6 | The secrets rule holds: no credential values, tokens, pinned or customer data in any committed file | Scanner run first, its final line (files, entries, strings examined and skipped) quoted, with exit 0, nothing skipped and `not_scanned_non_json=0` or the non-JSON files named on the command line (`secrets-rule.md`) |
 | A7 | Failure handling from the card is built: what happens on error, who is alerted, retries where the target tolerates them | Described in the MR |
@@ -31,7 +31,7 @@ The specialist meets Part A before reporting. The manager checks Part A and meet
 | B2 | `mr-review-checklist.md` was completed against the actual merge request and its diff, read from the manager's own read-only repository access, not the specialist's description of it. Every finding is closed or accepted in writing. |
 | B3 | Risk class from triage is met: second pass done for Medium; for High, `security-engineer` and `clo` input recorded before the build **and** a `security-engineer` pass on the final diff (secrets, exposure, credential scope) recorded before the verdict |
 | B4 | The untested list is complete and each item has an owner (usually Sean) and a way to check it. When Sean runs the live checks, the result comes back to the manager as a new card; a failure is a fix card, not a reopened one |
-| B5 | No agent merged or approved the merge request: the manager read the approvals list and the merge actor in the host UI or API. An agent approval carries no weight. The MR is open, mergeable and waiting for Sean |
+| B5 | No agent merged or approved the merge request: the manager read the approvals list and the merge actor in the host UI or API. An agent approval carries no weight. The MR is open, mergeable and waiting for Sean. It is converted from Draft to ready only by the last card in the chain or the CEO (`org-workflow`, `artifacts.md`, "Code changes"); until then the report says it is still a draft and what is left |
 | B6 | The report to the requester separates what was verified offline, what is untested, and what Sean must do. It names the MR and the head commit that was reviewed |
 
 ## If a check fails

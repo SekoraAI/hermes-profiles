@@ -45,7 +45,7 @@ Each profile is a directory under `profiles/` with these files:
 | `CLAUDE.md` | Pointer for Claude Code. It imports `AGENTS.md` with the line `@AGENTS.md` and is identical in every profile. Put guidance in `AGENTS.md`, not here |
 | `skills/` | A copy of every skill the profile declares |
 
-The validator fails if any of the five files is missing.
+The validator fails if any of the five files is missing, if a profile carries a `*.draft.md` file, or if its `SOUL.md` or `AGENTS.md` has a `TODO:` placeholder line. Install a draft over the real file and delete it before merge.
 
 ## How skills are shared
 

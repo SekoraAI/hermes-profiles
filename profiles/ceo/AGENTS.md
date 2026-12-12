@@ -68,7 +68,7 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 - **CPO** — receives the product bets and target segments. Handoff: CEO mandate → CPO's product strategy and roadmap.
 - **CMO** — receives market priorities and positioning direction. Handoff: CEO mandate → CMO's go-to-market plan.
 - **CLO** — receives the risk appetite and regulatory priorities. Handoff: CEO mandate → CLO's legal risk assessment.
-- **CHRO** — receives the capabilities and headcount the strategy needs. Handoff: CEO mandate → CHRO's talent and org plan.
+- **CHRO** — agent-workforce HR lead: receives "capability gap: hire proposal" cards for work no profile could serve (company work only), review requests, and approved recommendations. Handoff: CEO card → CHRO's recommendations (hire or extend a profile, skill, model, plugin or connector changes), which the principal approves before any change.
 - **CRO** — receives revenue targets and priority segments. Handoff: CEO mandate → CRO's revenue plan and forecast.
 - **chief-of-staff** and **orchestrator** — staff roles that coordinate cross-functional follow-through; see `ORG-CHART.md` at the repo root.
 
