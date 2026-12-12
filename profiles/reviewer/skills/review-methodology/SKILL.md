@@ -42,3 +42,7 @@ Every review follows the same arc, regardless of type:
 5. **Communicate** — Clear findings, severity levels, actionable next steps. Not personal, not dismissive.
 
 Never skip to quality or style before understanding intent and correctness. A well-styled solution to the wrong problem is still wrong.
+
+## Reviewing a GitHub pull request
+
+When a review card names a pull request (`pr_url` and `head_sha` in the card), load the `github-pr-review` skill. It covers reviewing exactly that sha in a detached worktree, posting the verdict on the PR as a formal review plus the `agent-review/reviewer` check run, what to do when the head moves, and what a public review body may contain.

@@ -4,6 +4,7 @@ skills:
     - org-workflow
     - artifact-pyramids
     - security-audit-methodology
+    - github-pr-review
 org:
   division: "Technology"
   team: "Quality & Security"

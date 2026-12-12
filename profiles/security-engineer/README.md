@@ -16,6 +16,7 @@ hermes --profile security-engineer
 |---|---|
 | `artifact-pyramids` | Progressive disclosure output format |
 | `security-audit-methodology` | Threat modeling, vulnerability assessment, security architecture review |
+| `github-pr-review` | Posting the verdict on a GitHub PR: formal review plus the `agent-review/security` check run, through the profile's own GitHub App |
 
 ## Output Format
 
