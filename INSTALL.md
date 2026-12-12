@@ -52,7 +52,7 @@ Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/`
 | `skills/` (every entry) | `<profile dir>/skills/` | Lists each skill for the agent, which loads one with `skill_view('<skill>')`. A category directory such as `architecture/` is copied whole. |
 | `profile.yaml` | `<profile dir>/profile.yaml` | Reads `description`, which the Kanban decomposer uses to route tasks by role. Hermes ignores the `skills:` and `org:` blocks. |
 
-Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 46 profiles this is 46 profile directories and 177 skill directories.
+Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 46 profiles this is 46 profile directories and 180 skill directories.
 
 `hermes profile create` adds the rest of the directory itself: an empty `.env`, the session database, and folders for memories, sessions, logs and cron jobs.
 
@@ -82,8 +82,9 @@ Optional, and not covered by this guide:
 - A gateway API key per profile, if another system (for example Paperclip) calls the profile through the gateway. Follow the deployment's own profile setup guide.
 - A memory provider and bank per profile.
 - Tool permissions, MCP servers and connectors per profile. A new profile starts with the Hermes defaults.
+- GitHub PR reviews: one GitHub App each for the `reviewer`, `security-engineer` and `cto` profiles, so they can post their reviews and `agent-review/<role>` checks on pull requests. Each App's private key and four settings go in that profile's own directory (`github-app.pem` and `.env`). Setup, permissions and the accepted risk are in the [operator guide](skills/github-pr-review/references/operator-guide.md); making the checks required is in the [ruleset guide](skills/github-pr-review/references/ruleset-guide.md). Without the Apps, a review card that names a pull request is returned with "missing credentials".
 
-Nothing in the profiles or their skills requires an environment variable.
+No profile needs an environment variable. The only per-profile settings are the optional GitHub App settings above, which the three reviewing profiles read from their own `.env` file, not from the environment.
 
 ## Before you start
 

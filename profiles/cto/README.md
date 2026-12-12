@@ -39,6 +39,7 @@ The profile will:
 | `artifact-pyramids` | Three-layer progressive disclosure output format | `skill_view('artifact-pyramids')` |
 | `executive-methodology` | Strategic thinking, decision frameworks, stakeholder communication | `skill_view('executive-methodology')` |
 | `technology-radar` | Technology adoption governance, build-vs-buy framework, engineering metrics, architecture governance | `skill_view('technology-radar')` |
+| `github-pr-review` | Posting the CTO's verdict on a GitHub PR: formal review plus the `agent-review/cto` check run, through the profile's own GitHub App | `skill_view('github-pr-review')` |
 | `architecture` (recommended) | System architecture patterns, design reviews, reference architectures | `skill_view('architecture')` |
 | `mermaid-diagrams` (recommended) | Architecture diagrams, system maps, decision trees | `skill_view('mermaid-diagrams')` |
 

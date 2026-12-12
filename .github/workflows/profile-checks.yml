@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    # This filter does not match LICENSE, CONTRIBUTING.md or INSTALL.md, so a PR that
+    # touches only those never starts this workflow. That is harmless while `validate` is
+    # not a required check; remove the filter before making it one, or such a PR waits for
+    # ever (skills/github-pr-review/references/ruleset-guide.md).
     paths:
       - 'profiles/**'
       - 'skills/**'
@@ -12,6 +16,9 @@ on:
       - 'ORG-CHART.yaml'
       - 'README.md'
       - '.github/workflows/profile-checks.yml'
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -42,6 +49,9 @@ jobs:
 
       - name: Run the workforce snapshot tests (agent-workforce-review)
         run: python3 -m unittest discover -s skills/agent-workforce-review/scripts
+
+      - name: Run the PR review helper tests (github-pr-review)
+        run: python3 -m unittest discover -s skills/github-pr-review/scripts
 
       - name: Run the org chart generator tests
         run: python3 scripts/test_sync_org.py
