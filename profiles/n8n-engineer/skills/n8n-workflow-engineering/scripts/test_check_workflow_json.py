@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Tests for check_workflow_json.py. Standard library only (unittest).
 
-Run from anywhere:
-    python3 test_check_workflow_json.py -v
+Run from anywhere (DeprecationWarning is an error, so a call the next Python
+version removes fails here first; every scanner subprocess below, the
+pre-commit hook's included, runs under the same setting):
+    python3 -W error::DeprecationWarning test_check_workflow_json.py -v
 
 Every token-shaped value is assembled at run time from fragments and random
 characters (spec A8.3 "Fixtures"), so this file holds no literal that another
@@ -175,7 +177,8 @@ class ScannerCase(unittest.TestCase):
         return path
 
     def run_scanner(self, *args, cwd=None):
-        proc = subprocess.run([sys.executable, SCANNER] + list(args), cwd=cwd or self.tmp,
+        proc = subprocess.run([sys.executable, "-W", "error::DeprecationWarning", SCANNER] + list(args),
+                              cwd=cwd or self.tmp,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True)
         return proc.returncode, proc.stdout, proc.stderr
@@ -841,6 +844,7 @@ class TestNonWorkflowAndDirectories(ScannerCase):
         bad["meta"] = {"instanceId": rnd(64, HEX)}
         self.write("repo/workflows/b/deeper/bad.json", bad)
         self.write("repo/README.md", "# notes\n")
+        self.write("repo/logo.png", b"\x89PNG\r\n\x1a\n" + bytes(16))
         self.write("repo/.git/config.json", {"nodes": [], "connections": {}, "pinData": {"x": [1]}})
         self.write("repo/package.json", {"name": "x"})
         code, out, _ = self.run_scanner(os.path.join(self.tmp, "repo"))
@@ -848,11 +852,69 @@ class TestNonWorkflowAndDirectories(ScannerCase):
         self.assertIn("deeper", out)
         self.assert_rule(out, "SC-INST-META", "A")
         s = self.summary(out)
-        self.assertEqual(s["files_examined"], "3")
+        self.assertEqual(s["files_examined"], "4")
         self.assertEqual(s["workflows"], "2")
         self.assertEqual(s["other_json"], "1")
+        self.assertEqual(s["text_files"], "1")
         self.assertEqual(s["not_scanned_non_json"], "1")
         self.assertNotIn(".git", out)
+
+
+class TestPyramidRescan(ScannerCase):
+    """Security S3: the manager's L5 rescan passes the whole pyramid as one
+    directory; the Markdown in it (the inventory pasted into L1) must be
+    scanned, not only counted."""
+
+    def pyramid(self, l1_text):
+        root = os.path.join(self.tmp, "pyr")
+        self.write("pyr/00-index.md", "# Index\n\n- [L1](01-summary/handoff.md)\n")
+        self.write("pyr/01-summary/handoff.md", l1_text)
+        self.write("pyr/02-analysis/inventory.json", {"schema": "draft-inventory/2", "nodes": []})
+        self.write("pyr/03-dossiers/call-log.txt", "GET /api/v1/workflows/W 200\n")
+        self.write("pyr/03-dossiers/export-w.json", clean_workflow())
+        return root
+
+    def inventory_md(self):
+        inv_script = os.path.join(HERE, "draft_inventory.py")
+        wf = clean_workflow()
+        wf["nodes"].append(node("Inventory probe HTTP", "n8n-nodes-base.httpRequest",
+                                {"url": "https://api.example.com/v2/leads?x=1"}))
+        draft = self.write("draft.json", wf)
+        proc = subprocess.run([sys.executable, "-W", "error::DeprecationWarning", inv_script, draft],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertIn(proc.returncode, (0, 1), proc.stderr)
+        self.assertIn("# Draft inventory", proc.stdout)
+        return proc.stdout
+
+    def test_markdown_in_pyramid_is_scanned(self):
+        tok = fake_gitlab()
+        root = self.pyramid(self.inventory_md() + "\nNote: deploy token " + tok + "\n")
+        code, out, _ = self.run_scanner(root)
+        self.assertEqual(code, 1, out)
+        self.assert_rule(out, "SC-TOK-GITLAB", "A")
+        self.assertIn("handoff.md", out)
+        self.assert_no_leak(out, tok)
+        s = self.summary(out)
+        self.assertEqual(s["not_scanned_non_json"], "0")
+        self.assertEqual(s["text_files"], "3")
+
+    def test_clean_pyramid_with_real_inventory_passes(self):
+        root = self.pyramid(self.inventory_md())
+        code, out, _ = self.run_scanner(root)
+        self.assertEqual(code, 0, out)
+        s = self.summary(out)
+        self.assertEqual(s["files_skipped"], "0")
+        self.assertEqual(s["not_scanned_non_json"], "0")
+        self.assertEqual(s["text_files"], "3")
+        self.assertEqual(s["files_examined"], "5")
+
+    def test_markdown_extensions_case_insensitive(self):
+        tok = fake_gitlab()
+        self.write("d/NOTES.MD", "x " + tok + "\n")
+        self.write("d/more.markdown", "y " + fake_gitlab() + "\n")
+        code, out, _ = self.run_scanner(os.path.join(self.tmp, "d"))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.summary(out)["text_files"], "2")
 
 
 class TestAllowList(ScannerCase):
@@ -1030,6 +1092,7 @@ class TestStagedAndHook(ScannerCase):
         env = dict(os.environ)
         env.update(env_extra)
         env["N8N_WORKFLOW_SCANNER_PYTHON"] = sys.executable
+        env["PYTHONWARNINGS"] = "error::DeprecationWarning"
         return git(self.repo, "commit", "-q", "-m", "test", env=env)
 
     def head(self):
@@ -1082,7 +1145,8 @@ class TestStagedAndHook(ScannerCase):
         self.assertEqual(len(install), 3, install)
         script = "set -e\n" + "\n".join(install).replace("<skill_dir>", os.path.dirname(HERE)) + "\n"
         env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-                   N8N_WORKFLOW_SCANNER=SCANNER, N8N_WORKFLOW_SCANNER_PYTHON=sys.executable)
+                   N8N_WORKFLOW_SCANNER=SCANNER, N8N_WORKFLOW_SCANNER_PYTHON=sys.executable,
+                   PYTHONWARNINGS="error::DeprecationWarning")
         env.pop("N8N_WORKFLOW_SCANNER_ALLOW", None)
         self.write("repo/README.md", "test repository\n")
         git(self.repo, "add", "README.md")

@@ -22,8 +22,11 @@ What it scans
   the top level, in a top-level array, or in a wrapper object) gets every rule.
   Other JSON gets the tier A rules only and no per-file message (it is counted
   as other_json on the final line). A non-JSON text file gets the text rules.
-- Directories: recursively, every *.json file (".git" is not entered).
-  Non-*.json files in a directory are not scanned and are counted as
+- Directories: recursively (".git" is not entered), every *.json file as
+  JSON, and every Markdown or plain-text file (*.md, *.markdown, *.txt) with
+  the text rules, as if named on the command line. So a pyramid scanned as a
+  directory has its Markdown (for example a draft inventory pasted into L1)
+  scanned too. Other files in a directory are not scanned and are counted as
   not_scanned_non_json on the final line.
 - --staged: every added, copied, modified, renamed or type-changed file in the
   git index (git diff --cached --diff-filter=ACMRT), read from the index with
@@ -136,11 +139,13 @@ import subprocess
 import sys
 import urllib.parse
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MAX_BYTES = 10 * 1024 * 1024
 MAX_DEPTH = 100
 MAX_STRINGS = 100000
 MAX_DECODE_DEPTH = 3
+# A directory walk scans these as text (and *.json as JSON); see the docstring.
+DIR_TEXT_SUFFIXES = (".md", ".markdown", ".txt")
 
 # Rule registry: id -> (tier, allow-listable, short description)
 RULES = {
@@ -1340,6 +1345,8 @@ class Scanner(object):
                     fp = os.path.join(root, f)
                     if f.lower().endswith(".json"):
                         self.scan_file(fp, json_candidate=True)
+                    elif f.lower().endswith(DIR_TEXT_SUFFIXES):
+                        self.scan_file(fp, json_candidate=False)
                     else:
                         self.stats["not_scanned_non_json"] += 1
             return

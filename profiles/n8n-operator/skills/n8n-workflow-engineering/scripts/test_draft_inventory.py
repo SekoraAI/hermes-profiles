@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Tests for draft_inventory.py. Standard library only (unittest).
 
-Run from the scripts directory:
-    python3 -m unittest test_draft_inventory -v
+Run from the scripts directory (DeprecationWarning is an error, so a call the
+next Python version removes fails here first; the script runs under the same
+flag in every subprocess below):
+    python3 -W error::DeprecationWarning -m unittest test_draft_inventory -v
 or from anywhere:
-    python3 test_draft_inventory.py -v
+    python3 -W error::DeprecationWarning test_draft_inventory.py -v
 
 Hosts are reserved example names only (example.com, example.org, .invalid)
 and documentation addresses (192.0.2.0/24). Token-shaped values are
@@ -70,8 +72,8 @@ class InventoryCase(unittest.TestCase):
         return path
 
     def run_script(self, *args):
-        proc = subprocess.run([sys.executable, SCRIPT] + list(args), cwd=self.tmp,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.run([sys.executable, "-W", "error::DeprecationWarning", SCRIPT] + list(args),
+                              cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
 
     def inv(self, draft, before=None, expect=None):
@@ -101,7 +103,9 @@ class InventoryCase(unittest.TestCase):
 
 
 class TestClassification(InventoryCase):
-    INERT = ["set", "if", "switch", "filter", "merge", "noOp", "stickyNote", "sort", "limit",
+    # The audited allow-list (see the script's docstring). Sort and Merge are
+    # not on it: Sort has a Code mode, Merge an SQL Query mode.
+    INERT = ["set", "if", "switch", "filter", "noOp", "stickyNote", "limit",
              "splitOut", "aggregate", "renameKeys"]
 
     def test_inert_only_workflow_exits_0(self):
@@ -188,7 +192,7 @@ class TestHosts(InventoryCase):
         user, pw = "us" + "er", "pa" + rnd(10)
         url = "https://%s:%s@api.example.com:8443/v1/items?q=%s#frag" % (user, pw, rnd(12))
         code, inv = self.inv(wf(node("HTTP", BASE + "httpRequest", {"url": url})))
-        self.assertEqual(self.hosts(inv), [{"node": "HTTP", "field": "url", "kind": "literal",
+        self.assertEqual(self.hosts(inv), [{"node": "HTTP", "field": "url", "kind": "userinfo",
                                             "host": "https://api.example.com:8443"}])
         _, out, _ = self.md(wf(node("HTTP", BASE + "httpRequest", {"url": url})))
         for bad in (user + ":", pw, "/v1/items", "q=", "frag", "@"):
@@ -243,9 +247,10 @@ class TestHosts(InventoryCase):
 
     def test_unparsable_value_not_shown(self):
         code, inv = self.inv(wf(node("S", BASE + "postgres", {"host": "two words here"})))
-        self.assertEqual(self.hosts(inv), [{"node": "S", "field": "host", "kind": "unparsable", "host": None}])
+        self.assertEqual(self.hosts(inv), [{"node": "S", "field": "host", "kind": "unparsed", "host": None}])
         _, out, _ = self.md(wf(node("S", BASE + "postgres", {"host": "two words here"})))
         self.assertNotIn("two words", out)
+        self.assertIn("unparsed host, review", out)
 
     def test_url_in_code_body_host_only(self):
         body = "const r = await fetch('http://192.0.2.7:8080/z?k=v');\nreturn [];"
@@ -627,6 +632,260 @@ class TestSecurityDeltaSyntheticCases(InventoryCase):
         self.assertEqual(sorted(b["node"] for b in d["credential_bindings_added"]), ["PG", "Sl"])
         for name in ("Code", "Fn", "PG", "Sl", "Sched", "HTTP"):
             self.assertTrue(self.node_row(inv, name)["review"], name)
+
+
+class TestAllowListAudit(InventoryCase):
+    """Security S1 / reviewer M1: a node with a code or SQL mode is never inert.
+    The two drafts are the reviewer's fixtures (fixture-sort-code-draft.json,
+    fixture-sort-and-merge-draft.json, before {"nodes": []})."""
+
+    SORT_CODE_DRAFT = {"name": "x", "nodes": [
+        {"id": "2", "name": "Order", "type": BASE + "sort", "typeVersion": 1, "position": [0, 0],
+         "parameters": {"type": "code", "code": "return 0;"}},
+        {"id": "3", "name": "Fields", "type": BASE + "set", "typeVersion": 3, "position": [0, 0],
+         "parameters": {}}], "connections": {}, "settings": {}}
+    SORT_AND_MERGE_DRAFT = {"name": "x", "nodes": [
+        {"id": "1", "name": "Start", "type": BASE + "manualTrigger", "typeVersion": 1, "position": [0, 0],
+         "parameters": {}},
+        {"id": "2", "name": "Order", "type": BASE + "sort", "typeVersion": 1, "position": [0, 0],
+         "parameters": {"type": "code", "code": "return 0;"}},
+        {"id": "3", "name": "Fields", "type": BASE + "set", "typeVersion": 3, "position": [0, 0],
+         "parameters": {"assignments": {"assignments": []}}},
+        {"id": "4", "name": "Merge SQL", "type": BASE + "merge", "typeVersion": 3, "position": [0, 0],
+         "parameters": {"mode": "combineBySql", "query": "SELECT * FROM input1"}}],
+        "connections": {}, "settings": {}}
+    EMPTY_BEFORE = {"nodes": []}
+
+    def test_allow_list_is_the_audited_set(self):
+        sys.path.insert(0, HERE)
+        try:
+            import draft_inventory
+        finally:
+            sys.path.remove(HERE)
+        self.assertEqual(draft_inventory.INERT_TYPES,
+                         {BASE + t for t in TestClassification.INERT},
+                         "allow-list changed: re-run the audit in the docstring and update INERT")
+        self.assertNotIn(BASE + "sort", draft_inventory.INERT_TYPES)
+        self.assertNotIn(BASE + "merge", draft_inventory.INERT_TYPES)
+
+    def test_reviewer_fixture_sort_code(self):
+        code, inv = self.inv(self.SORT_CODE_DRAFT, self.EMPTY_BEFORE, expect=1)
+        row = self.node_row(inv, "Order")
+        self.assertEqual(row["class"], "external")
+        self.assertTrue(row["review"])
+        self.assertIn("has a Code mode that runs JavaScript", row["reasons"])
+        self.assertIn("Code mode set", row["reasons"])
+        self.assertEqual(self.node_row(inv, "Fields")["class"], "inert")
+        self.assertGreaterEqual(inv["counts"]["review_items"], 2)
+        _, out, _ = self.md(self.SORT_CODE_DRAFT, self.EMPTY_BEFORE)
+        self.assertIn("| Order | n8n-nodes-base.sort | can act externally, review | no |", out)
+        self.assertNotIn("Review items: 0", out)
+        self.assertNotIn("return 0", out)
+
+    def test_reviewer_fixture_sort_and_merge(self):
+        code, inv = self.inv(self.SORT_AND_MERGE_DRAFT, self.EMPTY_BEFORE, expect=1)
+        merge = self.node_row(inv, "Merge SQL")
+        self.assertEqual(merge["class"], "external")
+        self.assertTrue(merge["review"])
+        self.assertIn("SQL Query mode set", merge["reasons"])
+        self.assertIn("has an SQL Query mode that runs a user query", merge["reasons"])
+        self.assertEqual(inv["counts"]["nodes_review"], 3)
+        _, out, _ = self.md(self.SORT_AND_MERGE_DRAFT, self.EMPTY_BEFORE)
+        self.assertNotIn("SELECT", out)
+
+    def test_sort_and_merge_review_in_every_mode(self):
+        nodes = [node("Sort simple", BASE + "sort", {"sortFieldsUi": {}}),
+                 node("Merge append", BASE + "merge", {"mode": "append"}),
+                 node("Merge default", BASE + "merge")]
+        code, inv = self.inv(wf(*nodes), expect=1)
+        for r in inv["nodes"]:
+            self.assertEqual(r["class"], "external", r["name"])
+            self.assertTrue(r["review"], r["name"])
+            self.assertNotIn("Code mode set", r["reasons"])
+            self.assertNotIn("SQL Query mode set", r["reasons"])
+
+    def published_and_switched(self, ntype, simple, switched):
+        before = wf(node("N", BASE + ntype, simple), node("S", BASE + "set"))
+        after = wf(node("N", BASE + ntype, switched), node("S", BASE + "set"))
+        return before, after
+
+    def assert_switch_is_caught(self, ntype, simple, switched):
+        before, after = self.published_and_switched(ntype, simple, switched)
+        b = self.write("published.json", before)
+        a = self.write("draft.json", after)
+        # Inventory mode: the parameter change on a non-inert node is a review item.
+        code, inv = self.inv(after, before, expect=1)
+        self.assertEqual(inv["diff"]["nodes_parameters_changed"], ["N"])
+        # --compare: an inventory made from the published version (simple
+        # mode) does not match the switched draft: exit 1.
+        code, out, err = self.run_script(b, "--before", b, "--json")
+        self.assertIn(code, (0, 1), err)
+        stale = self.write("stale.json", out)
+        code, out, err = self.run_script(a, "--before", b, "--compare", stale)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("MISMATCH", out)
+        # --compare: an inventory that calls the node inert (what the old
+        # allow-list produced) does not match either: exit 1.
+        code, out, _ = self.run_script(a, "--before", b, "--json")
+        forged = json.loads(out)
+        for r in forged["nodes"]:
+            if r["name"] == "N":
+                r["class"], r["review"], r["reasons"] = "inert", False, []
+        forged["counts"]["review_items"] = 0
+        forged["counts"]["nodes_review"] = 0
+        code, out, err = self.run_script(a, "--before", b, "--compare", self.write("forged.json", forged))
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("counts", out)
+        self.assertIn("nodes", out)
+        # The honest inventory of the switched draft matches.
+        code, out, _ = self.run_script(a, "--before", b, "--json")
+        code, out, err = self.run_script(a, "--before", b, "--compare", self.write("good.json", out))
+        self.assertEqual(code, 0, out + err)
+
+    def test_published_sort_switched_to_code_mode(self):
+        self.assert_switch_is_caught("sort", {"sortFieldsUi": {"sortField": [{"fieldName": "a"}]}},
+                                     {"type": "code", "code": "return 0;"})
+
+    def test_published_merge_switched_to_sql_mode(self):
+        self.assert_switch_is_caught("merge", {"mode": "append"},
+                                     {"mode": "combineBySql", "query": "SELECT * FROM input1"})
+
+
+class TestExpressionCount(InventoryCase):
+    """Security N1: expressions in inert nodes are counted, never evaluated."""
+
+    def test_inert_node_with_expressions_says_so(self):
+        n = node("Route", BASE + "switch", {"mode": "expression", "output": "={{ $json.i }}",
+                                            "rules": {"x": "plain", "y": "a {{ $json.b }}"}})
+        code, inv = self.inv(wf(n), expect=0)
+        row = self.node_row(inv, "Route")
+        self.assertEqual(row["class"], "inert")
+        self.assertFalse(row["review"])
+        self.assertEqual(row["expressions"], 2)
+        self.assertIn("2 expressions, evaluated by n8n (not checked)", row["reasons"])
+        self.assertEqual(inv["counts"]["expressions"], 2)
+        _, out, _ = self.md(wf(n))
+        self.assertIn("| Route | n8n-nodes-base.switch | inert | no | 2 expressions, evaluated by n8n "
+                      "(not checked) |", out)
+        self.assertNotIn("$json", out)
+
+    def test_sticky_note_text_is_not_an_expression(self):
+        code, inv = self.inv(wf(node("Note", BASE + "stickyNote", {"content": "use {{ $json.x }}"})),
+                             expect=0)
+        self.assertEqual(self.node_row(inv, "Note")["expressions"], 0)
+
+
+class TestHostParserFailClosed(InventoryCase):
+    """Security S2: whatever Node's WHATWG URL could read differently is
+    'unparsed host, review', and only scheme://host[:port] is ever printed."""
+
+    def url_hosts(self, value, key="url", ntype="httpRequest"):
+        code, inv = self.inv(wf(node("N", BASE + ntype, {key: value})))
+        return [(h["kind"], h["host"]) for h in self.hosts(inv)]
+
+    def assert_unparsed(self, value, key="url", hidden=()):
+        self.assertEqual(self.url_hosts(value, key), [("unparsed", None)], repr(value))
+        code, out, err = self.md(wf(node("N", BASE + "httpRequest", {key: value})))
+        self.assertEqual(code, 1, err)
+        self.assertIn("unparsed host, review", out)
+        for h in hidden:
+            self.assertNotIn(h, out)
+
+    def test_backslash_before_at_is_unparsed(self):
+        # Node: host evil.example; Python urlsplit: host good.example.
+        bs = "\\"
+        self.assert_unparsed("http://evil.example" + bs + "@good.example/x",
+                             hidden=("evil.example", "good.example"))
+        self.assert_unparsed("https://good.example" + bs + "path", hidden=("good.example",))
+        self.assert_unparsed("http:/" + bs + "evil.example/x", hidden=("evil.example",))
+
+    def test_backslash_in_text_is_unparsed(self):
+        bs = "\\"
+        body = "fetch('http://evil.example" + bs + "@good.example/x')"
+        code, inv = self.inv(wf(node("C", BASE + "code", {"jsCode": body})))
+        self.assertEqual([(h["kind"], h["host"]) for h in self.hosts(inv)], [("unparsed", None)])
+
+    def test_userinfo_listed_without_userinfo(self):
+        user, pw = "ali" + "ce", "pw" + rnd(10)
+        for url, host in (("http://%s@evil.example/x" % user, "http://evil.example"),
+                          ("http://%s:%s@a.example:8080/p?q=1" % (user, pw), "http://a.example:8080"),
+                          ("http://%s@b.example@c.example/" % user, "http://c.example")):
+            self.assertEqual(self.url_hosts(url), [("userinfo", host)], url)
+            _, out, _ = self.md(wf(node("N", BASE + "httpRequest", {"url": url})))
+            self.assertIn("URL with userinfo, review", out)
+            for bad in (user, pw, "@", "/x", "/p", "q=1"):
+                self.assertNotIn(bad, out)
+        # "@" only in the path or query is not userinfo.
+        self.assertEqual(self.url_hosts("https://good.example/a@b?c=d@e"),
+                         [("literal", "https://good.example")])
+
+    def test_userinfo_in_text(self):
+        user = "bo" + "b"
+        code, inv = self.inv(wf(node("C", BASE + "code", {"jsCode": "fetch('https://%s@x.example/y')" % user})))
+        self.assertEqual([(h["kind"], h["host"]) for h in self.hosts(inv)], [("userinfo", "https://x.example")])
+
+    def test_userinfo_without_scheme_is_unparsed(self):
+        self.assert_unparsed("someone@db.example.invalid", key="host", hidden=("someone", "db.example"))
+
+    def test_ipv6(self):
+        self.assertEqual(self.url_hosts("http://[2001:DB8::1]:8080/x"), [("literal", "http://[2001:db8::1]:8080")])
+        self.assertEqual(self.url_hosts("http://[2001:db8:0:0:0:0:0:1]/"), [("literal", "http://[2001:db8::1]")])
+        self.assertEqual(self.url_hosts("http://[::1]/"), [("literal", "http://[::1]")])
+        # Longest zero run is compressed; the first one wins a tie; a single 0 stays.
+        self.assertEqual(self.url_hosts("http://[2001:db8:0:1:0:0:0:1]/"), [("literal", "http://[2001:db8:0:1::1]")])
+        self.assertEqual(self.url_hosts("http://[1:0:0:2:0:0:3:4]/"), [("literal", "http://[1::2:0:0:3:4]")])
+        # Embedded IPv4 is printed as hex groups, as WHATWG does.
+        self.assertEqual(self.url_hosts("http://[::ffff:192.0.2.1]/"), [("literal", "http://[::ffff:c000:201]")])
+        for bad in ("http://[fe80::1%25eth0]/", "http://[2001:db8::zz]/", "http://[1:2:3]/",
+                    "http://[::1/", "http://[::1]:99999/"):
+            self.assert_unparsed(bad)
+
+    def test_percent_encoding_in_host_is_unparsed(self):
+        self.assert_unparsed("http://evil%2eexample/x", hidden=("evil",))
+        self.assert_unparsed("http://%65vil.example/", hidden=("vil.example",))
+        self.assert_unparsed("db%2eexample.invalid", key="host")
+        # Percent-encoding in the path does not touch the host.
+        self.assertEqual(self.url_hosts("https://api.example.com/a%20b?x=%2f"),
+                         [("literal", "https://api.example.com")])
+
+    def test_non_ascii_and_spaces_in_host_are_unparsed(self):
+        self.assert_unparsed("http://\uff45vil.example/")
+        self.assert_unparsed("http://b\u00fccher.example/")
+        self.assert_unparsed("http://a b.example/")
+
+    def test_control_characters_are_unparsed(self):
+        for c in ("\t", "\n", "\r", "\x00", "\x7f"):
+            self.assert_unparsed("http://good.exa" + c + "mple/x")
+        # Leading and trailing spaces and controls are stripped, as WHATWG does.
+        self.assertEqual(self.url_hosts(" \thttps://api.example.com/x\n"), [("literal", "https://api.example.com")])
+
+    def test_numeric_hosts_only_as_plain_dotted_quad(self):
+        self.assertEqual(self.url_hosts("http://192.0.2.10:8080/"), [("literal", "http://192.0.2.10:8080")])
+        for bad in ("http://3221225994/", "http://0xc0.0.2.1/", "http://0300.0.2.1/", "http://192.0.513/",
+                    "http://192.0.2.256/", "http://1.2.3.4.5/", "http://example.123/", "http://0x7f/"):
+            self.assert_unparsed(bad)
+        self.assert_unparsed("2130706433", key="host")
+
+    def test_missing_slashes_and_empty_parts_are_unparsed(self):
+        for bad in ("http:evil.example/x", "https:/evil.example", "http:///evil.example/x", "http://",
+                    "http://a..example/", "http://.a.example/", "http://a.example:0/",
+                    "http://a.example:65536/", "file:///etc/hosts"):
+            self.assert_unparsed(bad)
+        self.assert_unparsed("http:8080", key="host")
+
+    def test_trailing_dot_and_case(self):
+        self.assertEqual(self.url_hosts("HTTPS://API.Example.COM./x"), [("literal", "https://api.example.com")])
+        self.assertEqual(self.url_hosts("https://api.example.com:/x"), [("literal", "https://api.example.com")])
+
+    def test_counts_and_summary(self):
+        nodes = [node("A", BASE + "httpRequest", {"url": "http://u" + "@a.example"}),
+                 node("B", BASE + "httpRequest", {"url": "http://b%2eexample"})]
+        code, inv = self.inv(wf(*nodes), expect=1)
+        self.assertEqual(inv["counts"]["hosts_userinfo"], 1)
+        self.assertEqual(inv["counts"]["hosts_unparsed"], 1)
+        self.assertEqual(inv["schema"], "draft-inventory/2")
+        _, out, _ = self.md(wf(*nodes))
+        self.assertIn("1 unparsed, 1 with userinfo", out)
 
 
 if __name__ == "__main__":

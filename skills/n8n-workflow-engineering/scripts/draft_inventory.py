@@ -39,14 +39,22 @@ What it lists
   review"; anything else (community or unknown type, missing type) is
   "unclassified, review". A credential binding makes any node "review". A
   disabled node is still listed, marked disabled: it can be re-enabled.
+  Every node also carries the number of expressions in its parameters (a
+  string that starts with "=" or holds "{{"). n8n evaluates them in its
+  expression sandbox; the script counts them and never evaluates them, so an
+  "inert" node with expressions says so in its "Why" column.
 - Hosts: every host the script can see; expressions flagged. From URL-like
   parameters (keys named url, uri, endpoint, host, hostname, server, domain,
   proxy, baseUrl and the like, at any depth) it keeps scheme://host[:port]
   only. An expression (starts with "=" or contains "{{") is "dynamic host,
   review" and never counts as zero. A host without a scheme is recorded as
-  host[:port] and marked review. A value that is not a host is marked
-  "unparsable" and its value is not shown. scheme://host[:port] forms written
-  inside any other string (for example in Code) are listed as "in-text".
+  host[:port] and marked review. A URL with userinfo (user@ or user:pass@) is
+  listed by scheme://host[:port] as "URL with userinfo, review"; the userinfo
+  is never shown. Any value the parser cannot read with confidence (see "Host
+  parser" below) is "unparsed host, review" and its value is not shown.
+  scheme://host[:port] forms written inside any other string (for example in
+  Code) are listed as "in-text"; one the parser cannot read is "unparsed
+  host, review", or "dynamic host, review" when it holds ${...} or {{...}}.
   Never printed: path, query string, fragment, userinfo, header values,
   bodies, code, or any other parameter value.
 - Credential bindings: node, credential type, and the credential's name and id
@@ -68,23 +76,100 @@ names, user:pass@ in a URL, a URL with a query string, common token prefixes).
 On a match it prints one line to stderr and exits 2 without printing the
 inventory. A match usually means a node or credential is named like a secret;
 rename it or review the draft by hand.
+
+Allow-list audit (n8n 2.49.7, packages/nodes-base/nodes, read from the
+n8n@2.49.7 tag; every version of each node in that tree). Rule: a node type
+with any mode that runs user code, user SQL or a second evaluation of
+user-supplied text is not inert ("can act externally, review"), whatever mode
+a given draft uses. An entry that could not be checked against the source
+would have been removed (fail closed); all were checked.
+
+  Entry        Mode check (2.49.7 source)                              Result
+  sort         Transform/Sort: type "code" wraps the user text in       REMOVED
+               items.sort(...) and runs it in JsTaskRunnerSandbox
+               (the Code node's sandbox)
+  merge        Merge v3: mode "combineBySql" runs a user-written        REMOVED
+               alasql query in an isolated-vm sandbox; the query text
+               may embed expressions
+  set          v1, v2 (3.x) manual and raw (JSON) modes: values and     kept
+               the JSON text are ordinary parameter expressions; raw
+               mode resolves each {{ }} of an "=" value with the same
+               expression evaluator; no code or SQL mode
+  if           V1 conditions (one is a user regex), V2 filter           kept
+               conditions; no code or SQL mode
+  switch       V1-V3 "rules" and "expression" modes; "expression"       kept
+               reads the output index from an ordinary parameter
+               expression; rules as in if; no code or SQL mode
+  filter       V1 conditions (user regex), V2 filter conditions; no    kept
+               code or SQL mode
+  noOp         passes items through; no parameters                      kept
+  stickyNote   canvas note; execute() returns its input; never a host   kept
+  limit        maxItems and keep first/last; nothing else               kept
+  splitOut     field names and include options; nothing else            kept
+  aggregate    field names and options (includeBinaries keeps binary    kept
+               data in memory); nothing else
+  renameKeys   key pairs and an optional regex replace on key names;    kept
+               no code or SQL mode
+Expressions remain the blind spot of every kept entry: any parameter of any
+node can be an expression, and expressions run in n8n's expression sandbox
+(which has had published escapes). The script counts them per node, it does
+not judge them. A user regex (if, filter, switch, renameKeys) can be slow
+(ReDoS) but runs no code. Re-run this audit when the target n8n version
+changes: a node can gain a mode.
+
+Host parser. The script does not use urllib; it reads the authority itself,
+with the WHATWG URL Standard (what Node's URL and so n8n use) as the
+reference, and refuses (lists as "unparsed host, review") whatever the two
+could read differently:
+- Backslash anywhere in the value: WHATWG reads "\\" as "/" in http, https,
+  ws, wss, ftp and file URLs, Python's urlsplit does not, so the two can name
+  different hosts for one string. Refused.
+- ASCII control characters (tab, CR, LF and the rest): WHATWG removes tab
+  and newlines anywhere and Python versions differ on it. Refused. Leading
+  and trailing C0 controls and spaces are stripped first, as WHATWG does.
+- Userinfo: both take the host after the last "@" of the authority (the
+  authority ends at the first "/", "?" or "#"). The host is listed with the
+  kind "URL with userinfo, review"; the userinfo is dropped. Without a
+  scheme, a value with "@" is refused.
+- Percent-encoding, non-ASCII characters or spaces in the authority: WHATWG
+  percent-decodes the host and maps it through IDNA (UTS 46), so "%2e" or
+  full-width letters can become a different ASCII host. Refused. (Hosts that
+  are already punycode, xn--, are listed as written.)
+- IPv4: WHATWG reads a host whose last label is a number (decimal, octal
+  "0..." or hex "0x...") as an IPv4 address ("http://2130706433" is
+  127.0.0.1). Only a plain dotted quad (four decimal parts, 0-255, no leading
+  zero) is listed; any other numeric host is refused.
+- IPv6: must be a valid IPv6 literal in brackets; it is printed in the
+  WHATWG form (lower case, longest zero run compressed, no zone id; an
+  embedded IPv4 is printed as two hex groups). A zone id ("%") is refused.
+- No "//" after the scheme ("http:host", "http:/host"): WHATWG still finds a
+  host for special schemes. Refused, also when a host field holds
+  "<special scheme>:<something>" without "//".
+- Empty host, empty label ("a..b", ".a") or port outside 1-65535: refused.
+Known differences that do not change the host: a trailing dot is dropped
+("example.com." is listed as example.com); a default port is kept as written
+(WHATWG drops ":443" on https); for non-special schemes (postgres, redis and
+the like) WHATWG keeps the host as written while the script lower-cases it.
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import re
 import sys
-from urllib.parse import urlsplit
 
-SCHEMA = "draft-inventory/1"
+SCHEMA = "draft-inventory/2"
 HOST_SCOPE = "every host the script can see; expressions flagged"
 MAX_BYTES = 50 * 1024 * 1024
 MAX_DEPTH = 64
 
 # Allow-list of node types known to be inert: they only reshape or route items
-# already in the run, open no connection, run no user code, touch no file and
-# cannot start or resume a run. Keep it short; every other type needs review.
+# already in the run, open no connection, have no mode that runs user code or
+# user SQL (no user JavaScript, no query language), touch no file and cannot
+# start or resume a run. Keep it short; every other type needs review. Each
+# entry was audited against the n8n 2.49.7 source (table in the docstring);
+# Sort (Code mode) and Merge (SQL Query mode) are deliberately not on it.
 INERT_TYPES = {
     # Edit Fields: sets or removes fields on items (values may be expressions,
     # which are evaluated in n8n's expression sandbox, not as a Code node).
@@ -93,15 +178,12 @@ INERT_TYPES = {
     "n8n-nodes-base.if",
     "n8n-nodes-base.switch",
     "n8n-nodes-base.filter",
-    # Merge: joins two input streams in memory.
-    "n8n-nodes-base.merge",
     # No Op: passes items through unchanged.
     "n8n-nodes-base.noOp",
     # Sticky note: canvas comment, never executes.
     "n8n-nodes-base.stickyNote",
-    # Sort / Limit / Split Out / Aggregate / Rename Keys: in-memory reshaping
-    # of the current items, no options that reach outside the run.
-    "n8n-nodes-base.sort",
+    # Limit / Split Out / Aggregate / Rename Keys: in-memory reshaping of the
+    # current items, no options that reach outside the run.
     "n8n-nodes-base.limit",
     "n8n-nodes-base.splitOut",
     "n8n-nodes-base.aggregate",
@@ -114,6 +196,8 @@ INERT_TYPES = {
 _LABELS = [
     (("httprequest", "httprequesttool", "graphql"), "sends HTTP requests"),
     (("code", "function", "functionitem", "toolcode", "aitransform"), "runs code"),
+    (("sort",), "has a Code mode that runs JavaScript"),
+    (("merge",), "has an SQL Query mode that runs a user query"),
     (("executecommand", "ssh"), "runs commands on a host"),
     (("executeworkflow", "toolworkflow"), "calls another workflow"),
     (("mcpclient", "mcpclienttool"), "MCP client: calls tools on an MCP server"),
@@ -137,8 +221,20 @@ _URL_KEYS = {"url", "uri", "endpoint", "baseurl", "base_url", "host", "hostname"
 _URL_SUFFIXES = ("url", "uri", "endpoint", "host", "hostname", "server", "domain")
 
 _SCHEME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]{0,15})://")
-_IN_TEXT_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{1,15})://([^\s/?#\"'<>\\`|,;)\]}]+)")
-_HOSTPORT_RE = re.compile(r"^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9_.-]+)(?::(\d{1,5}))?$")
+# The in-text authority runs to the first delimiter; a backslash is kept in it
+# so the strict parser below refuses it (WHATWG reads it as "/").
+_IN_TEXT_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{1,15})://([^\s/?#\"'<>`|,;)\]}]+)")
+_AUTH_END_RE = re.compile(r"[/?#]")
+_NAME_HOST_RE = re.compile(r"^([A-Za-z0-9_.-]+)(?::(\d{0,5}))?$")
+_IPV6_HOST_RE = re.compile(r"^\[([0-9A-Fa-f:.]+)\](?::(\d{0,5}))?$")
+_NUMERIC_LABEL_RE = re.compile(r"^(?:0[xX][0-9A-Fa-f]*|[0-9]+)$")
+_DEC_OCTET_RE = re.compile(r"^(?:0|[1-9][0-9]{0,2})$")
+# Refused anywhere in a URL-field value: backslash and ASCII controls.
+_UNSAFE_RE = re.compile(r"[\\\x00-\x1f\x7f]")
+# WHATWG strips leading and trailing C0 controls and spaces.
+_C0_OR_SPACE = "".join(chr(c) for c in range(0x21))
+# Schemes WHATWG treats as special (host found even without "//").
+_SPECIAL_SCHEMES = {"http", "https", "ws", "wss", "ftp", "file"}
 _SAFE_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,40}$")
 
 # Self-check patterns (backstop only).
@@ -264,9 +360,31 @@ def classify(n):
         reasons.append("can act externally")
     if cls == "unclassified":
         reasons.append("unclassified type")
+    params = n.get("parameters", {})
+    if short == "sort" and params.get("type") == "code":
+        reasons.append("Code mode set")
+    if short == "merge" and params.get("mode") == "combineBySql":
+        reasons.append("SQL Query mode set")
     if n.get("credentials"):
         reasons.append("credential binding")
+    expr = expression_count(n)
+    if expr:
+        reasons.append("%d expression%s, evaluated by n8n (not checked)" % (expr, "" if expr == 1 else "s"))
     return cls, sorted(set(reasons))
+
+
+def expression_count(n):
+    """Number of expression strings in a node's parameters (sticky notes: 0)."""
+    if node_type(n) == "n8n-nodes-base.stickyNote":
+        return 0
+    count = [0]
+
+    def emit(s, p, uf):
+        if is_expression(s):
+            count[0] += 1
+
+    walk(n.get("parameters", {}), [], False, emit)
+    return count[0]
 
 
 # --------------------------------------------------------------------- hosts
@@ -275,53 +393,108 @@ def is_expression(s):
     return s.startswith("=") or "{{" in s
 
 
-def _hostport(authority):
-    """host[:port] from an authority string without userinfo, or None."""
-    authority = authority.rsplit("@", 1)[-1]
-    m = _HOSTPORT_RE.match(authority)
+def _port(text):
+    """'' (no port), ':<n>' for a valid port, or None (refused)."""
+    if not text:
+        return ""
+    p = int(text)
+    return ":%d" % p if 0 < p < 65536 else None
+
+
+def _ipv6_whatwg(text):
+    """WHATWG serialisation of an IPv6 literal, or None if it is not valid."""
+    try:
+        packed = ipaddress.IPv6Address(text).packed
+    except ValueError:
+        return None
+    pieces = [packed[i] << 8 | packed[i + 1] for i in range(0, 16, 2)]
+    best, best_len, i = None, 1, 0
+    while i < 8:
+        if pieces[i] == 0:
+            j = i
+            while j < 8 and pieces[j] == 0:
+                j += 1
+            if j - i > best_len:
+                best, best_len = i, j - i
+            i = j
+        else:
+            i += 1
+    if best is None:
+        return ":".join("%x" % p for p in pieces)
+    left = ":".join("%x" % p for p in pieces[:best])
+    right = ":".join("%x" % p for p in pieces[best + best_len:])
+    return left + "::" + right
+
+
+def _hostport(hp):
+    """Normalised host[:port] from a host[:port] text without userinfo, or
+    None when the WHATWG parser could read it differently (see the docstring)."""
+    if not hp or "%" in hp or any(not 0x21 <= ord(c) < 0x7f for c in hp):
+        return None
+    m = _IPV6_HOST_RE.match(hp)
+    if m:
+        host = _ipv6_whatwg(m.group(1))
+        port = _port(m.group(2))
+        if host is None or port is None:
+            return None
+        return "[%s]%s" % (host, port)
+    m = _NAME_HOST_RE.match(hp)
     if not m:
         return None
-    host = m.group(1).lower().strip(".")
-    if not host or host.strip("[]") == "":
+    host = m.group(1).lower()
+    if host.endswith("."):
+        host = host[:-1]
+    labels = host.split(".")
+    if not host or any(label == "" for label in labels):
         return None
-    port = m.group(2)
-    if port is not None and not 0 < int(port) < 65536:
+    if _NUMERIC_LABEL_RE.match(labels[-1]):
+        # WHATWG reads this as IPv4 (decimal, octal or hex parts): only a
+        # plain dotted quad reads the same in both.
+        if len(labels) != 4 or not all(_DEC_OCTET_RE.match(x) and int(x) < 256 for x in labels):
+            return None
+    port = _port(m.group(2))
+    if port is None:
         return None
-    return host + (":" + str(int(port)) if port else "")
+    return host + port
 
 
 def parse_url_value(s):
-    """(kind, host) for a literal value of a URL-like field."""
-    s = s.strip()
+    """(kind, host) for a literal value of a URL-like field. kind is literal,
+    userinfo, no-scheme or unparsed (host None: the value is never shown)."""
+    s = s.strip(_C0_OR_SPACE)
+    if _UNSAFE_RE.search(s):
+        return "unparsed", None
     m = _SCHEME_RE.match(s)
     if m:
         scheme = m.group(1).lower()
-        try:
-            parts = urlsplit(s)
-            hostname = parts.hostname
-            port = parts.port
-        except ValueError:
-            return "unparsable", None
-        if not hostname:
-            return "unparsable", None
-        hp = _hostport(("[%s]" % hostname if ":" in hostname else hostname)
-                       + (":%d" % port if port else ""))
+        authority = _AUTH_END_RE.split(s[m.end():], maxsplit=1)[0]
+        hp = _hostport(authority.rsplit("@", 1)[-1])
         if hp is None:
-            return "unparsable", None
-        return "literal", "%s://%s" % (scheme, hp)
-    authority = re.split(r"[/?#]", s, maxsplit=1)[0]
+            return "unparsed", None
+        return ("userinfo" if "@" in authority else "literal"), "%s://%s" % (scheme, hp)
+    authority = _AUTH_END_RE.split(s, maxsplit=1)[0]
+    head = authority.split(":", 1)[0].lower()
+    if "@" in authority or (":" in authority and head in _SPECIAL_SCHEMES):
+        # Userinfo without a scheme, or "http:host" (WHATWG finds a host there).
+        return "unparsed", None
     hp = _hostport(authority)
     if hp is None:
-        return "unparsable", None
+        return "unparsed", None
     return "no-scheme", hp
 
 
 def in_text_hosts(s):
     out = []
     for m in _IN_TEXT_RE.finditer(s):
-        hp = _hostport(m.group(2))
-        if hp is None:
+        authority = m.group(2)
+        if "$" in authority or "{" in authority:
             out.append(("dynamic", None))
+            continue
+        hp = None if _UNSAFE_RE.search(authority) else _hostport(authority.rsplit("@", 1)[-1])
+        if hp is None:
+            out.append(("unparsed", None))
+        elif "@" in authority:
+            out.append(("userinfo", "%s://%s" % (m.group(1).lower(), hp)))
         else:
             out.append(("in-text", "%s://%s" % (m.group(1).lower(), hp)))
     return out
@@ -447,6 +620,7 @@ def build(draft_nodes, before_nodes=None):
         review += needs
         node_rows.append({"name": n["name"], "type": node_type(n), "class": cls,
                           "disabled": n.get("disabled") is True,
+                          "expressions": expression_count(n),
                           "review": needs, "reasons": reasons})
     hosts = host_rows(draft_nodes)
     creds = cred_rows(draft_nodes)
@@ -479,7 +653,9 @@ def build(draft_nodes, before_nodes=None):
         "hosts": len(hosts),
         "hosts_dynamic": sum(t[2] == "dynamic" for t in hosts),
         "hosts_no_scheme": sum(t[2] == "no-scheme" for t in hosts),
-        "hosts_unparsable": sum(t[2] == "unparsable" for t in hosts),
+        "hosts_unparsed": sum(t[2] == "unparsed" for t in hosts),
+        "hosts_userinfo": sum(t[2] == "userinfo" for t in hosts),
+        "expressions": sum(expression_count(n) for n in draft_nodes),
         "credential_bindings": len(creds),
         "webhook_paths": len(hooks),
         "review_items": review,
@@ -554,7 +730,8 @@ def build_diff(after, before, hosts_after, creds_after):
 CLASS_LABEL = {"inert": "inert", "external": "can act externally, review",
                "unclassified": "unclassified, review"}
 KIND_LABEL = {"literal": "literal URL", "no-scheme": "host without scheme, review",
-              "dynamic": "dynamic host, review", "unparsable": "not a host (value not shown), review",
+              "dynamic": "dynamic host, review", "unparsed": "unparsed host, review (value not shown)",
+              "userinfo": "URL with userinfo, review (userinfo not shown)",
               "in-text": "URL inside other text, review"}
 
 
@@ -582,11 +759,12 @@ def render_md(inv):
              HOST_SCOPE, SCHEMA,
              ", compared with the published version" if inv["compared_with_published"] else ""),
          "Manual runs execute the draft; review this inventory first.", "",
-         "Summary: %d nodes (%d need review, %d unclassified, %d disabled); %d hosts "
-         "(%d dynamic, %d without scheme, %d not a host); %d credential bindings; "
-         "%d webhook paths. Review items: %d." % (
+         "Summary: %d nodes (%d need review, %d unclassified, %d disabled; %d expressions, "
+         "not checked); %d hosts (%d dynamic, %d without scheme, %d unparsed, %d with userinfo); "
+         "%d credential bindings; %d webhook paths. Review items: %d." % (
              c["nodes"], c["nodes_review"], c["nodes_unclassified"], c["nodes_disabled"],
-             c["hosts"], c["hosts_dynamic"], c["hosts_no_scheme"], c["hosts_unparsable"],
+             c["expressions"], c["hosts"], c["hosts_dynamic"], c["hosts_no_scheme"],
+             c["hosts_unparsed"], c["hosts_userinfo"],
              c["credential_bindings"], c["webhook_paths"], c["review_items"]), ""]
     L += ["## Nodes", ""]
     L += table(["Node", "Type", "Class", "Disabled", "Why"],
