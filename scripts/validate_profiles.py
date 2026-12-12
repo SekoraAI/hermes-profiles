@@ -9,7 +9,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - bundled skill copies under profiles/*/skills/ that differ from the shared pool
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
-- invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
+- invalid `org:` blocks, and README.md org chart / Org Position sections that are out of date
 """
 from __future__ import annotations
 

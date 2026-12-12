@@ -102,7 +102,7 @@ When starting a reliability engagement:
 
 ## Org Position
 
-Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
+Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
 
 - **Division:** Technology · Platform & Reliability
 - **Reports to:** `cto`

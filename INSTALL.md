@@ -63,7 +63,7 @@ These files in `profiles/<name>/` are for people and for coding agents working i
 - `README.md`
 - `AGENTS.md` and `CLAUDE.md`. Hermes loads `AGENTS.md` from the directory a session runs in, not from the profile directory.
 - `bin/hermes-profile-wrapper.sh` (the nine executive profiles only), a helper for Paperclip adapters.
-- `ORG-CHART.md` at the repo root.
+- The repo's root `README.md` (the org chart).
 
 Two consequences:
 
@@ -244,7 +244,7 @@ The Kanban dispatcher runs inside the gateway. Without a running gateway, cards 
 
 ### Give work to the org
 
-- **Assign a card to an entry point:** `hermes kanban create "<outcome>" --assignee cto --body "<request>"`. The "Where to start" table in `ORG-CHART.md` suggests the profile.
+- **Assign a card to an entry point:** `hermes kanban create "<outcome>" --assignee cto --body "<request>"`. The "Where to start" table in the repo's root `README.md` suggests the profile.
 - **Leave it unassigned:** it goes to the CEO.
 - **Prompt a manager in a chat:** it creates the root card itself.
 
