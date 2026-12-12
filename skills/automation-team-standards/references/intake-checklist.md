@@ -68,7 +68,7 @@ Priority or deadline: ...
 <scope boundaries, naming, version bump size, anything two cards depend on>
 
 ## Standards
-automation-team-standards 1.1.0. Read the repository's README, AGENTS and CONTRIBUTING first.
+automation-team-standards 1.2.0. Read the repository's README, AGENTS and CONTRIBUTING first.
 Merge request only. Do not merge or approve. List what is untested.
 
 ## Output

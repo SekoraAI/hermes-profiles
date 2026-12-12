@@ -50,22 +50,23 @@ For the reviewer (the automation manager, or anyone who did not build the change
 | R31 | 12 | Licensing and client | A client card has the `clo` answer on the root card; no hosting, builder access for a client or enterprise feature (`licensing-and-client-work.md`) | Any such change without the `clo` decision |
 | R32 | 10 | Documentation in the repository | README or docs updated: what it does, trigger, systems, credentials by name, failure behaviour, rollback, version, "Live checks" section | Behaviour only in the MR text |
 
-## Review points for an operator pyramid (R33 to R42)
+## Review points for an operator pyramid (R33 to R43)
 
-For the pyramid of a card done by the `n8n-operator`. There is no merge request; these rows are the platform half of `definition-of-done.md` Part C. The reviewer has no instance and no key, so it reviews evidence and says so: **"live state reported by n8n-operator; not independently verified. Sean confirms in the UI."** Run on `D`, the pyramid directory. The call log is `$D/03-dossiers/call-log.txt`, one line per call: `METHOD /path?flags STATUS`, no bodies.
+For the pyramid of a card done by the `n8n-operator`. There is no merge request; these rows are the platform half of `definition-of-done.md` Part C. The reviewer has no instance and no key, so it reviews evidence and says so: **"live state reported by n8n-operator; not independently verified. Sean confirms in the UI."** Run on `D`, the pyramid directory. The call log is `$D/03-dossiers/call-log.txt`, one line per call: `METHOD /path?flags STATUS`, no bodies. **Run R43 (the draft inventory) before anything is reported to Sean as ready.**
 
 | # | Part C | Check | Command | Fails when |
 |---|---|---|---|---|
 | R33 | C2 | Only permitted calls | L1 | Any line outside the allowed set, a `PUT` without `publishIfActive=false`, a log that is missing or has bodies |
 | R34 | C2 | Workflow reads exclude pinned data; executions are status-only or redacted | L2 | Any count above 0 |
-| R35 | C3 | Every non-2xx is explained | Read the call log's non-2xx lines (`grep -v -E ' 2[0-9]{2}$'`) against L1 | An unexplained 4xx; a 403 on a write followed by a different route to the same goal; a deactivate, delete or publish call anywhere |
-| R36 | C4 | Read-back present | L1 states, per workflow touched: published state before and after, marker present, settings hash before and after (published workflows) | Missing, or `activeVersionId` changed |
+| R35 | C3 | Every non-2xx is explained | Read the call log's non-2xx lines (`grep -v -E ' 2[0-9]{2}$'`) against L1 | An unexplained 4xx; a 403 on a write followed by a different route to the same goal; a deactivate, delete or publish call anywhere; a retry with a changed body after a 400 on a published workflow |
+| R36 | C4 | Read-back present | L1 states, per workflow touched: published state before and after, marker present, settings hash before and after (published workflows), and that the stale-draft check passed before an update | Missing, or `activeVersionId` changed |
 | R37 | C5 | No payload, no key | L3 | Any file listed (the export file is checked by R38 instead) |
-| R38 | C6 | The export is clean | L4 on the export in L3; compare its hash with L1 | Scanner not exit 0 or something skipped; hash differs; extra top-level keys; the marker or a copy suffix in the file; no export and no pointers given |
-| R39 | C1, secrets | No key or instance address in the pyramid, the card text or the summary; no sign that `.env` was read or printed | L3 on all of `D`, plus read L1's "key" line | Any |
-| R40 | C8 | Key health reported | L1 gives the `GET /discover` result (matches the six operations, or "not available on this instance") and says nothing about the key's value | The result lists more than six operations (stop: incident path); a rejected key without a returned card |
-| R41 | C1 | Copy first | For a published original: the card said "in place", or the pyramid shows a new inactive workflow with the copy suffix. For an in-place edit: a sanitised pre-edit copy is in L3 | An in-place edit without card text; no pre-edit copy |
+| R38 | C6 | The export is clean | L4 on the export in L3; compare both hashes with L1 | Scanner not exit 0 or something skipped; the file hash or the five-key hash differs from L1; extra top-level keys; the marker or a copy suffix in the file; no export and no pointers given |
+| R39 | C1, secrets | No key or instance address in the pyramid, the card text or the summary; no sign that `.env` was read or printed; no key in a command line (the call forms in the pyramid use `-K -`) | L3 on all of `D`, plus read L1's "key" line | Any |
+| R40 | C8 | Key health reported | L1 gives the `GET /discover` result (scopes inside the six, or "not available on this instance") and says nothing about the key's value | A scope outside the six (stop: incident path); a rejected key without a returned card |
+| R41 | C1 | Copy first, and in place only when allowed | For a published original: the card said "in place" and its "settings round trip proven" line said yes, or the pyramid shows a new inactive workflow with the copy suffix. For an in-place edit: a sanitised pre-edit copy is in L3 | An in-place edit without card text or with the gate closed; no pre-edit copy |
 | R42 | C7 | Untested and Sean's steps | The list names: run, credential binding, trigger registration, publish; and what Sean does after. No "works" or "tested" for anything not run | Missing items; a claim of runtime behaviour |
+| R43 | C9 | The draft inventory shows nothing the card did not ask for | L5: read `inventory.json` and L1. Every added or changed exposure-capable node, every added host and every added credential binding must be named in the card (O5, O7, O8); credential bindings must be identical before and after unless the card asked | An inventory missing or not generated by `jq`; a new host, a new or changed credential binding, or an exposure-capable node (HTTP Request, Code, Execute Command, SSH, file, webhook, form, chat or MCP trigger, Execute Workflow, n8n API) that the card did not ask for; "URLs built by expression" above 0 with no explanation. Then the card goes back, and nothing is reported to Sean as ready |
 
 ## Command library
 
@@ -144,7 +145,7 @@ jq --indent 2 . "$F" | diff -q - "$F" >/dev/null && echo canonical || echo "not 
 
 Three caveats worth knowing: the `C11` pattern is a heuristic (a trigger node whose type does not end in `trigger` or `webhook` is missed: check the list against `node-type-cheatsheet.md`); the removed-type list in `C16` mixes the docs' names with SECONDARY type strings and is not complete, so use `node-versions-table.md`; and `C10` checks the `$('Name')` and `$node["Name"]` forms only.
 
-## Command library for the operator pyramid (L1 to L4)
+## Command library for the operator pyramid (L1 to L5)
 
 `D` is the pyramid directory. Each command prints a count or file names, never a line of the pyramid. Tested with GNU-style `grep -E` on macOS and with `jq` 1.7.
 
@@ -161,13 +162,19 @@ grep -c 'redactExecutionData=false' "$D/03-dossiers/call-log.txt"
 # L3 no key, payload or contact address anywhere except the export files (prints file names; must print nothing)
 grep -r -l -E -e 'X-N8N-API-KEY|N8N_API_KEY=|eyJ[A-Za-z0-9_-]{10,}|"(pinData|staticData|runData|resultData)": *[[{][^]}]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$D" --exclude='export-*.json'
 
-# L4 the export: valid, only the five keys, no marker or copy suffix, scanner clean, hash equals L1
+# L4 the export: valid, only the five keys, no marker or copy suffix, scanner clean, both hashes equal L1
 E="$D/03-dossiers/export-<workflow id>.json"
 jq empty "$E" >/dev/null 2>&1 && echo valid || echo INVALID
 jq -r 'keys - ["connections","description","name","nodes","settings"] | length' "$E"   # must be 0
 grep -c 'hermes-n8n-operator' "$E"                                                      # must be 0
 python3 <skill_dir>/scripts/check_workflow_json.py "$E"                                 # exit 0, skipped 0; quote the final line
-shasum -a 256 "$E"                                                                      # equals the hash in L1
+shasum -a 256 "$E"                                                                      # equals the file hash in L1
+jq -S -c '{name,nodes,connections,settings,description}' "$E" | shasum -a 256            # equals the five-key hash in L1
+
+# L5 the inventory: valid, and its counts (all 0 means the draft adds nothing risky; any other number must be named in the card)
+I="$D/02-analysis/inventory.json"
+jq empty "$I" >/dev/null 2>&1 && echo valid || echo INVALID
+jq -c '{exposure_added: (.exposure_nodes.added|length), exposure_changed: (.exposure_nodes.changed|length), hosts_added: (.outbound_hosts.added|length), bindings_added: (.credential_bindings.added|length), bindings_removed: (.credential_bindings.removed|length), expression_urls: .urls_built_by_expression}' "$I"
 ```
 
 ## Verdict wording

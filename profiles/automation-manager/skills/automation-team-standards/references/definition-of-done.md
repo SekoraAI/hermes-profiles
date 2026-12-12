@@ -41,15 +41,16 @@ A card to the live-access profile has no merge request, so Part A does not fit i
 | # | Check | Evidence |
 |---|---|---|
 | C1 | The card passed intake including items O1 to O8 (`live-draft-flow.md`), the tenant is not `client-<slug>`, and any assumption is written down | Pyramid |
-| C2 | Every call is in a call log of method, path pattern, query flags and status code, with no bodies. Only workflow and execution reads, `POST /workflows` and `PUT /workflows/{id}` appear; every `PUT` carries `publishIfActive=false` | L3 call log |
+| C2 | Every call is in a call log of method, path pattern, query flags and status code, with no bodies. Only workflow and execution reads, `GET /discover`, `POST /workflows` and `PUT /workflows/{id}` appear; every `PUT` carries `publishIfActive=false` | L3 call log |
 | C3 | Any 4xx is explained as expected (the documented 403 on a write that would publish, a 400 for a read-only field) or reported as a failure. None was worked around | L1 |
-| C4 | Read-back for each workflow touched: published state before and after is unchanged, the staging marker is present, `settings` is unchanged on a published workflow | L1 and L3 |
-| C5 | No payload anywhere in the pyramid or the card text (`live-draft-flow.md`, no-payload rule) | Manager's `grep -c` check |
-| C6 | Git follow-up is stated: a sanitised export in L3 with its sha256 and the scanner's final line, or "no export" with the pointers and the kind of finding. The state is one of Staged, In review, In git, Published | L1 |
+| C4 | Read-back for each workflow touched: published state before and after is unchanged, the staging marker is present, `settings` is unchanged on a published workflow. An update of an existing workflow was preceded by a stale-draft check (`updatedAt`, `versionId`, `activeVersionId` unchanged since the first read) | L1 and L3 |
+| C5 | No payload anywhere in the pyramid or the card text (`live-draft-flow.md`, no-payload rule), and no raw response left in the card workspace | Manager's `grep -c` check; the operator's statement that the working files were deleted |
+| C6 | Git follow-up is stated: a sanitised export in L3 with its sha256, its five-key hash and the scanner's final line, or "no export" with the pointers and the kind of finding. The state is one of Staged, In review, In git, Published | L1 |
 | C7 | What the operator could not do is listed as untested with who runs it: running the workflow, credential binding, trigger registration, publish. Sean's steps are listed | L1 |
-| C8 | Anything unusual about the key is reported (expiry near, rejected, extra scopes seen) without the key | L1 |
+| C8 | Anything unusual about the key is reported (expiry near, rejected, a scope outside the six seen) without the key | L1 |
+| C9 | **The draft inventory** is in L1 and in L2 (`inventory.json`), generated from the before and after bodies: exposure-capable nodes, outbound hosts, credential bindings and what is new against the published version. The handoff to Sean says: manual runs execute the draft; review the inventory first. A draft never reaches Sean as just "ready" | L1, L2 |
 
-Manager's extra checks for Part C: re-run the scanner on the export; confirm the engineer's merge request carries the export unchanged apart from intended edits; write "live state reported by the operator; not independently verified" in the verdict.
+Manager's extra checks for Part C: re-run the scanner on the export; confirm the engineer's merge request carries the export's five keys unchanged apart from intended edits; **check the inventory against review points R33 to R43 before anything goes to Sean** (a new host, a new or changed credential binding or an exposure-capable node the card did not ask for fails R43 and the card goes back); write "live state reported by the operator; not independently verified" in the verdict.
 
 ## If a check fails
 

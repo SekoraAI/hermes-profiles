@@ -86,14 +86,16 @@ If the credential is a profile's own `GITLAB_TOKEN`: revoke it in the service ac
 
 ## 7. The live-access key (the n8n API key of `n8n-operator`)
 
-The key sits in `~/.hermes/profiles/n8n-operator/.env`, which every profile on the shared Mac can read. It belongs to Sean's own admin account, limited by six scopes (`live-draft-flow.md`). Treat any sign that it left that file as class D.
+The key sits in `~/.hermes/profiles/n8n-operator/.env`, which every profile on the shared Mac can read. It belongs to Sean's own admin account, limited by six scopes (`live-draft-flow.md`). Treat any sign that it left that file as class D. The key's label alternates `hermes-n8n-operator-a` and `hermes-n8n-operator-b`, so during a rotation the old and the new key never share a name.
 
 | Step | Who | Detail |
 |---|---|---|
-| 1. Revoke | **Sean**, at once, before anything else | Instance settings, n8n API: delete the one key labelled `hermes-n8n-operator`. His login is not affected. Do not wait for the review to finish |
-| 2. Find what it did | Sean, with `security-engineer` | The workflow list sorted by last-updated time over the exposure window (workflow history on a non-Enterprise instance keeps 24 hours only). Look for changes not explained by an operator card. Workflows are drafts, but `settings` and `staticData` changes on a published workflow are live (`live-draft-flow.md`): check those first. Executions read with the key may have exposed personal data: tell the `clo` if so |
-| 3. Replace | Sean | Create a new key (Custom, six scopes, 90 days), write it with the hidden-input command in the profile README, and run the presence check. Never through a card or chat |
+| 1. Revoke | **Sean**, at once, before anything else | Instance settings, n8n API: delete the **one** key that is in use. Name it by its label (`-a` or `-b`) and its expiry date, because after a rotation two keys exist for a short time. His login is not affected. Do not wait for the review to finish |
+| 2. Find what it did | Sean, with `security-engineer` | The workflow list sorted by last-updated time over the exposure window (workflow history on a non-Enterprise instance keeps 24 hours only). Look for changes not explained by an operator card. Workflows are drafts, but `settings` and `staticData` changes on a published workflow are live (`live-draft-flow.md`): check those first. Also look at new workflows (an inactive draft can carry an HTTP Request or Code node). Executions read with the key may have exposed personal data: tell the `clo` if so |
+| 3. Replace | Sean | Create a new key (Custom, six scopes, 90 days) with the **other** label, write it with the hidden-input command in the profile README, and run the presence check. Never through a card or chat |
 | 4. Repeat the checks | `ceo` | The post-install checks in `n8n-workflow-engineering`, `references/live-api-runbook.md`, before the next operator card |
 | 5. Clean the trail | As section 3, class D | A key that reached a card, comment, pyramid, memory or shared-drive file |
 
-Signs the key may be exposed: the value appears in any tool output, card, pyramid or commit; an API response shows a header the operator should not see; the operator reports an unexpected extra operation (`GET /discover` listing more than the six allowed). The operator stops and returns the card; it does not investigate with the key.
+Signs the key may be exposed: the value appears in any tool output, card, pyramid or commit; the key shows up in a process listing or a command line; an API response shows a header the operator should not see; the operator reports a scope outside the six in the `GET /discover` answer. The operator stops and returns the card; it does not investigate with the key.
+
+**Monthly check (Sean, with the engineer's monthly check of the other `.env` files).** The edit marker is written by the operator itself, so a stolen key leaves none. Once a month, open the instance's workflow list sorted by last change and look for workflows updated since the last check that carry no `[hermes-n8n-operator <card> <date>]` marker at the start of the description and no card Sean knows of, and for settings changes on published workflows. Anything unexplained is treated as an exposure: steps 1 to 3 above.

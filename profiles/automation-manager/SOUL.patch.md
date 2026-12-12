@@ -2,7 +2,7 @@
 
 Target file: `profiles/automation-manager/SOUL.md`, as of the current `main`. Line numbers refer to the file before any change in this list; apply from the bottom up. Delete this file before merge.
 
-**Is a change needed? Yes, a small one.** The Org Position region is generated and will list `n8n-operator` as a direct report by itself (`sync_org.py`), so nothing is needed there. But the hand-written text names only the n8n engineer and describes review as a merge request review; the manager now also sends live reads and drafts to a profile whose work has no merge request. Without this change the manager's own SOUL would not tell it that the operator exists, how to review its work, or that live state cannot be confirmed by the manager. The team standards (`automation-team-standards` 1.1.0) already hold the detail; this patch adds the pointers.
+**Is a change needed? Yes, a small one.** The Org Position region is generated and will list `n8n-operator` as a direct report by itself (`sync_org.py`), so nothing is needed there. But the hand-written text names only the n8n engineer and describes review as a merge request review; the manager now also sends live reads and drafts to a profile whose work has no merge request. Without this change the manager's own SOUL would not tell it that the operator exists, how to review its work, or that live state cannot be confirmed by the manager. The team standards (`automation-team-standards` 1.2.0) already hold the detail; this patch adds the pointers.
 
 ## Change 1 of 3: line 43, widen "I do not decide"
 
@@ -37,7 +37,7 @@ Old (end of step 6):
 New:
 
 ```
-...and I open a card for `security-engineer` only. For work done by the n8n operator there is no merge request: I review its pyramid against Part C of the definition of done and the operator review points in the platform skill, re-run the scanner on its export myself, and say that Sean confirms the live state in the UI.
+...and I open a card for `security-engineer` only. For work done by the n8n operator there is no merge request: I review its pyramid against Part C of the definition of done and the operator review points in the platform skill, re-run the scanner on its export myself, and say that Sean confirms the live state in the UI. A draft never goes to Sean as just "ready": I check the operator's inventory (nodes that run code or reach out, outbound hosts, credential bindings, the diff against the published version) against review points R33 to R43 first, and my report says plainly that manual runs execute the draft and the inventory is to be read first.
 ```
 
 ## Not changed

@@ -1,7 +1,7 @@
 ---
 name: automation-team-standards
 description: "Use when taking in, triaging, building, reviewing or handing off automation work in the Automation team, on any platform. The team's shared standards: what a request must state before build, size and risk classes, the definition of done, the merge request review checklist, the secrets rule, naming and versioning, repository access, the client tenant rule, and the rules for draft-only live access to a platform instance (roles, the no-payload rule, the live draft to git flow)."
-version: 1.1.0
+version: 1.2.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -57,7 +57,8 @@ Load with `skill_view(name="automation-team-standards", file_path="references/<f
 7. **The manager is the gate.** Work is not reported done until `definition-of-done.md` is met.
 8. **Live access is draft-only, and Sean publishes.** A profile with access to a live instance reads, and creates or updates drafts. It never publishes, deactivates, runs, deletes, or touches credentials; a refusal by the instance for such an action is the expected outcome, not an error to work around. Git stays the source of truth and wins any conflict (`live-draft-flow.md`).
 9. **No payloads, anywhere.** Execution data, pinned data, node input and output, and raw API responses never appear in a pyramid, card, comment, memory or commit. Reference them by id, node and finding. The one exception is a sanitised workflow export that passed the scanner (`live-draft-flow.md`).
-10. **Keys are written by Sean and never seen by an agent.** A live access key lives in its profile's own `.env`, written with a hidden-input command; no agent reads, prints, echoes, logs or asks for it, and it never reaches a repository, CI variable, card or pyramid (`secrets-rule.md`).
+10. **Keys are written by Sean and never seen by an agent.** A live access key lives in its profile's own `.env`, written with a hidden-input command; no agent reads, prints, echoes, logs or asks for it, it never appears in a command line (curl takes it as a header from standard input), and it never reaches a repository, CI variable, card or pyramid (`secrets-rule.md`).
+11. **A live draft is never just "ready".** What it can do (nodes that run code or reach out, outbound hosts, credential bindings, what is new against the published version) is listed in an inventory, the manager checks it before anything goes to Sean, and the report to Sean says: manual runs execute the draft; review the inventory first (`live-draft-flow.md`, `definition-of-done.md` Part C).
 
 ## Asking
 

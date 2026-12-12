@@ -21,7 +21,7 @@ New:
 Insert after line 28:
 
 ```
-5. On review of work done by the `n8n-operator` (a pyramid, not a merge request): `skill_view(name="automation-team-standards", file_path="references/live-draft-flow.md")` and `references/definition-of-done.md` Part C, then `skill_view(name="n8n-workflow-engineering", file_path="references/review-points.md")`, rows R33 to R42 and commands L1 to L4. The manager has no instance access: its verdict says the live state is reported by the operator and not independently verified.
+5. On review of work done by the `n8n-operator` (a pyramid, not a merge request): `skill_view(name="automation-team-standards", file_path="references/live-draft-flow.md")` and `references/definition-of-done.md` Part C, then `skill_view(name="n8n-workflow-engineering", file_path="references/review-points.md")`, rows R33 to R43 and commands L1 to L5. Check the draft inventory against R33 to R43 before anything goes to Sean; my report to Sean says plainly that manual runs execute the draft and the inventory is read first. The manager has no instance access: its verdict says the live state is reported by the operator and not independently verified.
 ```
 
 ## Change 3 of 4: line 27, add the new reference

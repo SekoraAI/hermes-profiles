@@ -21,7 +21,7 @@ Not this profile: anything needing a live n8n instance, a live run, an n8n crede
 Insert after line 16:
 
 ```
-| "Commit this export from the n8n operator" | A sanitised workflow export from the operator's pyramid is on the card, with its hash. Scan it, diff it against the repository's current file, commit it through a merge request that names the source and the hash. No instance call to check it. Git wins any conflict with the operator's draft |
+| "Commit this export from the n8n operator" | A sanitised workflow export from the operator's pyramid is on the card, with its file hash and five-key hash. Scan it, merge its five keys (`name`, `nodes`, `connections`, `settings`, `description`) into the repository's current file (keep the repository's `id` and other keys), commit it through a merge request that names the source and both hashes and shows the diff. No instance call to check it. Git wins any conflict with the operator's draft |
 ```
 
 ## Not changed
