@@ -74,10 +74,11 @@ A scope statement for the owner to approve, **not a SOUL file**. The SOUL is wri
 - **Does not do**: boundaries with the neighbouring profiles, by name.
 - **Takes work from / hands work to**: who sends cards to it, who it returns to.
 - **Mode**: contributor or manager (`org-design`, `references/organizational-design.md`).
+- **Repo access**: points to section 10, which holds the block and the reasons.
 
 ### 6. Place in the org
 
-Division, team if any, `reports_to`, dotted lines (`works_with`), and the effect on the manager's span: "`<manager>` goes from N to N+1 direct reports" (`org-design`, spans of control). If the new profile would need to assign cards, say to whom and why. Use only teams and roles that exist, and say "not decided" for anything the owner has not set.
+Division, team if any (the team sets the repo-access ceiling used in section 10), `reports_to`, dotted lines (`works_with`), and the effect on the manager's span: "`<manager>` goes from N to N+1 direct reports" (`org-design`, spans of control). If the new profile would need to assign cards, say to whom and why. Use only teams and roles that exist, and say "not decided" for anything the owner has not set.
 
 ### 7. Model
 
@@ -95,15 +96,32 @@ Division, team if any, `reports_to`, dotted lines (`works_with`), and the effect
 
 Each item: what for, which cards need it, whether it touches an outside system or client data, and its **change channel** (`review-and-recommendation-format.md`, "Change channel"): a model, plugin outside the repo, MCP server, hook or connector is applied on the instance or by the owner, not by the pull request. If it touches an outside system or client data, add the flag exactly: **Needs security-engineer + clo review (vendor-api-due-diligence).** A credential is named by purpose only, never by value.
 
-### 10. Risk
+### 10. Repo access
+
+The `repo_access` block the new profile would carry, in the repository's declaration format, and why. Definitions, the six classes and the team ceilings are in `repo-access.md`; load it before writing this section.
+
+```yaml
+repo_access:
+  write: [<class>, ...]   # classes the role may need to push to; [] when none
+  read: [<class>, ...]    # classes it only reads, not already in write; [] when none
+  review_only: false      # true for a review role, with write: []
+```
+
+- **One line per class**, for each `write` class and each `read` class: why the role needs it, tied to the work it will do or the cards that showed the need. A class without a reason comes out.
+- **No repository needs:** state `write: []` and `read: []` explicitly, with one sentence of reason. A review role is `review_only: true` and `write: []`, with `read` listing what it reviews.
+- **Ceiling:** say "inside the ceiling for `<team>`", or that the proposal asks for more, naming the class and the reason, with the line **Asks for more than the team ceiling: needs the human principal's explicit OK.** A ceiling is not a grant.
+- **Follow-up after approval:** the instance provisions one identity per profile for each `write` class (scoped to the project, never shared, never for a client's repository) and verifies it, or records "none needed", before the profile gets cards that change a repository.
+- **It grants nothing.** The proposal declares needs. HR provisions nothing, verifies nothing and handles no token or key (`access-and-limits.md`).
+
+### 11. Risk
 
 Overlap and routing confusion with neighbours; extra cost; security and client-data exposure; the maintenance burden of another profile; what happens if the demand disappears. Each risk gets a mitigation or is marked "accepted by the owner if approved".
 
-### 11. Review point and retirement trigger
+### 12. Review point and retirement trigger
 
 When `performance-reviewer` first reviews it (default: after 30 days and at least 20 ended runs), what it must show (for example: the cards that prompted the proposal are now served, returned rate no worse than peers), and the condition that would lead to recommending retirement or a merge into another profile.
 
-### 12. What the owner must approve
+### 13. What the owner must approve
 
 A checklist the owner can answer item by item:
 
@@ -112,9 +130,11 @@ A checklist the owner can answer item by item:
 - [ ] The model
 - [ ] Each skill to be written
 - [ ] Each toolset, plugin or connector (those flagged need the reviews first), with its change channel
+- [ ] The `repo_access` block, class by class; any class above the team ceiling needs the human principal's explicit OK, separately
+- [ ] The follow-up: an identity provisioned and verified per write class, or "none needed", before the profile gets repo cards
 - [ ] The review point
 
-### 13. Evidence and sources
+### 14. Evidence and sources
 
 Card ids, pyramid paths, snapshot dossier path with `generated_at`. No card text copied.
 
@@ -130,11 +150,13 @@ HR stops at the proposal.
 
 ## Extension proposal (options B and C)
 
-Use sections 1 to 4, 8, 9, 10, 11 and 12. In place of sections 5 to 7, add "What changes in `<profile>`": the skill or tool added or updated, and the effect on its scope statement. Keep it to one page.
+Use sections 1 to 4, 8, 9, 11, 12 and 13. In place of sections 5 to 7, add "What changes in `<profile>`": the skill or tool added or updated, and the effect on its scope statement. Keep it to one page.
+
+An extension that changes what the profile is for (option C with a moved scope) is a **re-charter** (`repo-access.md`, "In a re-charter"). Then also use section 10 in its re-charter form: the profile's current `repo_access`, the proposed block or "unchanged", each class added, removed or moved with its one-line reason, the ceiling check, and the follow-up when a write class is added. An extension that adds only a skill and leaves the role as it is states "`repo_access` unchanged" and nothing more.
 
 ## A "do not hire" result
 
-Same headings, with the recommended option in section 4 stated as A, B, C or E and the sections that do not apply left out. The routing fix in option A is a recommendation addressed to `ceo` and `orchestrator`; HR does not change routing text.
+Same headings, with the recommended option in section 4 stated as A, B, C or E and the sections that do not apply left out (section 10 applies only when the recommended option changes a profile's `repo_access`). The routing fix in option A is a recommendation addressed to `ceo` and `orchestrator`; HR does not change routing text.
 
 ## Worked outline (placeholders)
 
@@ -146,5 +168,6 @@ Unserved work: 4 cards from 3 root cards in 30 days (`<card id>`, `<card id>`, `
 Why not served: `<profile>` covers the adjacent scope but has no guidance for <topic> (`<card id>`).
 Options: D rejected because B covers 3 of 3 cards and costs less; C rejected because no new tool is needed.
 Recommended: B. Update `<skill>` (current version in the snapshot: `<version>`). Consult `cto` via `ceo`.
+Repo access: `repo_access` unchanged (the skill needs no repository).
 Owner approves: [ ] option B  [ ] skill scope.
 ```

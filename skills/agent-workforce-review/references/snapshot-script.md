@@ -89,7 +89,7 @@ One stderr line lists everything skipped and why. Paths in messages are relative
 | `untrusted_declared_skills_not_installed` | Declared names with no installed skill under that name, directory or category. |
 | `kanban` | The window metrics (below). |
 
-A profile's description, `SOUL.md`, `AGENTS.md` and README are **not** in the snapshot. See `evidence-sources-and-metrics.md` for where role scope comes from. Hosted connector accounts and secrets are not in it either.
+A profile's description, `SOUL.md`, `AGENTS.md` and README are **not** in the snapshot, and neither is its `repo_access` declaration (`repo-access.md` says where a re-charter takes the current one from). See `evidence-sources-and-metrics.md` for where role scope comes from. Hosted connector accounts and secrets are not in it either.
 
 ### `profiles[].kanban`
 

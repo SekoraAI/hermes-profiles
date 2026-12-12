@@ -36,6 +36,8 @@ One line: No change recommended / Recommendations: N (highest P<n>) / Watch only
 ## Role and setup
 Role scope as established (or "role scope not verified"), division and manager, model and provider,
 toolsets, plugins, MCP servers and hook names, skills with versions and usage, declared skills not installed.
+The profile's `repo_access` only when the request supplied it (the snapshot does not carry it); otherwise
+"repo_access not available". It is context for a re-charter, not something to judge from the board.
 
 ## Activity
 Runs, ended runs, outcomes, returned (an upper bound) / reroute / blocked for a person / blocked on
@@ -73,8 +75,9 @@ Every recommendation has an id (`REC-<n>`, unique within the pyramid), a type, a
 | **Remove skill** | A skill is superseded, duplicated, contradicted by a newer standard, or its copies are out of step | Which, and what replaces it; the evidence from the skill itself. Usage counts (`untrusted_skills[].usage`) may support the case but do not make it alone. A skill declared but not installed is an install gap, not a reason to remove it: recommend installing it |
 | **Model change** | Failures traced to capability, not to skills or requests | Current model (`claude-sonnet-5-5` for the HR profiles), proposed model, the cards, and a request for `cfo`'s cost input through `ceo`. Applied on the instance, not by pull request (Change channel) |
 | **Plugin or connector** | Cards needed a capability that a plugin, MCP server or connector would give | What it is, what it touches, the credential by purpose, and the flag below. A plugin that ships in the repo goes by pull request; an MCP server, a third-party plugin, a hook change and a connector are applied on the instance or by the owner (Change channel) |
-| **Hire or extend** | Work no profile serves | The proposal file (`hire-proposal-template.md`) |
-| **Retire or merge** | A profile has no demand and its scope is covered elsewhere | The usage and claim-check evidence from your own review. The retirement criteria (`org-design`, `references/talent-strategy.md`) are `chro`'s to apply; this profile does not bundle that skill, so do not cite it as if you had read it |
+| **Hire or extend** | Work no profile serves | The proposal file (`hire-proposal-template.md`), which has a **Repo access** section (section 10) stating the `repo_access` block, a reason for each class and the team-ceiling check (`repo-access.md`) |
+| **Re-charter** | A profile's role, scope or team changes: an extension that moves its scope, a narrowing, the receiving side of a merge | The profile's **current `repo_access`**, the proposed block or "unchanged", each class added, removed or moved with a one-line reason, and the ceiling check (`repo-access.md`, "In a re-charter"). A change that raises `write` above the team ceiling is flagged for the human principal (below) |
+| **Retire or merge** | A profile has no demand and its scope is covered elsewhere | The usage and claim-check evidence from your own review. The retirement criteria (`org-design`, `references/talent-strategy.md`) are `chro`'s to apply; this profile does not bundle that skill, so do not cite it as if you had read it. Say where the profile's `write` classes go: to the profile that takes the work (a re-charter of that profile), or nowhere |
 | **Process or routing** | The fix is how cards are routed or checked, not a profile change | Addressed to `ceo`, who may route it to `orchestrator` |
 
 ## The recommendation entry
@@ -95,6 +98,7 @@ Every field is required. Write "not available" with the reason when you do not h
 - Change channel: <repo PR + update | instance command | owner-only interactive>. For an instance command:
   the exact command to apply, and the exact command to roll back (both with profile and value).
 - Consult (through `ceo`): <dotted-line peer(s) and the question>.
+- Repo access: <only for a hire, a re-charter, or any recommendation that adds, removes or changes a profile's `write` classes. The `repo_access` block (current and proposed for a re-charter), one line of reason for each write and each read class, and "inside the ceiling for <team>" or the ceiling line below. Omit for every other recommendation>.
 - Owner decision: Approve / Decline / Ask for more evidence. Approval becomes a separate card to `ceo`.
 - Flag: <only when it applies: the review flag below>
 ```
@@ -107,6 +111,7 @@ Rules for the fields:
 - **Change channel** is required, because the profiles repository does not carry every kind of change (next section).
 - **Consult** names who and what to ask. The dotted-line peers are: `cpo` for the demand and capability gaps, `cfo` for model and tool cost, `clo` for connector and vendor terms, `cto` for skills, plugins and model configuration, `chief-of-staff` for how it reaches the owner. HR does not create cards for them.
 - **Rollback** is required for every type. If a change cannot be undone, say so in the Risk field and in the owner's summary; the owner should know before approving.
+- **Repo access** is a declaration of need, never a grant (`repo-access.md`). The classes are the six names `profiles`, `plugins`, `website`, `workflows`, `infrastructure` and `application`; never a repository name, host or user. A recommendation that adds a `write` class also says that the instance provisions and verifies one identity per profile for it before the profile gets repo cards (or records "none needed"), and its rollback says the identity is retired and the declaration reverted.
 
 ## Change channel: how an approved change reaches the instance
 
@@ -140,6 +145,14 @@ A recommendation touches an outside system when it adds a service, API, MCP serv
 
 Exposure line, for a secret or client data seen in a card, pyramid or skill: "**Possible exposure: `<card id>`, `<field>`. Not copied here. Recommend `ceo` route to `security-engineer`.**" Priority P1.
 
+## The repo-access ceiling flag
+
+A hire proposal or a re-charter whose `repo_access` asks for more than the team ceiling (`repo-access.md`, "Team ceilings"), meaning a `write` class outside the team's row or a re-charter that raises `write` above it, carries this line, exactly:
+
+> **Asks for more than the team ceiling: needs the human principal's explicit OK.** Class: `<class>`. Reason: `<why the role needs it that the ceiling does not cover>`.
+
+It is a separate decision from the owner's approval of the option: the rest can be approved without it, and HR never assumes it. `chro` lists these items in its L1 summary under "For `ceo`", next to the security and legal items but marked as being for the human principal, not as pending security and legal review. It is not a security or legal flag and does not by itself need those reviews.
+
 ## The integrated result (`chro`)
 
-`chro`'s own L1 summary lists, in this order: P1 items, P2 items, flagged items pending review, P3 items, Watch items, and "Not checked". It is an answer for the owner, not a list of what each report said, and it links to the reports' pyramids by absolute path (`weekly-review-runbook.md`).
+`chro`'s own L1 summary lists, in this order: P1 items, P2 items, flagged items pending review, P3 items, Watch items, and "Not checked". It is an answer for the owner, not a list of what each report said, and it links to the reports' pyramids by absolute path (`weekly-review-runbook.md`). A line for a hire or a re-charter shows the `repo_access` it asks for in short form (`write: [plugins], read: []`), and, if it is above the ceiling, the ceiling line above.
