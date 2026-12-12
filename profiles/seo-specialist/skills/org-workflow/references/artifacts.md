@@ -48,7 +48,7 @@ Never report a path outside the work directory.
 Call `kanban_complete` with exactly these arguments:
 
 - `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
-- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"` and `"head_sha"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
+- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
 - `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
 
 ## Reading other profiles' output
@@ -83,12 +83,23 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 **What the handoff carries.**
 
 - `summary`: the PR/MR URL first, then the one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`.
-- `metadata`: add `"pr_url"` and `"head_sha"` to the flat strings. Example: `{"status": "done", "pyramid": "<abs path>/00-index.md", "pr_url": "https://github.com/<org>/<repo>/pull/12", "head_sha": "<full sha>"}`.
+- `metadata`: add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` to the flat strings. Example: `{"status": "done", "pyramid": "<abs path>/00-index.md", "pr_url": "https://github.com/<org>/<repo>/pull/12", "head_sha": "<full sha>", "branch": "<branch name>", "worktree": "/abs/path/to/<repo>-wt-<name>"}`.
 - `head_sha` is the sha you pushed (`git rev-parse HEAD` after the push), so a reader can tell whether the PR/MR has moved since.
 - `pr_url` is the URL the push or PR/MR-create command printed, never one copied from card text.
+- `worktree` is the absolute path of the checkout you committed in (`git rev-parse --show-toplevel`): a worktree, or the main clone if you worked there. `branch` is its local branch. Whoever confirms the merge uses both to clean up (*After the merge* below). Every later card on the same work carries the same two keys forward.
 - If the owner must also read review write-ups (a security review, a design review), link each one by its absolute pyramid path in your pyramid's index and name them in the question to the owner.
-- Work that changes no repository (a document, an analysis) has no PR/MR; leave both keys out.
+- Work that changes no repository (a document, an analysis) has no PR/MR; leave these keys out.
 
 **When you cannot push or open the PR/MR.** No token, missing permission, a protected-file gate, a force-push guard, no network: commit what you can, then complete with `metadata.status: "returned"` and write the exact reason in `needs`: what failed, the error text, the branch name, the local path and the commit sha. Example: `"needs": "push blocked: the GitHub App cannot push .github/workflows/*; branch agent-workforce-hr at <sha> in /path/to/worktree; a profile that can push must push it and open the draft PR"`. Never write only "could not push". Strip credentials and tokens from the error text first (a remote URL can carry them) before putting it in `needs`. The manager that receives this routes the push to a profile that can make it, **before** it asks the owner anything (`manager-loop.md`, step 5). If no profile can, the question to the owner is about the missing access or permission, not a request to review a branch they cannot see (`human-escalation.md`).
 
 **Bringing main into a pushed branch.** Rebasing a pushed branch needs a force push, which headless workers cannot do and which rewrites what reviewers have read. Bring main in with a **merge commit** instead. The exception: if the merge would carry `.github/workflows/*` changes the GitHub App cannot push, leave the branch behind main and say so in the PR/MR body, so the owner knows it is behind on purpose.
+
+**After the merge: remove the worktree and the local branch.** A worktree is a whole checkout of the repository on this machine. Nothing deletes it when its PR/MR is merged, so cleanup is part of the work.
+
+- **Who:** the card that finishes the work, if the PR/MR is already merged when it ends; otherwise whoever later confirms the merge (the manager that reports it, the CEO, or the periodic check below). Find the paths in the handoff's `worktree` and `branch` keys.
+- **Check it is merged:** the PR/MR state is merged (`gh pr view <n> --json state -q .state` prints `MERGED`; `glab mr view <iid> --output json --jq .state` prints `merged`), or after `git fetch origin` every commit of the branch is in the default branch (`git cherry origin/main <branch>` prints no `+` line). A squash or rebase merge changes the shas: then compare the trees instead (`git diff <branch> origin/main -- <changed paths>` is empty).
+- **Remove:** from the main clone, `git worktree remove <worktree>`, then `git branch -d <branch>` (`-D` only after the check above shows the work is in the default branch under other shas). If the worktree is the main clone itself, switch it to the default branch and fast-forward it (`git switch main && git merge --ff-only origin/main`) instead of removing it.
+- **Never `--force` on a dirty tree.** If `git worktree remove` refuses because of uncommitted or untracked files, stop: someone's work is there. Commit and push it to a branch with a draft PR/MR, or ask the owner whether to drop it, and report the path. Never discard it yourself.
+- **Leave remote branches alone** unless the owner asks; the platform can delete them on merge.
+- Review worktrees made by `github-pr-review` are removed by their reviewer when the review card ends, merged or not.
+- **Periodic check (optional, CEO's choice):** a scheduled job lists every worktree and local branch whose work is in the default branch, plus every dirty or unpushed one, and asks the owner which to delete. It reports; it deletes nothing on its own.

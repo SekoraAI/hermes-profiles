@@ -1,7 +1,7 @@
 ---
 name: org-workflow
 description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
-version: 1.7.3
+version: 1.8.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -38,6 +38,7 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 - **State only what is true in this org.** Who reports to whom, which roles and teams exist and who may do what come from your Org Position and the cards you were given. Do not invent people, roles, teams or direct reports; if something is not known, say so.
 - **A handoff is a path**, not a summary: the absolute path to your pyramid's `00-index.md`, in the summary and in `metadata.pyramid`. A handoff about code also carries the PR/MR URL (next rules).
 - **Code changes reach the owner as a pull request (GitHub) or merge request (GitLab), never as a local branch.** The first card that commits to a repository pushes the branch and opens a **draft** PR/MR (on GitLab, a title that starts with `Draft:`); every later card in the same work pushes to that same branch, so the PR/MR stays current. **It stays a draft until every step of the work is done** (reviews, fixes, any supervised install). Only the last card in the chain, or the CEO, converts it to ready; reviewers and mid-chain cards never do. While it is a draft, the first line of its body is `⛔ Not ready to merge: <what is left>`. Never merge. How a card knows it is last, how to convert, and what to do when the owner marks it ready early: `artifacts.md`, "Code changes".
+- **Clean up after the merge.** A handoff about code names its checkout in `metadata.worktree` and `metadata.branch`. Once the PR/MR is merged, the card that finishes the work or whoever confirms the merge removes that worktree (`git worktree remove`, never `--force` on a dirty tree) and deletes the local branch: `artifacts.md`, "After the merge".
 - **Every handoff about code carries the PR/MR URL**, first in the `summary` and in `metadata.pr_url`, with the head sha in `metadata.head_sha`. So does every question to the owner that asks for a review, merge, push or approval; a review request without a PR/MR URL is incomplete. If the owner must also read review write-ups, link them too.
 - **If you cannot push or open the PR/MR** (no token, missing permission, a protected-file gate, a force-push guard), say exactly why in `needs`. The manager routes the push to a profile that can *before* asking the owner anything. A branch that exists only on this machine is never something the owner is asked to review. Details: `artifacts.md`, "Code changes".
 - **Your memories are yours; company memory is shared by relevance.** Hindsight recall brings in what any profile stored that is relevant to your work. Save something yourself with `hindsight_retain` only when it stays useful beyond this card (a decision and its reason, a standard, a correction, a lesson); it is tagged with your profile automatically. Do not retain your card's result: finished cards are stored for you.
