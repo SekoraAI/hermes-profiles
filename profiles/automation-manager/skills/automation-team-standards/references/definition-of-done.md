@@ -34,6 +34,23 @@ The specialist meets Part A before reporting. The manager checks Part A and meet
 | B5 | No agent merged or approved the merge request: the manager read the approvals list and the merge actor in the host UI or API. An agent approval carries no weight. The MR is open, mergeable and waiting for Sean. It is converted from Draft to ready only by the last card in the chain or the CEO (`org-workflow`, `artifacts.md`, "Code changes"); until then the report says it is still a draft and what is left |
 | B6 | The report to the requester separates what was verified offline, what is untested, and what Sean must do. It names the MR and the head commit that was reviewed |
 
+## Part C: work done through a live-access profile (`n8n-operator`)
+
+A card to the live-access profile has no merge request, so Part A does not fit it. The profile meets Part C before reporting; the manager checks it with Part B (B2 and B5 apply to the engineer's merge request that follows, not to the operator's card). **Done never means published.**
+
+| # | Check | Evidence |
+|---|---|---|
+| C1 | The card passed intake including items O1 to O8 (`live-draft-flow.md`), the tenant is not `client-<slug>`, and any assumption is written down | Pyramid |
+| C2 | Every call is in a call log of method, path pattern, query flags and status code, with no bodies. Only workflow and execution reads, `POST /workflows` and `PUT /workflows/{id}` appear; every `PUT` carries `publishIfActive=false` | L3 call log |
+| C3 | Any 4xx is explained as expected (the documented 403 on a write that would publish, a 400 for a read-only field) or reported as a failure. None was worked around | L1 |
+| C4 | Read-back for each workflow touched: published state before and after is unchanged, the staging marker is present, `settings` is unchanged on a published workflow | L1 and L3 |
+| C5 | No payload anywhere in the pyramid or the card text (`live-draft-flow.md`, no-payload rule) | Manager's `grep -c` check |
+| C6 | Git follow-up is stated: a sanitised export in L3 with its sha256 and the scanner's final line, or "no export" with the pointers and the kind of finding. The state is one of Staged, In review, In git, Published | L1 |
+| C7 | What the operator could not do is listed as untested with who runs it: running the workflow, credential binding, trigger registration, publish. Sean's steps are listed | L1 |
+| C8 | Anything unusual about the key is reported (expiry near, rejected, extra scopes seen) without the key | L1 |
+
+Manager's extra checks for Part C: re-run the scanner on the export; confirm the engineer's merge request carries the export unchanged apart from intended edits; write "live state reported by the operator; not independently verified" in the verdict.
+
 ## If a check fails
 
 | Failure | Action |

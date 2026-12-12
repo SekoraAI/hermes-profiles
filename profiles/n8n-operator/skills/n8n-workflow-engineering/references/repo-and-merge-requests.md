@@ -20,7 +20,7 @@ The enforcement is server-side GitLab. The profile's instructions are the second
 | Layer | Status |
 |---|---|
 | Server-side GitLab settings: Developer role, protected `main`, protected CI variables | Enforced |
-| No n8n credential or API key on this host | Checked by Sean (repeat monthly) |
+| No n8n credential or API key in any profile's `.env` other than the `n8n-operator`'s own, and none in the repository or its CI variables | Checked by Sean (repeat monthly). The operator's key is a deliberate exception; the engineer's rule to report and never use any n8n credential it finds is unchanged |
 | The profile's instructions (never call a webhook, never connect to an instance) | Not enforced by themselves |
 
 **CI is a bypass path.** A Developer with a write token can push a branch that changes `.gitlab-ci.yml`; the pipeline then runs with every CI/CD variable that is not Protected (project and inherited group variables). If an n8n API key, an instance URL with a key or a deploy credential sits in an unprotected variable, the "no n8n credentials" decision is void. Therefore: every CI/CD variable at project and group level is Protected and environment-scoped; no unprotected variable holds an n8n credential; pipelines from non-protected branches get no secrets; `.gitlab-ci.yml`, scripts, hooks, the scanner and its allow-list are under `CODEOWNERS` for Sean. A diff that touches any of those is called out for Sean in the verdict, whatever the card said. Whether the repository has CI at all is read from its README and `.gitlab-ci.yml` (do not assume).

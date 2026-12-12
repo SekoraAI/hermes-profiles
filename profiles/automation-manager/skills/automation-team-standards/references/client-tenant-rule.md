@@ -31,6 +31,7 @@ Handle it **only on cards whose tenant is `client-<slug>`**. On those cards `hin
 | **The client pays** | Hosting, and the keys for any AI services the automation calls, contracted and paid by the client directly with the provider. Sekora does not front, mark up, resell or invoice hosting, n8n plans or AI usage. Sekora keys are never used |
 | **The client is the licensee** | n8n is pulled from n8n's own distribution onto the client's infrastructure under n8n's license terms. The client holds any n8n license key. Sekora supplies no copy, image, fork or modified build of n8n |
 | **Git-only stays git-only** | A specialist that works git-only (such as the n8n engineer) builds in a repository and does not log in to the client's systems or instance. Any access arrangement to client systems is Sean's decision, written on the client's root card |
+| **The live-access profile does not work on client cards** | The `n8n-operator`'s key and instance are Sekora's, and its `.env` is readable by every profile on the shared Mac. It returns any card whose tenant is `client-<slug>`. Live access to a client's instance exists only if Sean writes it on the client's root card, with a separate key kept where no other profile can read it. Until then a client's workflow reaches the team as a sanitised artifact from Sean (`triage.md`, option (a)) |
 
 If a request would run client automation on a Sekora machine or with a Sekora key, the manager does not accept it; it goes to `cto`.
 

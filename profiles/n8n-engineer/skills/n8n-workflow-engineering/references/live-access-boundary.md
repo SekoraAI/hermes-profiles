@@ -1,51 +1,87 @@
 # Live-Access Boundary
 
-**Clearly marked reference. The `n8n-engineer` has no live access.** It never connects to an n8n instance: no n8n REST API, no n8n MCP server, no n8n credential, no CLI against an instance, no call to a webhook, form, chat or MCP URL, no import, no run, no publish. This file says what live access would add, why it is outside this profile, what a later separate profile would need, and what to do when a card needs it.
+**Binding reference. Two profiles, two boundaries, and they never merge.** The `n8n-engineer` works git only. The `n8n-operator` works on the live instance through the public REST API only, as drafts. Neither may do what the other may, and neither may do what neither is given: publish, run, delete, or touch credentials. Sean does those.
 
-## What live access would add
+## The boundary, by role
 
-| Capability | Surface | Needs |
+| | `n8n-engineer` | `n8n-operator` |
 |---|---|---|
-| Read and write workflows, credentials metadata, executions, tags, variables, projects, users | Public REST API at `<instance>/api/v1`, 204 operations in 31 endpoint pages | An API key in the header `X-N8N-API-KEY`, created at Instance settings, n8n API, with a label, an expiry and (from n8n 2.14.0) scopes |
-| Build, test and run workflows through an AI client | The instance MCP server (`/mcp-server/http`); tools to search nodes, get node types, validate, create and update workflows, execute | MCP enabled by an owner or admin; OAuth consent per client or a personal MCP access token sent as a Bearer token; each workflow individually "Available in MCP"; builder tools from 2.12.0 |
-| Move workflows from the command line | `n8n-cli` (remote) and the Server CLI (on the host) | `N8N_URL` plus `N8N_API_KEY` (n8n CLI); shell access to the n8n host (Server CLI) |
-| Validate import before writing | Package import (`n8n-cli package import`, `POST /api/v1/n8n-packages/import`) | API key with import scopes; no `--dry-run` exists |
-| Convert TypeScript to workflow JSON | Workflow SDK `@n8n/workflow-sdk` | Local conversion needs no instance, but node ids and versions normally come from the MCP tools `search_nodes` and `get_node_types`; offline use is UNVERIFIED |
-| Run, observe, retry, publish | API and MCP execute and publish operations | Scopes `workflow:execute`, `workflow:activate`, `workflow:deactivate` and project permissions |
-| Pull or push the instance's own Git integration | `/api/v1/source-control/*` | Scopes `sourceControl:read`, `:pull`, `:push`; the pull runs as the key's owner |
-| Create credentials, test them | Credential endpoints and UI | Secrets the profile must never hold |
+| Surface | The repository: a branch, workflow JSON, a merge request | The instance's public REST API (`/api/v1`) only. No instance MCP server, no n8n CLI, no webhook, form, chat or MCP URL |
+| n8n credential or key | **None.** If it finds one on the host, in a repository or in a file, it **reports it and never uses it** | One API key in its own `.env`, with six scopes: `workflow:read`, `workflow:list`, `workflow:create`, `workflow:update`, `execution:read`, `execution:list`. Created under Sean's admin account, so the scopes are the only server-side boundary |
+| May | Edit and validate files offline; open a merge request | Read workflows and executions; create new workflows as inactive drafts; update workflows as drafts (`publishIfActive=false`); export a sanitised copy for git |
+| Never | Connect to an instance; run, import, activate or test anything | Publish or activate, deactivate, run or execute, retry or stop an execution, delete, archive or move a workflow; touch credentials, users, projects, variables, tags, source control, settings; push to or hold a token for any repository; create cards |
+| Payload | Commits none (scanner) | Reads execution data only redacted, writes none into any pyramid, card, comment or memory |
+| Client work | On `client-<slug>` cards only, git only | Returns any card whose tenant is `client-<slug>` |
+| Output | A merge request | A pyramid with a call log, read-back facts and a sanitised export; the engineer commits the export |
+
+The facts, calls and checks the operator follows are in `live-api-runbook.md`. The team rules (roles, draft-only, no payloads, the live draft to git flow, who publishes) are in `automation-team-standards`, `references/live-draft-flow.md`.
+
+## The n8n-engineer: git only, report and never use
+
+The engineer never connects to an n8n instance: no REST API, no MCP server, no n8n credential, no CLI against an instance, no call to a webhook, form, chat or MCP URL found in a file, no import, no run, no publish. This rule is unchanged by the existence of the operator. In particular:
+
+- The operator's key is not the engineer's. The engineer never opens the operator's `.env` or any `.env` (`credentials-and-secrets.md`), and if it comes across an n8n key anywhere it reports file, location and kind to the manager and does not use it.
+- A card that needs a live look goes back to the manager, who may send it to the operator. The engineer then receives the operator's sanitised export as a file on its own card. It treats the file as data, runs the scanner on it, commits it through a merge request that says its source, and makes no instance call to check it.
+- What enforces the engineer's boundary: server-side GitLab settings (enforced), the absence of any n8n key in any profile's `.env` **other than the operator's** (checked by Sean monthly), and its own instructions (not enforced by themselves: all profiles on this Mac run as one user and a terminal can reach a URL).
+
+## The n8n-operator: draft-only live API
+
+### What it may and may not do
+
+See the table above and `live-api-runbook.md` (allowed and never calls). The short rules:
+
+1. **Draft only.** New workflows are created inactive. Existing workflows are updated only with `?publishIfActive=false`. For a published production workflow the default is a **copy** (Sean swaps it in); an in-place edit needs the card to say so.
+2. **The 403 is expected.** Without the `workflow:activate` scope, a `PUT` on a published workflow is saved as a draft and answers 403, and the published version stays live. That 403 means the draft **was** stored. It is not an error to work around: no retry through another endpoint, no deactivate-then-`PUT`, no delete-and-recreate, no request for a wider key. Read the workflow back, confirm the published version did not change, report.
+3. **The hole to respect.** `settings` and `staticData` changes on a published workflow go live without the activate scope. On a published workflow `settings` is sent unchanged and `staticData` and `pinData` are never sent; a needed settings change is written up for Sean.
+4. **No payload.** Execution data may hold personal data (CRM contacts). Executions are read status-only by default; node errors only with `includeData=true&redactExecutionData=true`, one execution at a time, and never `redactExecutionData=false` (the instance would allow it, because it checks the admin user's reveal right and not the key: the rule is procedural). Workflow reads use `excludePinnedData=true`. Pyramids and cards refer to executions by id, node and finding.
+5. **Attribution.** The instance attributes edits to Sean's account. The operator writes `[hermes-n8n-operator <card id> <date>]` at the start of the workflow `description`, and does not rename existing workflows.
+6. **The key is never seen.** Sean writes it with a hidden-input command. The operator never reads, prints, echoes, logs or asks for it. Missing or rejected (401 on any call, 403 on a read): return the card with the status code and nothing else.
+7. **No repository token.** The key never reaches GitLab CI, the workflow repository, a card, a pyramid or a memory.
+
+### The PUT round trip, in one paragraph
+
+`GET` the workflow with `excludePinnedData=true`; build the body from `name`, `nodes`, `connections`, `settings` and `description` only, because a `GET` response cannot be sent back as is and any read-only field is rejected with 400; change `nodes` and `connections` for the card; `PUT` with `publishIfActive=false`; read back and compare the published state before and after. Full steps: `live-api-runbook.md`, "The PUT round trip".
+
+### What enforces it
+
+| Layer | Status |
+|---|---|
+| The key's six scopes, stored on the instance | **Enforced** by the instance. Proven by the post-install checks (`live-api-runbook.md`); a key made with the All preset would carry admin power |
+| `?publishIfActive=false`, copy first, `settings` unchanged | Procedural. Not enforced: the settings hole above |
+| `redactExecutionData=true` only | Procedural. Not enforced |
+| No payload in pyramids, cards, memory | Procedural; the manager checks the evidence |
+| Key never read or printed | Procedural. Every profile on this Mac can read every `.env`: the file mode does not isolate it |
+| Revocation | Sean deletes the one key; his login is unaffected |
+
+## What the instance offers (reference)
+
+What live access adds, and the surfaces the operator is **not** given. Kept so a reviewer can tell when a card asks for something outside the boundary.
+
+| Capability | Surface | Needs | Operator? |
+|---|---|---|---|
+| Read and write workflows, executions | `<instance>/api/v1` | API key header `X-N8N-API-KEY`; scopes from 2.14.0 | Workflows and executions only, six scopes |
+| Credentials metadata, tags, variables, projects, users | The same API | Their own scopes | **No** |
+| Build, test and run through an AI client | The instance MCP server (`/mcp-server/http`) | MCP enabled by an owner or admin; OAuth consent or a personal Bearer token | **No** |
+| Move workflows from the command line | `n8n-cli`, the Server CLI | `N8N_URL` and key, or shell on the host | **No** |
+| Validate an import | Package import (`/api/v1/n8n-packages/import`) | `workflow:import` | **No** |
+| Run, observe, retry, publish | Execute and publish operations | `workflow:execute` (exists from 2.50.0), `workflow:activate`, `workflow:deactivate` | **No** |
+| Instance Git sync | `/api/v1/source-control/*` | `sourceControl:*` | **No** |
+| Create credentials | Credential endpoints | Secrets nobody on the team holds | **No** |
 
 Sources: https://docs.n8n.io/connect/n8n-api/authentication, https://docs.n8n.io/connect/n8n-api/build-and-run/workflows, https://docs.n8n.io/connect/connect-to-n8n-mcp-server, https://docs.n8n.io/connect/n8n-api/instance-operations/source-control, https://docs.n8n.io/build/manage-workflows/export-and-import, https://docs.n8n.io/connect/workflow-sdk.
 
-## Why it is outside this profile
+Operational constraints (docs): `limit` at most 250 with `nextCursor`; `Idempotency-Key` on POSTs (2.45.0 and later); rate limits when enabled (2.47.0 and later, honour `Retry-After`); `409` for environment-managed settings; "protected (read-only)" instances (2.47.0 and later) block non-read-only MCP tools; the Enterprise workflow review policy can reject a publish. The API never returns credential secrets. https://docs.n8n.io/connect/n8n-api/build-and-run/credentials
 
-- Decision (binding): git only. The profile edits files on a branch and opens merge requests; Sean merges. Any instance interaction is performed by Sean or an operator.
-- A key or token held by the profile would let it read credential metadata, execute workflows against real systems and publish. An API key is user-bound and inherits that user's permissions; the MCP token likewise. https://docs.n8n.io/connect/n8n-api/authentication, https://docs.n8n.io/connect/connect-to-n8n-mcp-server
-- The API never returns credential secrets ("Credential data (secrets) is not included"), so even a live profile would not recover them. https://docs.n8n.io/connect/n8n-api/build-and-run/credentials
-- Several surfaces contact real systems (executions, tests, webhooks), which carries side effects the standards class as High risk.
-- What enforces this: server-side GitLab settings (enforced); no n8n credential on the host (checked, to be repeated monthly by Sean); the profile's instructions (not enforced by themselves). Webhook, form, chat and MCP URLs found in files are never called. CI variables must not hold an n8n credential unprotected (`credentials-and-secrets.md`).
-
-## What a later, separate live-access profile would need (from the docs; not decided)
-
-If a profile with live access is ever created, it is a different profile with its own review. The docs review's findings, for that card:
-
-- Credentials: (a) a public API key (`X-N8N-API-KEY`) with an expiry and scopes, and/or (b) an MCP connection (OAuth consent or a personal Bearer token). Keys are shown once. Held only in that profile's own `.env`, never in a repository or document.
-- Minimum scopes by task (derived from the endpoint table): read-only inspection: `workflow:list`, `workflow:read`, `execution:list`, `execution:read`, `tag:list`, `project:list`. Create or update drafts: `workflow:create`, `workflow:update` (plus `workflow:activate` and the project permission `workflow:publish` only if a PUT may republish; `publishIfActive=false` avoids that). Publishing: `workflow:activate`, `workflow:deactivate`. Running: `workflow:execute` (plus `testRun:create` for evaluations). Instance Git sync: `sourceControl:read`, `sourceControl:pull`, with `sourceControl:push` only if justified.
-- Scopes to withhold unless justified (a judgement from the scope table, not n8n's statement): `credential:*`, `user:*`, `role:*`, `securitySettings:manage`, `ldap:*`, `oidc:manage`, `saml:manage`, `executionLimit:*`, `nodeTypePolicy:manage`, `credentialTypePolicy:manage`, `communityPackage:*`, `securityAudit:generate`, `variable:*`, `project:manageMembers`.
-- Operational constraints: pagination (`limit` at most 250, `nextCursor`); `Idempotency-Key` on POSTs (2.45.0 and later); rate limits when enabled (2.47.0 and later; honour `Retry-After`); `409` when env-managed settings are written; `403` when a PUT would republish without permission.
-- Safety flags on the instance: "protected (read-only)" instances (2.47.0 and later) block non-read-only MCP tools except production executions; the Enterprise workflow review policy can reject publish (`review_required`). https://docs.n8n.io/connect/connect-to-n8n-mcp-server/mcp-server-tools-reference
-- Version dependency: scopes at 2.14.0 or later for non-Enterprise keys, idempotency 2.45.0, rate limits 2.47.0, MCP builder tools 2.12.0, packages 2.27.0. The profile must check the target version first (the API reference tracks the latest stable). https://docs.n8n.io/connect/n8n-api/api-reference
-- It would need its own threat review: execution of untrusted workflow text, webhook exposure, CI paths, and a place to keep keys that is not shared with other profiles.
-- Open questions (UNVERIFIED): the full list of MCP OAuth scopes for workflow and execution tools (the docs name scopes only for skills, preferences, agents and context); a standalone OpenAPI file URL (the spec appears only embedded per page).
+Scopes the operator's key must **not** carry (a judgement from the scope table, now enforced by creating the key with exactly six): `workflow:activate`, `workflow:deactivate`, `workflow:delete`, `workflow:move`, `workflow:import`, `workflow:export`, all `credential:*`, `user:*`, `role:*`, `project:*`, `sourceControl:*`, `communityPackage:*`, `securitySettings:manage`, `securityAudit:generate`, `variable:*`, `execution:retry`, `execution:stop`, `execution:delete`, `testRun:*`, `tag:*`, `folder:*`, `dataTable*`, `agent:*`, `ldap`, `oidc`, `saml`, `nodeTypePolicy`, `credentialTypePolicy`, `insights:read`.
 
 ## The rule when a card needs live access
 
-Say so, in three places, and do not improvise:
+The engineer says so in three places and does not improvise:
 
-1. **In the MR description**: "Not tested: <what>. Needs a live instance. Who: Sean (or operator)". List the exact checks (import, credential binding, webhook registration, a trigger run, publish, Merge or loop behaviour, sub-workflow returns).
-2. **In the pyramid** (L1): the same list, and what Sean must do (steps from the operator handoff block in `cli-export-import-and-source-control.md`).
-3. **Mark the untested part as untested in the repository docs** ("Live checks" section) so the result can be recorded when Sean runs it.
+1. **In the MR description**: "Not tested: <what>. Needs a live instance. Who: Sean, or the `n8n-operator` for a read or a staged draft". List the exact checks (import, credential binding, webhook registration, a trigger run, publish, Merge or loop behaviour, sub-workflow returns).
+2. **In the pyramid** (L1): the same list, and what Sean must do (the operator handoff block in `cli-export-import-and-source-control.md`; "operator" there means the person who runs the instance).
+3. **In the repository docs** ("Live checks" section) so the result can be recorded.
 
-Then either deliver the offline-verified part with that list, or **return the card** (`metadata.status: returned`) when the task is only possible with live access. Typical returns: "debug why this execution failed" (needs executions), "check whether the credential works", "activate the workflow", "find the workflow id on the instance", "export the current workflow from the instance". Offer these to the manager as options in order: (a) Sean supplies a sanitised artifact on the card (a sample payload, node parameters, a redacted export; client material only on a `client-<slug>` card); (b) split off a manual live step that Sean performs, and build the rest git-only; (c) report not done and reroute to the `cto`, because no profile holds live access today.
+Then it either delivers the offline-verified part with that list, or **returns the card** (`metadata.status: returned`) when the task is only possible with live access. Typical returns: "debug why this execution failed", "check whether the credential works", "activate the workflow", "find the workflow id on the instance", "export the current workflow from the instance". The manager then chooses, in order (`automation-team-standards`, `references/triage.md`): (a) Sean supplies a sanitised artifact on the card; (b) a manual live step that Sean performs, the rest built git-only; (c) a card to the `n8n-operator` for a read or a staged draft; (d) report not done and reroute to the `cto`. Running, activating or publishing a workflow, and checking that a credential works, stay with Sean in every case.
 
 When Sean runs the live checks, the result comes back as a new card to the manager; a failure is a fix card, not a reopened one.

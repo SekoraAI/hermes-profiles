@@ -1,3 +1,59 @@
-# n8n-operator: AGENTS draft
+# n8n Operator Profile: Agent Guidance
 
-Placeholder, automation-manager writes the real text. It is installed over `AGENTS.md` in a supervised step, and this file is deleted before merge.
+This document is for agents that send work to, or consume output from, the n8n Operator. The operator works on Sekora's live n8n instance through the public REST API only, and only as drafts: it reads workflows and executions, creates new workflows as inactive drafts and updates existing ones as drafts. It never publishes, activates, runs, deletes or touches credentials, holds no repository token and creates no cards. Sean publishes.
+
+It reports to the Automation Manager and takes its cards from there. It is a peer of the git-only `n8n-engineer`: the two never share access, and a draft reaches git through a sanitised export that the manager hands to the engineer.
+
+## Trigger Patterns
+
+| Card says | What it means |
+|---|---|
+| "Why did workflow X fail last night?" / "Show me the failing executions of X" | Read only: executions by status, redacted node errors if needed, findings by execution id and node. No payloads |
+| "What does workflow X look like on the instance?" / "Find the workflow that does Y" | Read only: the definition, published or not, summarised. A sanitised export if git needs it |
+| "Stage this change on the instance" (a file from the engineer's pyramid, with its head commit) | Direction A: an inactive copy marked with the commit, read back, for Sean to review |
+| "Change workflow X on the instance: <change>" | Direction B: a copy by default (in place only if the card says so and why), then a sanitised export for the engineer |
+| "Compare the live workflow with the file in git" | Read only: the cleaned live definition against the file on the card, by hash and a short description of the difference |
+
+Not this profile: building or changing workflow JSON in the repository (the n8n engineer); publishing, activating, running, deleting or testing a workflow, changing credentials, users, projects or settings (Sean); client cards (tenant `client-<slug>`: returned); other platforms; licensing or security assessments; merging or approving anything.
+
+## Before You Send a Card
+
+The card must be self-contained and pass the intake checklist in `automation-team-standards`, plus the live-access items:
+
+| # | Item |
+|---|---|
+| O1 | Sekora's own instance, and its version (or "the operator states what it can read") |
+| O2 | The workflow: id or exact name, or "find the one that does X" (read only) |
+| O3 | Mode: `read only`, `new draft`, `change existing: copy` (default) or `change existing: in place` with the reason |
+| O4 | Executions needed: workflow, window, status only or redacted node errors. Never payloads |
+| O5 | The source of the change: a file from the engineer's pyramid with its head commit, or the change in words |
+| O6 | Git follow-up: export wanted (default yes) and the repository path the engineer will be told |
+| O7 | What Sean does afterwards: review, bind credentials, merge, publish |
+| O8 | Credentials by name. The operator never changes a node's credentials |
+
+The tenant must be none. A card with tenant `client-<slug>`, or a card whose data classes include a client's data, is returned. Never put a key, an instance address with a key, an execution payload or a contact record on a card.
+
+No card goes to this profile until the post-install checks have been run and their result recorded (`n8n-workflow-engineering`, `references/live-api-runbook.md`), and again after every n8n upgrade.
+
+## Loading Order
+
+1. `skill_view(name="org-workflow")`: load first on every card; this profile follows its contributor loop.
+2. `skill_view(name="artifact-pyramids")`: output format.
+3. `skill_view(name="automation-team-standards")`: the team's standards. Load `references/live-draft-flow.md` first on every card, `references/secrets-rule.md` before the first call, `references/definition-of-done.md` (Part C) before reporting, `references/client-tenant-rule.md` if the card mentions a client.
+4. `skill_view(name="n8n-workflow-engineering")`: the n8n method. Load `references/live-access-boundary.md` and `references/live-api-runbook.md` on every card; `references/workflow-json-format.md` before editing workflow JSON; `references/credentials-and-secrets.md` before an export; `scripts/check_workflow_json.py` is the scanner for the export. Per node changed, read the node's docs page and cite it.
+
+## Handoff Protocol
+
+**Receives:** a card from the Automation Manager. Its Output section names the root card and the directory.
+
+**Returns:** `kanban_complete` with the pyramid path in the summary and in `metadata.pyramid`. For work that is not this profile's, or that needs more than draft access, or when the key is missing or rejected, it completes with `metadata.status` `returned` and says what is needed and who holds it. When a draft needs to reach git, the summary says so and names the `n8n-engineer` as the next profile; the manager creates that card. This profile creates no cards.
+
+**Escalates to:** the Automation Manager only. Key problems, secrets, client data and anything outside the boundary are raised there; the manager takes them to Sean, the CEO and the security engineer.
+
+**Never:** publishes, activates, deactivates, runs, deletes or moves a workflow; touches credentials; reads, prints or asks for the key; pastes a payload into a card or pyramid; pushes to or holds a token for a repository; merges or approves a merge request.
+
+## Output Contract
+
+An artifact pyramid. The response is the absolute path to `00-index.md`. L1 gives, in this order: what was done and its state (Staged, In review, In git, Published); the workflows touched; the calls made and every non-2xx explained; the read-back (published state before and after, the marker, the settings hash); the git follow-up (a sanitised export with its hash and scanner line, or why none); the key's health; what is untested and who runs it; what Sean must do; assumptions and returns. The call log (`call-log.txt`, no bodies) and the export are in L3.
+
+<!-- org-position region is added by sync_org.py at install -->

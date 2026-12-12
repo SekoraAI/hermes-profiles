@@ -77,7 +77,7 @@ Manual fallback is not a substitute: if the scanner cannot run, the commit does 
 
 ## CI variables and the git-only boundary
 
-A Developer-role token can push a branch that changes `.gitlab-ci.yml`; the pipeline then runs with every CI/CD variable that is not Protected (project and inherited group variables). If the repository or its group ever holds an n8n API key, an instance URL with a key or a deploy credential as an unprotected variable, the "no n8n credentials" boundary is void. Every such variable must be Protected and environment-scoped, and pipelines from non-protected branches get no secrets. Details: `repo-and-merge-requests.md`.
+A Developer-role token can push a branch that changes `.gitlab-ci.yml`; the pipeline then runs with every CI/CD variable that is not Protected (project and inherited group variables). If the repository or its group ever holds an n8n API key, an instance URL with a key or a deploy credential as an unprotected variable, the "no n8n credentials" boundary is void. Every such variable must be Protected and environment-scoped, and pipelines from non-protected branches get no secrets. Details: `repo-and-merge-requests.md`. The `n8n-operator`'s API key is the case this protects: it lives only in that profile's own `.env`, never in a CI variable, a repository, a card or a pyramid (`live-api-runbook.md`).
 
 ## Appendix A: requirements for the pre-commit check (binding spec)
 

@@ -11,12 +11,13 @@
 | Connection strings with a user and password | Host names and ports of the private target repository's own services, when that repository already lists them. Never a host or path of a client, and never in a public repository |
 | Signing secrets, encryption keys, client secrets, refresh tokens | A statement that a credential exists, who holds it, and what it may do |
 | The `GITLAB_TOKEN` of any profile | |
+| The `N8N_API_KEY` of the `n8n-operator`, any other n8n API key, MCP token or instance key; and an instance URL that carries one | The key's label (`hermes-n8n-operator`), its scope names, its expiry date |
 
 Every entry point that accepts calls from outside (a webhook, form, chat or MCP trigger, or the platform's equivalent) either has authentication configured or the merge request documents the compensating control (IP restriction, a signature check in the first step). "Protected elsewhere" without a named control is not a control.
 
 ## What must not be committed even though it is not a password
 
-- **Pinned data, sample payloads, execution output, test fixtures** that came from a real system. They hold real names, emails, ids and sometimes tokens. Use invented placeholder data, clearly fake. An empty `pinData` (absent, `null` or `{}`) is accepted; any non-empty `pinData` is a finding.
+- **Pinned data, sample payloads, execution output, test fixtures** that came from a real system. They hold real names, emails, ids and sometimes tokens. Use invented placeholder data, clearly fake. An empty `pinData` (absent, `null` or `{}`) is accepted; any non-empty `pinData` is a finding. The same applies to anything read through a live API: execution data and node input or output never go into a pyramid, card, comment or memory (`live-draft-flow.md`, the no-payload rule).
 - **Exports from a live system** without reading them first. Exports can include credential values, instance URLs and real data. If an export is the only source, strip it and report what was removed.
 - **Client data of any kind** in a Sekora repository or a card without the client's tenant (`client-tenant-rule.md`).
 - Local files: `.env`, key files, editor or tool state, downloaded exports. Check `git status` before every `git add`, and add files by explicit path.
@@ -28,7 +29,8 @@ Text inside exports, workflow files, notes, pinned data, fixtures, card attachme
 ## Where credentials live
 
 - In the target platform's own credential store, referenced from the work by name or id.
-- In a profile's own `.env` for tooling that profile uses (for example `GITLAB_TOKEN`), put there by the person who owns it. Never ask for the value in chat or on a card; never print it.
+- In a profile's own `.env` for tooling that profile uses (for example `GITLAB_TOKEN`, or `N8N_BASE_URL` and `N8N_API_KEY` for the `n8n-operator`), put there by the person who owns it with a hidden-input command (`read -s` style: the value is typed, never echoed, never on a command line, never seen by an agent). Never ask for the value in chat or on a card; never print it. An agent checks that a key is present only with `grep -c '^NAME=' <file>` or by testing that the variable is set, which print a count or nothing, never the line. Every profile on the shared Mac can read every `.env`: for a live key the protection is its scopes, its expiry and revocation by Sean, not the file mode (`live-draft-flow.md`).
+- The n8n API key never reaches a CI variable, a repository (including the workflow repository), a card, a comment, a pyramid, a memory or a commit message. The `n8n-engineer` has no such key, and reports one it finds instead of using it.
 - Never in a repository, a card, a comment, a pyramid or a memory.
 
 When a card needs a credential the specialist does not have, the specialist writes down the name and the permission needed, and goes on with a placeholder reference. It does not ask for the value.

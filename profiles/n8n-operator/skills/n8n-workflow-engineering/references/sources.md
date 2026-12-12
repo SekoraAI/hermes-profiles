@@ -65,6 +65,10 @@ Because the build review left the expression and data-transformation pages unrea
 | Which node parameter keys hold Code node source and sub-workflow ids | `code-node.md`, `flow-logic-and-error-handling.md` |
 | Docs-internal inconsistencies (trial-end deletion versus the 90-day window; the OIDC mention in two Community-edition lists; the Hetzner page copying wording) | `hosting-context.md`, `licensing-and-client-work.md` |
 
+## Live API facts (the `n8n-operator`)
+
+`live-access-boundary.md` and `live-api-runbook.md` rest on a separate research pass done on 2026-12-12: the docs pages for the public API (authentication, build-and-run workflows and executions, instance operations), the data-redaction page, the instance roles and sharing pages, and the n8n source at tag `n8n@2.49.7` (the workflow and execution public controllers, the API-key scope definitions, the workflow update service). The docs describe a newer release than 2.49.7, so wherever they differ the 2.49.7 source is what the files state. The research was done without access to a running instance: every statement about runtime behaviour is docs or SECONDARY (source), and the items marked [verify live] in the runbook are what the post-install checks settle. Findings that contradicted the first design and are reflected in the files: the update call needs `publishIfActive=false` and answers 403 when it would publish but still saves the draft; read-only fields (including `tags` and `active`) are rejected with 400, not ignored; `includeData` defaults to false; `workflow:execute` does not exist before 2.50.0; `settings` and `staticData` changes on a published workflow take effect without the activate scope.
+
 ## Review inputs applied
 
 The CTO and security reviews of the Automation team files and the security engineer's pre-commit scanner requirements (appended verbatim as Appendix A of `credentials-and-secrets.md`, section numbers prefixed with A) are applied in this skill and in the team standards. The per-finding record is in the delivering pyramid.

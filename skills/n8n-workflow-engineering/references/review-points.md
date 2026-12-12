@@ -45,10 +45,27 @@ For the reviewer (the automation manager, or anyone who did not build the change
 | R26 | 4 | Credentials listing | The MR lists every credential by type, name, permission needed and node | A credential is used and not listed; a name carries a person, value, client or instance name |
 | R27 | 13 | Exposure | Webhook paths, `availableInMCP`, `callerPolicy` and new public triggers are named in the MR | An exposure change not called out |
 | R28 | 1, 13 | Files other than workflow JSON | `git diff --name-only <base>..<head>`; read every non-JSON file fully (README, docs, CI, scripts, hooks); the scanner also scans text files | A CI, script, hook, scanner or allow-list change not called out for Sean |
-| R29 | 13 | Live-access boundary | Read the MR for keys, instance URLs, instance calls, live-result claims | Any |
+| R29 | 13 | Live-access boundary | Read the MR for keys, instance URLs, instance calls, live-result claims | Any. An engineer's MR must show no instance call; a file that came from an operator export must say so (standards row 16, R38) |
 | R30 | 11 | Untested list | Compare with what R1 to R29 cannot show: import, credential binding, webhook registration, a run, publish, Merge, loops, pagination, sub-workflow returns, error workflow firing, queue mode | Missing items; "tested" for anything not run |
 | R31 | 12 | Licensing and client | A client card has the `clo` answer on the root card; no hosting, builder access for a client or enterprise feature (`licensing-and-client-work.md`) | Any such change without the `clo` decision |
 | R32 | 10 | Documentation in the repository | README or docs updated: what it does, trigger, systems, credentials by name, failure behaviour, rollback, version, "Live checks" section | Behaviour only in the MR text |
+
+## Review points for an operator pyramid (R33 to R42)
+
+For the pyramid of a card done by the `n8n-operator`. There is no merge request; these rows are the platform half of `definition-of-done.md` Part C. The reviewer has no instance and no key, so it reviews evidence and says so: **"live state reported by n8n-operator; not independently verified. Sean confirms in the UI."** Run on `D`, the pyramid directory. The call log is `$D/03-dossiers/call-log.txt`, one line per call: `METHOD /path?flags STATUS`, no bodies.
+
+| # | Part C | Check | Command | Fails when |
+|---|---|---|---|---|
+| R33 | C2 | Only permitted calls | L1 | Any line outside the allowed set, a `PUT` without `publishIfActive=false`, a log that is missing or has bodies |
+| R34 | C2 | Workflow reads exclude pinned data; executions are status-only or redacted | L2 | Any count above 0 |
+| R35 | C3 | Every non-2xx is explained | Read the call log's non-2xx lines (`grep -v -E ' 2[0-9]{2}$'`) against L1 | An unexplained 4xx; a 403 on a write followed by a different route to the same goal; a deactivate, delete or publish call anywhere |
+| R36 | C4 | Read-back present | L1 states, per workflow touched: published state before and after, marker present, settings hash before and after (published workflows) | Missing, or `activeVersionId` changed |
+| R37 | C5 | No payload, no key | L3 | Any file listed (the export file is checked by R38 instead) |
+| R38 | C6 | The export is clean | L4 on the export in L3; compare its hash with L1 | Scanner not exit 0 or something skipped; hash differs; extra top-level keys; the marker or a copy suffix in the file; no export and no pointers given |
+| R39 | C1, secrets | No key or instance address in the pyramid, the card text or the summary; no sign that `.env` was read or printed | L3 on all of `D`, plus read L1's "key" line | Any |
+| R40 | C8 | Key health reported | L1 gives the `GET /discover` result (matches the six operations, or "not available on this instance") and says nothing about the key's value | The result lists more than six operations (stop: incident path); a rejected key without a returned card |
+| R41 | C1 | Copy first | For a published original: the card said "in place", or the pyramid shows a new inactive workflow with the copy suffix. For an in-place edit: a sanitised pre-edit copy is in L3 | An in-place edit without card text; no pre-edit copy |
+| R42 | C7 | Untested and Sean's steps | The list names: run, credential binding, trigger registration, publish; and what Sean does after. No "works" or "tested" for anything not run | Missing items; a claim of runtime behaviour |
 
 ## Command library
 
@@ -126,6 +143,32 @@ jq --indent 2 . "$F" | diff -q - "$F" >/dev/null && echo canonical || echo "not 
 ```
 
 Three caveats worth knowing: the `C11` pattern is a heuristic (a trigger node whose type does not end in `trigger` or `webhook` is missed: check the list against `node-type-cheatsheet.md`); the removed-type list in `C16` mixes the docs' names with SECONDARY type strings and is not complete, so use `node-versions-table.md`; and `C10` checks the `$('Name')` and `$node["Name"]` forms only.
+
+## Command library for the operator pyramid (L1 to L4)
+
+`D` is the pyramid directory. Each command prints a count or file names, never a line of the pyramid. Tested with GNU-style `grep -E` on macOS and with `jq` 1.7.
+
+```bash
+# L1 only permitted calls (prints a count; must be 0)
+ALLOW='^(GET /workflows(/[^/? ]+)?(\?[^ ]*)?|GET /executions(/[0-9]+)?(\?[^ ]*)?|GET /discover|POST /workflows|PUT /workflows/[^/? ]+\?([^ ]*&)?publishIfActive=false(&[^ ]*)?) [0-9]{3}$'
+grep -c -v -E "$ALLOW" "$D/03-dossiers/call-log.txt"
+
+# L2 pinned data excluded, executions status-only or redacted (each prints a count; all must be 0)
+grep -E '^GET /workflows' "$D/03-dossiers/call-log.txt" | grep -c -v 'excludePinnedData=true'
+grep -E 'includeData=true' "$D/03-dossiers/call-log.txt" | grep -c -v 'redactExecutionData=true'
+grep -c 'redactExecutionData=false' "$D/03-dossiers/call-log.txt"
+
+# L3 no key, payload or contact address anywhere except the export files (prints file names; must print nothing)
+grep -r -l -E -e 'X-N8N-API-KEY|N8N_API_KEY=|eyJ[A-Za-z0-9_-]{10,}|"(pinData|staticData|runData|resultData)": *[[{][^]}]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$D" --exclude='export-*.json'
+
+# L4 the export: valid, only the five keys, no marker or copy suffix, scanner clean, hash equals L1
+E="$D/03-dossiers/export-<workflow id>.json"
+jq empty "$E" >/dev/null 2>&1 && echo valid || echo INVALID
+jq -r 'keys - ["connections","description","name","nodes","settings"] | length' "$E"   # must be 0
+grep -c 'hermes-n8n-operator' "$E"                                                      # must be 0
+python3 <skill_dir>/scripts/check_workflow_json.py "$E"                                 # exit 0, skipped 0; quote the final line
+shasum -a 256 "$E"                                                                      # equals the hash in L1
+```
 
 ## Verdict wording
 
