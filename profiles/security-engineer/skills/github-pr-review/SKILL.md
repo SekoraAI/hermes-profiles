@@ -1,7 +1,7 @@
 ---
 name: github-pr-review
 description: "Use when a review card (reviewer, security-engineer or cto) names a GitHub pull request. Review exactly the card's head sha, then post the verdict on the PR through your role's own GitHub App: one formal PR review and one check run agent-review/<role> on that sha, with the bundled helper scripts/github-pr-review. Covers the card fields required, the detached-worktree rule, never running the PR's code with your credentials, what to do when the head moves, safe re-runs and --check-only, dismissing your App's own stale CHANGES_REQUESTED reviews on a pass, the public-body hygiene rules, the docs-only fast path for security and cto, the credentials layout, the role mapping and the exit codes."
-version: 1.3.1
+version: 1.3.2
 author: Sekora AI
 license: MIT
 metadata:
@@ -131,6 +131,6 @@ Requirements: Python 3.9 or newer (standard library only) and `openssl` on an ab
 
 ## Notes
 
-- **One run per role and sha.** Before anything is posted, the helper lists the check runs on the sha named `agent-review/<role>` and owned by your App (`app.id` equal to `GITHUB_APP_ID`), and your App's reviews on the PR (author `<app slug>[bot]`, read through `GET /app`). An open run is completed in place with `PATCH`; otherwise a new completed run is created, unless a re-run finds its own review and a completed run with the same conclusion already there. A lookup error leaves nothing posted. Another App's runs and reviews are never touched. On a pass, the reviews are listed a second time after the check, to dismiss your App's stale `CHANGES_REQUESTED` reviews (`PUT /repos/<owner>/<repo>/pulls/<n>/reviews/<id>/dismissals`); GitHub documents the token's `pull_requests: write` as sufficient for that, which a live run has not yet confirmed ([`references/operator-guide.md`](references/operator-guide.md)).
+- **One run per role and sha.** Before anything is posted, the helper lists the check runs on the sha named `agent-review/<role>` and owned by your App (`app.id` equal to `GITHUB_APP_ID`), and your App's reviews on the PR (author `<app slug>[bot]`, read through `GET /app`). An open run is completed in place with `PATCH`; otherwise a new completed run is created, unless a re-run finds its own review and a completed run with the same conclusion already there. A lookup error leaves nothing posted. Another App's runs and reviews are never touched. On a pass, the reviews are listed a second time after the check, to dismiss your App's stale `CHANGES_REQUESTED` reviews (`PUT /repos/<owner>/<repo>/pulls/<n>/reviews/<id>/dismissals`); GitHub documents the token's `pull_requests: write` as sufficient for that, unless a dismissal allow-list in branch protection or in a ruleset's pull-request rule leaves your App off; a live run has not yet confirmed it ([`references/operator-guide.md`](references/operator-guide.md)).
 - A new push to the PR means a new sha with no checks: the manager opens fresh review cards for it (`org-workflow`, `references/pr-reviews.md`).
 - Tests: `python3 -m unittest -v skills/github-pr-review/scripts/test_github_pr_review.py` from the repository root. They run offline against a local fake API with a throwaway key.
