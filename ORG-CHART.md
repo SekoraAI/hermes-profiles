@@ -528,7 +528,7 @@ On an instance set up with `scripts/install_profiles.sh` (see [INSTALL.md](INSTA
   - it does the parts only its role can do;
   - it assigns the rest as cards to its reports or dotted-line peers (except a profile with `assign_only: reports`, such as `chro`, which assigns only to its own reports);
   - it waits for their results, combines them and completes its own card.
-- **Contributors do the work.** A profile without reports does its own work and completes the card with its pyramid path. Work that is not its own goes back to the sender.
+- **Contributors do the work.** A profile without reports does its own work and completes the card with its pyramid path (except a profile with `handoff: summary`, which completes with a short summary). Work that is not its own goes back to the sender.
 - **Results flow back up.** Completing a card wakes the card that waits on it, all the way up to the root card. A chat that created the root card is sent the result.
 - **Unclear work goes to the CEO, then to people.** Unassigned cards go to the CEO. When no profile clearly owns the work, or the decision belongs to the principal, the CEO asks the people who run Hermes through the human channels set at install time. A gap on company work (work no profile could serve) also goes to `chro` as a hire proposal, from the CEO or from `cpo`.
 
@@ -614,7 +614,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | You want to… | Start with |
 |---|---|
 | Hand off your inbox, calendar or decision queue | chief-of-staff |
-| Read an email or get a reply drafted (agents never send) | chief-of-staff → email-assistant |
+| Read an email or get a reply drafted (agents never send) | chief-of-staff |
 | Get a question answered that needs several specialists | orchestrator |
 | Set strategy or make a cross-domain trade-off | ceo |
 | Decide what to build, or for whom | cpo → product-manager |
