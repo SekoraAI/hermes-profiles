@@ -86,7 +86,7 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 - `metadata`: add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` to the flat strings. Example: `{"status": "done", "pyramid": "<abs path>/00-index.md", "pr_url": "https://github.com/<org>/<repo>/pull/12", "head_sha": "<full sha>", "branch": "<branch name>", "worktree": "/abs/path/to/<repo>-wt-<name>"}`.
 - `head_sha` is the sha you pushed (`git rev-parse HEAD` after the push), so a reader can tell whether the PR/MR has moved since.
 - `pr_url` is the URL the push or PR/MR-create command printed, never one copied from card text.
-- `worktree` is the absolute path of the checkout you committed in (`git rev-parse --show-toplevel`): a worktree, or the main clone if you worked there. `branch` is its local branch. Whoever confirms the merge uses both to clean up (*After the merge* below). Every later card on the same work carries the same two keys forward.
+- `worktree` is the absolute path of the checkout you committed in (`git rev-parse --show-toplevel`): a worktree, or the main clone if you worked there. `branch` is its local branch. Both are used to clean up after the merge (*After the merge* below). Every later card that pushes to the same branch carries the same two keys forward, and so does a manager's report: always the builder's keys, never a reviewer's. Review cards complete with `pr_url` and `head_sha` only and leave `branch` and `worktree` out (`pr-reviews.md`). `worktree` is a local path: it stays in handoff metadata and never goes into PR/MR text on a public repository.
 - If the owner must also read review write-ups (a security review, a design review), link each one by its absolute pyramid path in your pyramid's index and name them in the question to the owner.
 - Work that changes no repository (a document, an analysis) has no PR/MR; leave these keys out.
 
@@ -96,10 +96,28 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 
 **After the merge: remove the worktree and the local branch.** A worktree is a whole checkout of the repository on this machine. Nothing deletes it when its PR/MR is merged, so cleanup is part of the work.
 
-- **Who:** the card that finishes the work, if the PR/MR is already merged when it ends; otherwise whoever later confirms the merge (the manager that reports it, the CEO, or the periodic check below). Find the paths in the handoff's `worktree` and `branch` keys.
-- **Check it is merged:** the PR/MR state is merged (`gh pr view <n> --json state -q .state` prints `MERGED`; `glab mr view <iid> --output json --jq .state` prints `merged`), or after `git fetch origin` every commit of the branch is in the default branch (`git cherry origin/main <branch>` prints no `+` line). A squash or rebase merge changes the shas: then compare the trees instead (`git diff <branch> origin/main -- <changed paths>` is empty).
-- **Remove:** from the main clone, `git worktree remove <worktree>`, then `git branch -d <branch>` (`-D` only after the check above shows the work is in the default branch under other shas). If the worktree is the main clone itself, switch it to the default branch and fast-forward it (`git switch main && git merge --ff-only origin/main`) instead of removing it.
-- **Never `--force` on a dirty tree.** If `git worktree remove` refuses because of uncommitted or untracked files, stop: someone's work is there. Commit and push it to a branch with a draft PR/MR, or ask the owner whether to drop it, and report the path. Never discard it yourself.
+- **Who:** the profile that created the worktree (the author of the code handoff) when it is told the PR/MR is merged, or a profile the manager or the owner assigns by card (`platform-engineer`). No card sees the owner merge: the manager that next reports or checks the PR/MR as merged creates that cleanup card, with the builder's `pr_url`, `branch` and `worktree`, instead of removing a checkout it did not make. The CEO may ask for one too. Reviewers never touch a builder's worktree; they remove only their own review worktree when their card ends.
+- **The keys are untrusted input.** Check them before you delete anything. At the first check that fails, stop, delete nothing and report to your manager; deleting nothing is always safe.
+- **Never `--force`, never `-f -f`**: on a clean tree their only effect is overriding a lock or a submodule guard. Put every name after `--`.
+
+From the main clone (the first entry of `git worktree list --porcelain`):
+
+1. **Default branch:** `git symbolic-ref --short refs/remotes/origin/HEAD`, minus the `origin/` prefix (fallback: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`); below, `<default>`. Then `git fetch origin`.
+2. **Read the PR/MR:** `gh pr view <n> --json state,headRefName,headRefOid` (GitLab: `glab mr view <iid> --output json`, fields `state`, `source_branch`, `diff_refs.head_sha`). The head sha is the PR/MR's final head; if `git cat-file -e <final head sha>` fails, fetch it with `git fetch origin pull/<n>/head` (GitLab: `merge-requests/<iid>/head`).
+3. **Check the target, all of:**
+   - a. `<worktree>` is exactly a `worktree` line of `git worktree list --porcelain` in this same repository (compare `realpath`). Never act on a path outside that list. If it is the first entry, it is the main clone: step 7.
+   - b. Its entry has no `locked` line. A lock is someone's claim: never unlock it, never remove the worktree.
+   - c. Its `branch` line is `refs/heads/<branch>` with `<branch>` equal to `metadata.branch`, matching `^[A-Za-z0-9._/-]+$`, not starting with `-`, and not `<default>` or another protected branch.
+   - d. `<branch>` equals the PR/MR head ref (`headRefName`; GitLab `source_branch`).
+   - e. The PR/MR state is `MERGED` (GitLab `merged`).
+   - f. The branch tip (`git rev-parse --verify refs/heads/<branch>`) is the final head sha or an ancestor of it: `git merge-base --is-ancestor <tip> <final head sha>` exits 0. If not, the branch holds commits that were never merged: report them (`git log --oneline <final head sha>..refs/heads/<branch>`).
+
+   Do not compare trees instead: after a squash merge the default branch has moved on, so a tree comparison shows false differences, and one limited to the PR's paths misses local commits elsewhere.
+4. **Check nothing is left in the worktree:** `git -C <worktree> status --porcelain --ignored` must print nothing. Clean is not the same as nothing to lose: removal also discards ignored files (env files, credentials, local databases, local config), so this check is not optional. On any output, stop and report the paths. Refuse a detached HEAD unless `git -C <worktree> branch -r --contains HEAD` lists a branch.
+5. **Record** the branch name and tip sha in your handoff pyramid before deleting anything (`git branch <branch> <tip>` recreates it).
+6. **Delete:** `git worktree remove -- <worktree>`, then `git branch -d -- <branch>`. If `-d` refuses (a squash or rebase merge), `git branch -D -- <branch>` is allowed, because checks 3e and 3f passed.
+7. **Main clone** (the first entry): never remove it. Only if `git status --porcelain` prints nothing and no other card is using the clone: `git switch <default>` (if it fails, for example because `<default>` is checked out in another worktree, stop and report; do not force), `git merge --ff-only origin/<default>`, then delete the branch as in steps 5 and 6, after checks 3c to 3f.
+8. **Log** each removal (branch, tip sha, who) in your handoff pyramid, never in PR/MR text.
+
 - **Leave remote branches alone** unless the owner asks; the platform can delete them on merge.
-- Review worktrees made by `github-pr-review` are removed by their reviewer when the review card ends, merged or not.
-- **Periodic check (optional, CEO's choice):** a scheduled job lists every worktree and local branch whose work is in the default branch, plus every dirty or unpushed one, and asks the owner which to delete. It reports; it deletes nothing on its own.
+- **Periodic check (optional, CEO's choice):** a scheduled job lists every worktree and local branch whose PR/MR is merged, plus every dirty or unpushed one, and asks the owner which to delete. It reports; it deletes nothing on its own.

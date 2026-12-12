@@ -32,13 +32,14 @@ kanban_complete(
 
 Keep `metadata` to those flat strings; open questions belong in your pyramid.
 
-When the work is code, put the PR/MR URL first in `summary` and add `pr_url` and `head_sha` to `metadata`:
+When the work is code, put the PR/MR URL first in `summary` and add `pr_url`, `head_sha`, `branch` and `worktree` to `metadata` (`worktree` is the absolute path of the checkout you committed in; `artifacts.md`, "What the handoff carries"). A review card adds `pr_url` and `head_sha` only.
 
 ```
 kanban_complete(
     summary="<PR/MR URL> <the answer in one or two sentences> Pyramid: <abs path>/00-index.md",
     metadata={"status": "done", "pyramid": "<abs path>/00-index.md",
-              "pr_url": "<PR/MR URL>", "head_sha": "<sha pushed>"},
+              "pr_url": "<PR/MR URL>", "head_sha": "<sha pushed>",
+              "branch": "<branch>", "worktree": "<abs path of the checkout>"},
     artifacts=["<abs path>/00-index.md"],
 )
 ```

@@ -31,7 +31,8 @@ If you are the `reviewer`, `security-engineer` or `cto` on a card with a PR, loa
 - End by posting through the skill's helper (a formal review plus the `agent-review/<role>` check). If the head has moved, re-review the new head instead of posting on the old one. Re-running the helper never posts a second review; `--check-only` posts a check that is missing.
 - Your role comes only from your profile's `.env`, never from an environment variable.
 - The review body is public, and so is the check run: the verdict, the sha and the findings in plain words. No local paths, card ids, session ids, user names, client data or secrets in anything posted to GitHub; your pyramid path and card id go only in the Kanban handoff.
-- Complete with `metadata.pr_url` and `metadata.head_sha` (the sha you posted on), and the review and check-run URLs in your pyramid.
+- Complete with `metadata.pr_url` and `metadata.head_sha` (the sha you posted on) only, and the review and check-run URLs in your pyramid. Leave `branch` and `worktree` out: never put your review worktree there, so a manager carries the builder's keys forward, not yours.
+- Remove your own review worktree when your card ends (`git worktree remove -- <review worktree>`, never `--force`). Never remove or change the builder's worktree or branch.
 
 ## Docs-only fast path
 
