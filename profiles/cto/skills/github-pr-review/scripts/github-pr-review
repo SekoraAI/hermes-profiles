@@ -11,6 +11,17 @@ Re-running is safe. If this App already has a review on the sha with the same ve
 the full post does not post a second review: it posts only the check, if that is
 missing. --check-only does only that, and refuses when there is no such review.
 
+Stale reviews. GitHub shows a reviewer's latest state-changing review, and a COMMENT
+review does not clear an earlier CHANGES_REQUESTED one. So with --verdict pass (the full
+post and --check-only), once the review and the check are both in place, the helper lists
+the PR's reviews and dismisses every review by this App's own bot (<app slug>[bot], the
+full login) in state CHANGES_REQUESTED on an older sha, with the message "Superseded by
+the passing review at <first 7 of sha>." It never touches another App's, another bot's
+or a person's review, nor a review in any other state. --verdict changes, --start and
+--docs-only dismiss nothing. Dismissed review ids and URLs go to stderr; when there is
+nothing to dismiss nothing is printed. A re-run dismisses only what is still
+CHANGES_REQUESTED, so it repairs a failed dismissal and is otherwise a no-op.
+
 With --docs-only (roles security and cto only) it posts no review: it requires the PR's
 base to be the repository's default branch, reads the changed files of exactly
 <base sha>...<sha> from GitHub itself, and only when every changed file (added, modified
@@ -53,9 +64,14 @@ Exit codes:
   3 refused: PR not open, head moved, malformed sha; --check-only: no review of this App
     with that verdict on the sha; --docs-only: role reviewer, base not the default branch,
     no changed files, or a changed file outside the docs-only paths
-  4 refused: review-body hygiene (secret markers, local paths, card or session ids, user name)
+  4 refused: review-body hygiene (secret markers, local paths, card or session ids, user name);
+    the same check guards the dismissal message of a pass
   5 GitHub API or network error (with --docs-only: also a changed-file list that cannot
     be read completely and unambiguously)
+  6 the verdict and the check ARE posted (stdout has all three lines), but listing the
+    reviews or dismissing this App's stale CHANGES_REQUESTED review(s) failed; stderr
+    names each failing review id with GitHub's HTTP status and message. Re-run the same
+    command (or --check-only ... --verdict pass) to repair it.
 """
 
 import argparse
@@ -80,7 +96,7 @@ try:
 except ImportError:  # not on POSIX
     pwd = None
 
-EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API = 0, 2, 3, 4, 5
+EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_HYGIENE, EXIT_API, EXIT_DISMISS = 0, 2, 3, 4, 5, 6
 ROLES = ("reviewer", "security", "cto")
 DEFAULT_API = "https://api.github.com"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -96,6 +112,8 @@ REVIEW_PAGES_MAX = 30
 TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
 # The review state GitHub reports for each review event this helper posts.
 EVENT_STATE = {"COMMENT": "COMMENTED", "APPROVE": "APPROVED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}
+# The message on a dismissed stale review of this App (public; checked by hygiene()).
+DISMISS_MESSAGE = "Superseded by the passing review at {short}."
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -536,28 +554,78 @@ def find_open_run(runs):
     return open_runs[-1] if open_runs else None
 
 
-def find_own_review(cfg, token, repo, pr, sha, bot_login):
-    """This App's newest review on sha, or None. Reads every page of the PR's reviews."""
-    step = "listing the reviews"
-    mine = []
+def list_reviews(cfg, token, repo, pr, step="listing the reviews"):
+    """Every review of the PR (all pages): the entries that are objects with an integer id."""
+    reviews = []
     page = 1
     while True:
         query = urllib.parse.urlencode({"per_page": 100, "page": page})
         res = api(cfg, "GET", f"/repos/{repo}/pulls/{pr}/reviews?{query}", token, step)
         if not isinstance(res, list):
             raise Fail(EXIT_API, f"{step} failed: page {page} is not a JSON list")
-        for r in res:
-            if not isinstance(r, dict) or not isinstance(r.get("id"), int):
-                continue
-            login = str((r.get("user") or {}).get("login", ""))
-            if login == bot_login and str(r.get("commit_id", "")).lower() == sha:
-                mine.append(r)
+        reviews.extend(r for r in res if isinstance(r, dict) and isinstance(r.get("id"), int)
+                       and not isinstance(r.get("id"), bool))
         if len(res) < 100:
             break
         page += 1
         if page > REVIEW_PAGES_MAX:
             raise Fail(EXIT_API, f"{step} failed: the list does not end")
+    return reviews
+
+
+def review_login(r):
+    user = r.get("user") if isinstance(r.get("user"), dict) else {}
+    return str(user.get("login", ""))
+
+
+def find_own_review(cfg, token, repo, pr, sha, bot_login):
+    """This App's newest review on sha, or None. Reads every page of the PR's reviews."""
+    mine = [r for r in list_reviews(cfg, token, repo, pr)
+            if review_login(r) == bot_login and str(r.get("commit_id", "")).lower() == sha]
     return max(mine, key=lambda r: r["id"]) if mine else None
+
+
+def stale_own_reviews(reviews, sha, bot_login):
+    """This App's CHANGES_REQUESTED reviews on a sha other than sha, oldest first. The login
+    is compared in full (<slug>[bot]), so another App, another bot or a person never matches."""
+    stale = [r for r in reviews
+             if review_login(r) == bot_login and r.get("state") == "CHANGES_REQUESTED"
+             and str(r.get("commit_id", "")).lower() != sha]
+    return sorted(stale, key=lambda r: r["id"])
+
+
+def dismiss_stale_reviews(cfg, token, a, sha, bot_login, message):
+    """After a passing verdict and its check are in place, dismiss this App's stale
+    CHANGES_REQUESTED reviews. Tries every one, then raises Fail(EXIT_DISMISS) listing all
+    failures; the verdict and the check stand either way. Nothing to dismiss: silent."""
+    flags = " --approve" if a.approve else ""
+    repair = ("the verdict and the check above ARE posted; to repair, re-run the same command or "
+              f"--check-only --repo {a.repo} --pr {a.pr} --sha {sha} --verdict pass{flags} "
+              "(it posts nothing twice and dismisses only what is still CHANGES_REQUESTED)")
+    try:
+        reviews = list_reviews(cfg, token, a.repo, a.pr, "listing the reviews to dismiss")
+    except Fail as e:
+        raise Fail(EXIT_DISMISS, f"{e.message}; no stale review was dismissed; {repair}")
+    failures = []
+    for r in stale_own_reviews(reviews, sha, bot_login):
+        rid = r["id"]
+        step = f"dismissing review {rid}"
+        try:
+            res = api(cfg, "PUT", f"/repos/{a.repo}/pulls/{a.pr}/reviews/{rid}/dismissals", token, step,
+                      {"message": message, "event": "DISMISS"})
+        except Fail as e:
+            failures.append(e.message)
+            continue
+        state = res.get("state") if isinstance(res, dict) else None
+        if state != "DISMISSED":
+            failures.append(f"{step} failed: GitHub answered with state {state!r}, not 'DISMISSED'")
+            continue
+        url = field(res, "html_url") or field(r, "html_url")
+        print(f"{PROG}: dismissed this App's stale CHANGES_REQUESTED review {rid} "
+              f"(on {str(r.get('commit_id', ''))[:7]}): {url}", file=sys.stderr)
+    if failures:
+        raise Fail(EXIT_DISMISS, "dismissing this App's stale CHANGES_REQUESTED review(s) failed: "
+                   + "; ".join(failures) + f"; {repair}")
 
 
 def field(obj, key):
@@ -590,6 +658,11 @@ def run(argv):
     if not (a.start or a.docs_only or a.check_only):
         body = read_body(a.body_file)
         hygiene(body, "the review body")
+    dismiss_message = None
+    if a.verdict == "pass" and not (a.start or a.docs_only):
+        # Checked before any request, like the body: the message is public too.
+        dismiss_message = DISMISS_MESSAGE.format(short=sha[:7])
+        hygiene(dismiss_message, "the dismissal message")
 
     cfg = load_config(a.repo)
     role = cfg["role"]
@@ -609,7 +682,7 @@ def run(argv):
             return post_docs_only(cfg, token, a, sha, role, check_name, pr)
         if a.start:
             return post_start(cfg, token, a, sha, role, check_name)
-        return post_verdict(cfg, token, a, sha, role, check_name, body, bot_login)
+        return post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message)
     finally:
         revoke_token(cfg, token)
 
@@ -636,8 +709,9 @@ def post_start(cfg, token, a, sha, role, check_name):
     return EXIT_OK
 
 
-def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login):
-    """The full post (review, then check), or with --check-only the check alone."""
+def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message):
+    """The full post (review, then check), or with --check-only the check alone; then, for a
+    pass, the dismissal of this App's stale CHANGES_REQUESTED reviews (exit 6 if it fails)."""
     event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
     # Both lookups happen before anything is posted, so a lookup error leaves nothing posted.
     runs = own_runs(cfg, token, a.repo, sha, check_name)
@@ -687,7 +761,11 @@ def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login):
         print(f"{PROG}: the {check_name} check with conclusion {conclusion} is already on {sha}; "
               "nothing new posted", file=sys.stderr)
     print(check_url)
-    print(conclusion)
+    print(conclusion, flush=True)
+    if a.verdict == "pass":
+        # Only now: the review and the check are both in place (a failure above has
+        # already exited 5 without reaching this step).
+        dismiss_stale_reviews(cfg, token, a, sha, bot_login, dismiss_message)
     return EXIT_OK
 
 
