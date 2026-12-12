@@ -238,9 +238,10 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     # Org chart: every profile.yaml `org:` block is valid and the generated files are current.
+    # A missing SOUL.md or AGENTS.md is already reported above, so check_org leaves it out.
     from sync_org import check as check_org
 
-    errors.extend(check_org(root))
+    errors.extend(check_org(root, report_missing_profile_files=False))
 
     # Skill copies: every profiles/*/skills/<entry> is identical to skills/<entry>.
     from sync_skill_copies import check as check_skill_copies

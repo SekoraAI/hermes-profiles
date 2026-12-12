@@ -744,35 +744,68 @@ def set_soul_region(text: str, body: str) -> str:
     return text.rstrip("\n") + f"\n\n{begin}\n\n{body}\n{end}\n"
 
 
-def outputs(org: Org) -> dict[Path, str]:
+def outputs(org: Org) -> tuple[dict[Path, str], list[Path]]:
+    """Return the generated files (path -> expected text) and the input files that are missing.
+
+    A missing input is skipped, not read: a profile's AGENTS.md or SOUL.md (its Org Position
+    cannot be generated), or ORG-CHART.md (its regions and ORG-CHART.yaml cannot be generated).
+    Every other file is still generated, so the caller can report everything at once.
+    """
     root = org.root
     files: dict[Path, str] = {}
+    missing: list[Path] = []
     for p in org.profiles:
         path = root / "profiles" / p / "AGENTS.md"
-        text = path.read_text()
-        text = re.sub(r"\n## Org Position\n.*?(?=\n## |\Z)", "\n", text, flags=re.S).rstrip("\n")
-        files[path] = text + "\n\n" + org.position(p)
+        if path.is_file():
+            text = path.read_text()
+            text = re.sub(r"\n## Org Position\n.*?(?=\n## |\Z)", "\n", text, flags=re.S).rstrip("\n")
+            files[path] = text + "\n\n" + org.position(p)
+        else:
+            missing.append(path)
         soul = root / "profiles" / p / "SOUL.md"
-        files[soul] = set_soul_region(soul.read_text(), org.soul_position(p))
+        if soul.is_file():
+            files[soul] = set_soul_region(soul.read_text(), org.soul_position(p))
+        else:
+            missing.append(soul)
     chart = root / "ORG-CHART.md"
-    text = chart.read_text()
-    text = replace_region(text, "overview", org.overview())
-    text = replace_region(text, "full", org.full_chart())
-    text = replace_region(text, "divisions", org.divisions())
-    text = replace_region(text, "roster", org.roster())
-    files[chart] = text
-    files[root / "ORG-CHART.yaml"] = org.agents_yaml(text)
+    if chart.is_file():
+        text = chart.read_text()
+        text = replace_region(text, "overview", org.overview())
+        text = replace_region(text, "full", org.full_chart())
+        text = replace_region(text, "divisions", org.divisions())
+        text = replace_region(text, "roster", org.roster())
+        files[chart] = text
+        files[root / "ORG-CHART.yaml"] = org.agents_yaml(text)
+    else:
+        missing.append(chart)
     files[root / "scripts" / "org-managers.txt"] = org.managers()
-    return files
+    return files, missing
 
 
-def check(root: Path) -> list[str]:
-    """Return a list of problems; empty when the org data is valid and every generated file is current."""
+def missing_message(root: Path, path: Path) -> str:
+    rel = path.relative_to(root)
+    if path.name == "ORG-CHART.md" and path.parent == root:
+        return f"{rel}: missing; its generated regions and ORG-CHART.yaml cannot be generated or checked"
+    return f"{rel}: missing; its Org Position cannot be generated or checked"
+
+
+def check(root: Path, *, report_missing_profile_files: bool = True) -> list[str]:
+    """Return a list of problems; empty when the org data is valid and every generated file is current.
+
+    A missing input file is one problem line, and every other generated file is still checked.
+    With report_missing_profile_files=False, a missing profiles/<p>/AGENTS.md or SOUL.md is left
+    out, for a caller that reports it itself (validate_profiles.py); a missing ORG-CHART.md is
+    always reported.
+    """
     org = Org(root)
     if org.errors:
         return org.errors
-    return [f"{path.relative_to(root)}: out of date; run `uv run --with pyyaml python scripts/sync_org.py`"
-            for path, text in outputs(org).items() if not path.exists() or path.read_text() != text]
+    files, missing = outputs(org)
+    if not report_missing_profile_files:
+        missing = [path for path in missing if path.parent == root]
+    return [missing_message(root, path) for path in missing] + [
+        f"{path.relative_to(root)}: out of date; run `uv run --with pyyaml python scripts/sync_org.py`"
+        for path, text in files.items() if not path.exists() or path.read_text() != text]
 
 
 def main() -> int:
@@ -791,8 +824,15 @@ def main() -> int:
         for e in org.errors:
             print(f"- {e}", file=sys.stderr)
         return 1
+    files, missing = outputs(org)
+    if missing:
+        # Write nothing: a partial write would leave the chart and the profiles out of step.
+        for path in missing:
+            print(f"- {missing_message(root, path)}", file=sys.stderr)
+        print("org chart not written: restore the missing file(s) and run again", file=sys.stderr)
+        return 1
     changed = 0
-    for path, text in outputs(org).items():
+    for path, text in files.items():
         if not path.exists() or path.read_text() != text:
             path.write_text(text)
             changed += 1

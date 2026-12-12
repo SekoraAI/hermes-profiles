@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for scripts/validate_profiles.py: the unfinished-draft check.
+"""Tests for scripts/validate_profiles.py: the unfinished-draft check, and a missing
+AGENTS.md or SOUL.md reported once while every other check still runs.
 
 Run from the repo root (needs PyYAML, like validate_profiles.py itself):
 
@@ -177,6 +178,68 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Profile validation failed:", result.stderr)
         self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class MissingProfileFileTest(unittest.TestCase):
+    """A missing AGENTS.md or SOUL.md is reported once, and every other check still runs."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="validate-profiles-missing-test-"))
+        (self.root / "skills").mkdir()
+        (self.root / "scripts").mkdir()
+        for name, boss in (("alpha", "principal"), ("beta", "alpha")):
+            d = self.root / "profiles" / name
+            d.mkdir(parents=True)
+            (d / "profile.yaml").write_text(f"name: {name}\ndescription: {name} profile\nskills:\n  required: []\n"
+                                            f"org:\n  division: Executive\n  reports_to: {boss}\n")
+            for doc in ("SOUL.md", "AGENTS.md", "README.md", "CLAUDE.md"):
+                (d / doc).write_text(CLEAN)
+        (self.root / "ORG-CHART.md").write_text("# Org chart\n\n" + "".join(
+            f"<!-- BEGIN GENERATED: {r} -->\n<!-- END GENERATED: {r} -->\n\n"
+            for r in ("overview", "full", "divisions", "roster")))
+        sync = subprocess.run([sys.executable, str(SCRIPTS / "sync_org.py"), str(self.root)],
+                              capture_output=True, text=True, check=False)
+        self.assertEqual(sync.returncode, 0, sync.stderr)
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def validate(self) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
+                              capture_output=True, text=True, check=False)
+
+    def test_synthetic_tree_passes(self):
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_missing_agents_md_reported_once_and_other_checks_still_run(self):
+        (self.root / "profiles/beta/AGENTS.md").unlink()
+        (self.root / "profiles/alpha/SOUL.draft.md").write_text(CLEAN)  # an unrelated error in the same tree
+        result = self.validate()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr.count("missing AGENTS.md"), 1)
+        self.assertEqual(result.stderr.count("profiles/beta/AGENTS.md"), 0)
+        self.assertEqual(result.stderr.splitlines(), [
+            "Profile validation failed:",
+            "- profiles/beta: missing AGENTS.md",
+            f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}",
+        ])
+
+    def test_missing_soul_md_reported_once_and_other_checks_still_run(self):
+        (self.root / "profiles/alpha/SOUL.md").unlink()
+        (self.root / "profiles/beta/README.md").unlink()  # an unrelated error in the same tree
+        result = self.validate()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr.count("missing SOUL.md"), 1)
+        self.assertEqual(result.stderr.count("profiles/alpha/SOUL.md"), 0)
+        self.assertEqual(result.stderr.splitlines(), [
+            "Profile validation failed:",
+            "- profiles/alpha: missing SOUL.md",
+            "- profiles/beta: missing README.md",
+        ])
 
 
 if __name__ == "__main__":

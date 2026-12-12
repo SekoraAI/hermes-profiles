@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for scripts/sync_org.py: `org.assign_only` validation and rendering.
+"""Tests for scripts/sync_org.py: `org.assign_only` validation and rendering, and
+missing input files (AGENTS.md, SOUL.md, ORG-CHART.md).
 
 Run from the repo root (needs PyYAML, like sync_org.py itself):
 
@@ -11,6 +12,7 @@ profiles/ tree is never read or written.
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -95,6 +97,118 @@ class AssignOnlyTest(unittest.TestCase):
             text = org.position(name)
             self.assertIn(sync_org.POSITION_INTRO, text)
             self.assertNotIn(sync_org.POSITION_INTRO_ASSIGN_ONLY, text)
+
+
+SCRIPTS = Path(__file__).resolve().parent
+CHART = "# Org chart\n\n" + "".join(
+    f"<!-- BEGIN GENERATED: {name} -->\n<!-- END GENERATED: {name} -->\n\n"
+    for name in ("overview", "full", "divisions", "roster"))
+MISSING = "missing; its Org Position cannot be generated or checked"
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class MissingInputTest(unittest.TestCase):
+    """A missing AGENTS.md, SOUL.md or ORG-CHART.md is one error, not a traceback."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="sync-org-missing-test-"))
+        for name, block in BASE_ORG.items():
+            d = self.root / "profiles" / name
+            d.mkdir(parents=True)
+            (d / "profile.yaml").write_text(
+                f"name: {name}\ndescription: {name} profile\norg:\n{block.replace('{assign_only}', '')}")
+            (d / "AGENTS.md").write_text(f"# {name}\n\nAgent rules.\n")
+            (d / "SOUL.md").write_text(f"# {name}\n\nSoul.\n")
+        (self.root / "ORG-CHART.md").write_text(CHART)
+        (self.root / "scripts").mkdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def stale(self, rel: str) -> str:
+        return f"{rel}: out of date; run `uv run --with pyyaml python scripts/sync_org.py`"
+
+    def snapshot(self) -> dict[str, bytes]:
+        return {str(p.relative_to(self.root)): p.read_bytes() for p in sorted(self.root.rglob("*")) if p.is_file()}
+
+    def run_cli(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPTS / "sync_org.py"), *args, str(self.root)],
+                              capture_output=True, text=True, check=False)
+
+    def test_complete_tree_reports_only_stale_files(self):
+        self.assertEqual(sync_org.check(self.root), [self.stale(rel) for rel in (
+            "profiles/ceo/AGENTS.md", "profiles/ceo/SOUL.md", "profiles/cfo/AGENTS.md", "profiles/cfo/SOUL.md",
+            "profiles/chro/AGENTS.md", "profiles/chro/SOUL.md", "profiles/talent-scout/AGENTS.md",
+            "profiles/talent-scout/SOUL.md", "ORG-CHART.md", "ORG-CHART.yaml", "scripts/org-managers.txt")])
+
+    def test_missing_agents_md_is_one_error_and_other_files_are_checked(self):
+        (self.root / "profiles/cfo/AGENTS.md").unlink()
+        self.assertEqual(sync_org.check(self.root), [f"profiles/cfo/AGENTS.md: {MISSING}"] + [
+            self.stale(rel) for rel in (
+                "profiles/ceo/AGENTS.md", "profiles/ceo/SOUL.md", "profiles/cfo/SOUL.md",
+                "profiles/chro/AGENTS.md", "profiles/chro/SOUL.md", "profiles/talent-scout/AGENTS.md",
+                "profiles/talent-scout/SOUL.md", "ORG-CHART.md", "ORG-CHART.yaml", "scripts/org-managers.txt")])
+
+    def test_missing_soul_md_is_one_error_and_other_files_are_checked(self):
+        (self.root / "profiles/chro/SOUL.md").unlink()
+        self.assertEqual(sync_org.check(self.root), [f"profiles/chro/SOUL.md: {MISSING}"] + [
+            self.stale(rel) for rel in (
+                "profiles/ceo/AGENTS.md", "profiles/ceo/SOUL.md", "profiles/cfo/AGENTS.md", "profiles/cfo/SOUL.md",
+                "profiles/chro/AGENTS.md", "profiles/talent-scout/AGENTS.md",
+                "profiles/talent-scout/SOUL.md", "ORG-CHART.md", "ORG-CHART.yaml", "scripts/org-managers.txt")])
+
+    def test_missing_org_chart_md_is_one_error_and_other_files_are_checked(self):
+        (self.root / "ORG-CHART.md").unlink()
+        self.assertEqual(sync_org.check(self.root), [
+            "ORG-CHART.md: missing; its generated regions and ORG-CHART.yaml cannot be generated or checked"] + [
+            self.stale(rel) for rel in (
+                "profiles/ceo/AGENTS.md", "profiles/ceo/SOUL.md", "profiles/cfo/AGENTS.md", "profiles/cfo/SOUL.md",
+                "profiles/chro/AGENTS.md", "profiles/chro/SOUL.md", "profiles/talent-scout/AGENTS.md",
+                "profiles/talent-scout/SOUL.md", "scripts/org-managers.txt")])
+
+    def test_one_line_per_missing_file(self):
+        (self.root / "profiles/cfo/AGENTS.md").unlink()
+        (self.root / "profiles/cfo/SOUL.md").unlink()
+        problems = sync_org.check(self.root)
+        self.assertEqual(problems[:2], [f"profiles/cfo/AGENTS.md: {MISSING}", f"profiles/cfo/SOUL.md: {MISSING}"])
+        self.assertFalse(any(p.startswith("profiles/cfo/") for p in problems[2:]))
+
+    def test_report_missing_profile_files_false_leaves_profile_files_to_the_validator(self):
+        (self.root / "profiles/cfo/AGENTS.md").unlink()
+        (self.root / "profiles/chro/SOUL.md").unlink()
+        problems = sync_org.check(self.root, report_missing_profile_files=False)
+        self.assertFalse(any("cfo/AGENTS.md" in p or "chro/SOUL.md" in p for p in problems))
+        self.assertIn(self.stale("ORG-CHART.md"), problems)
+        # The validator has no check of its own for ORG-CHART.md, so that line stays.
+        (self.root / "ORG-CHART.md").unlink()
+        self.assertIn("ORG-CHART.md: missing; its generated regions and ORG-CHART.yaml cannot be generated or checked",
+                      sync_org.check(self.root, report_missing_profile_files=False))
+
+    def test_cli_check_exits_1_and_prints_the_error_without_traceback(self):
+        (self.root / "profiles/cfo/AGENTS.md").unlink()
+        result = self.run_cli("--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"- profiles/cfo/AGENTS.md: {MISSING}\n", result.stderr)
+        self.assertIn(f"- {self.stale('ORG-CHART.md')}\n", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_write_mode_exits_1_and_writes_nothing(self):
+        for missing in ("profiles/cfo/AGENTS.md", "profiles/chro/SOUL.md", "ORG-CHART.md"):
+            with self.subTest(missing=missing):
+                (self.root / missing).unlink()
+                before = self.snapshot()
+                result = self.run_cli()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"- {missing}: missing;", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotIn("updated ", result.stdout)
+                self.assertEqual(self.snapshot(), before)
+                (self.root / missing).write_text(CHART if missing == "ORG-CHART.md" else "# restored\n")
+
+    def test_write_mode_still_writes_a_complete_tree(self):
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sync_org.check(self.root), [])
 
 
 if __name__ == "__main__":
