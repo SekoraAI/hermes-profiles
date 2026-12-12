@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Tests for scripts/validate_profiles.py: the unfinished-draft check.
+"""Tests for scripts/validate_profiles.py: the unfinished-draft check and the `install` key
+(its value, misspellings, an `install` key below the top level, and a `hooks/` folder
+without top-level `install: manual`).
 
 Run from the repo root (needs PyYAML, like validate_profiles.py itself):
 
@@ -230,6 +232,102 @@ class InstallKeyTest(unittest.TestCase):
             self.assertIn(f"- {self.REL}: install: must be `manual` or left out (found 'manaul')", result.stderr)
         finally:
             shutil.rmtree(root, ignore_errors=True)
+
+    # ------------------------------------------------------------ install key below the top level
+
+    def test_nested_install_key_fails(self):
+        cases = (
+            ("skills:\n  install: manual\n  required: []\n", "skills.install"),
+            ("org:\n  division: x\n  install: manual\n", "org.install"),
+            ("org:\n  meta:\n    Install: manual\n", "org.meta.Install"),
+            ("extra:\n  - install: manual\n", "extra[0].install"),
+            ("extra:\n  installs: manual\n", "extra.installs"),
+        )
+        for text, where in cases:
+            with self.subTest(text=text):
+                root = Path(tempfile.mkdtemp(prefix="validate-install-nested-"))
+                try:
+                    path = root / "profile.yaml"
+                    path.write_text("description: x\n" + text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertIn(f"{self.REL}: `{where}`: an install key is read only at the top level; "
+                                  "write `install: manual` with no indentation",
+                                  validate_profiles.check_install_key(data, self.REL))
+                finally:
+                    shutil.rmtree(root, ignore_errors=True)
+
+    def test_nested_lookalike_values_pass(self):
+        # Words that only contain "install" as a value, or a key that does not start with it, are fine.
+        data = {"description": "install: manual is set by hand", "org": {"tagline": "install guide"},
+                "skills": {"required": ["installer"]}, "notes": {"reinstall": "x"}}
+        self.assertEqual(validate_profiles.check_install_key(data, self.REL), [])
+
+    def test_indented_install_line_fails(self):
+        cases = (
+            "description: >-\n  Some text.\n  install: manual\nskills:\n  required: []\n",
+            "description: x\nskills:\n  required: []\n  install: manual\n",
+            "description: x\nextra:\n  - install: manual\n",
+            "description: x\nextra:\n\t'install': manual\n",
+        )
+        for text in cases:
+            with self.subTest(text=text):
+                errors = validate_profiles.check_install_lines(text, self.REL)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("indented `install` line", errors[0])
+
+    def test_top_level_install_line_passes_the_line_check(self):
+        text = "description: >-\n  Installed by hand.\ninstall: manual\nskills:\n  required: []\n"
+        self.assertEqual(validate_profiles.check_install_lines(text, self.REL), [])
+
+    # ------------------------------------------------------------ hooks/ needs install: manual
+
+    def test_hooks_folder_needs_install_manual(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-hooks-"))
+        try:
+            profile = root / "alpha"
+            (profile / "hooks").mkdir(parents=True)
+            for data in ({}, {"install": "Manual"}, {"skills": {"install": "manual"}}):
+                with self.subTest(data=data):
+                    self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, self.REL),
+                                     [f"{self.REL}: the profile has a hooks/ folder, so it needs top-level "
+                                      "`install: manual` (hooks are wired and approved by hand; its README says how)"])
+            self.assertEqual(validate_profiles.check_hooks_need_manual(profile, {"install": "manual"}, self.REL), [])
+            (profile / "hooks").rmdir()
+            self.assertEqual(validate_profiles.check_hooks_need_manual(profile, {}, self.REL), [])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_cli_reports_hooks_without_manual_and_an_indented_key(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-cli-hooks-"))
+        try:
+            d = root / "profiles" / "alpha"
+            (d / "hooks").mkdir(parents=True)
+            (d / "hooks" / "guard.py").write_text("#!/usr/bin/env python3\n")
+            (d / "profile.yaml").write_text("description: x\nskills:\n  install: manual\n  required: []\n")
+            (root / "skills").mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(root)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"- {self.REL}: the profile has a hooks/ folder, so it needs top-level `install: manual`",
+                          result.stderr)
+            self.assertIn(f"- {self.REL}: `skills.install`: an install key is read only at the top level",
+                          result.stderr)
+            self.assertIn(f"- {self.REL}:3: indented `install` line", result.stderr)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_real_email_assistant_profile_passes_the_install_checks(self):
+        repo = SCRIPTS.parent
+        profile = repo / "profiles" / "email-assistant"
+        path = profile / "profile.yaml"
+        rel = "profiles/email-assistant/profile.yaml"
+        data = validate_profiles.load_yaml(path)
+        self.assertTrue((profile / "hooks").is_dir())
+        self.assertEqual(validate_profiles.check_install_key(data, rel), [])
+        self.assertEqual(validate_profiles.check_install_lines(path.read_text(), rel), [])
+        self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, rel), [])
 
 
 if __name__ == "__main__":

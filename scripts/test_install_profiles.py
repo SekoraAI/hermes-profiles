@@ -5,7 +5,8 @@ Runs the real script with `sh` against a throwaway repo and a stub `hermes` comm
 (HERMES_BIN), so no Hermes instance is touched. Covers the forms of the key the script
 must accept (quotes, comments, CRLF), the forms it must refuse (it fails closed: exit 2,
 nothing changed), the "manual: not managed" lines of list/install/update/org-setup/check,
-and the read-only comparison of a hand-installed SOUL.md's Org Position region.
+and the read-only comparison of a hand-installed SOUL.md with the repo's, outside the body of
+its "Voice rules" section.
 
 Run from the repo root (standard library only):
 
@@ -27,6 +28,13 @@ SH = os.environ.get("INSTALL_TEST_SH", "sh")
 
 REGION = ("<!-- BEGIN GENERATED: org-position -->\n\n## Org Position\n\n- **Reports to:** `alpha`\n\n"
           "<!-- END GENERATED: org-position -->\n")
+VOICE_PLACEHOLDER = "The owner adds the principal's voice rules here, in the installed copy.\n"
+# The repo's SOUL.md of the hand-installed test profile; check compares all of it except the
+# body of the "Voice rules" section.
+MAIL_SOUL = ("# Mail\n\n## Hard rules\n\n1. Never send.\n2. Drafts only.\n\n## How I write\n\n- Plain words.\n\n"
+             "### Voice rules\n\n" + VOICE_PLACEHOLDER + "\n## The guardrail behind these rules\n\nOne layer of several.\n\n"
+             + REGION)
+VOICE_FILLED = "- Name: Example Principal\n- Sign-off: Best\n- Avoid: synergy\n"
 
 # A stub `hermes`: profiles are directories under $STUB_HOME; `config get KEY` prints the file
 # $STUB_HOME/<profile>/<KEY> when it exists; every other call is logged and succeeds.
@@ -62,7 +70,7 @@ class InstallManualTest(unittest.TestCase):
             (d / "plugin.yaml").write_text(f"name: {plugin}\n")
             (d / "__init__.py").write_text("")
         self.profile("alpha", "")
-        self.profile("mail", "install: manual\n", soul="# Mail\n\nRules.\n\n" + REGION)
+        self.profile("mail", "install: manual\n", soul=MAIL_SOUL)
         # The default profile, with the org settings check_org reads and the dispatcher plugin.
         self.install("default")
         for key, value in (("kanban.auto_decompose", "false"), ("kanban.default_assignee", "ceo"),
@@ -206,37 +214,61 @@ class InstallManualTest(unittest.TestCase):
         self.assertNotIn("mail/plugins", r.stdout)
         self.assertFalse((self.home / "mail" / "org-workdir").exists())
 
-    # ------------------------------------------------------------ check: read-only Org Position compare
+    # ------------------------------------------------------------ check: read-only compare outside Voice rules
 
-    def test_check_matching_region(self):
-        self.install("mail", soul="# Mail, edited on the instance\n\n" + REGION)
-        r = self.run_script("check", "--only", "mail")
-        self.assertIn("manual: not managed  mail (installed by hand; checking its SOUL.md Org Position only)", r.stdout)
-        self.assertIn("SOUL.md Org Position matches the repo: mail", r.stdout)
-        self.assertEqual(r.returncode, 0, r.stdout)
+    def assertCheckDiffers(self, r: subprocess.CompletedProcess) -> None:
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("SOUL.md differs from the repo outside the Voice rules section, or is missing: mail", r.stdout)
         self.assertEqual(self.write_calls(), [])
 
-    def test_check_stale_region_is_a_problem(self):
-        self.install("mail", soul="# Mail\n\n" + REGION.replace("`alpha`", "`someone-else`"))
+    def test_check_matching_soul_with_voice_rules_filled_in(self):
+        for installed in (MAIL_SOUL, MAIL_SOUL.replace(VOICE_PLACEHOLDER, VOICE_FILLED),
+                          MAIL_SOUL.replace(VOICE_PLACEHOLDER, VOICE_FILLED + "\n#### Words to avoid\n\n- leverage\n")):
+            with self.subTest(installed=installed):
+                self.install("mail", soul=installed)
+                r = self.run_script("check", "--only", "mail")
+                self.assertIn("manual: not managed  mail (installed by hand; checking its SOUL.md outside the "
+                              "Voice rules section)", r.stdout)
+                self.assertIn("SOUL.md matches the repo outside the Voice rules section: mail", r.stdout)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertEqual(self.write_calls(), [])
+
+    def test_check_out_of_date_hard_rules_is_a_problem(self):
+        self.install("mail", soul=MAIL_SOUL.replace("2. Drafts only.\n", "").replace(VOICE_PLACEHOLDER, VOICE_FILLED))
         r = self.run_script("check", "--only", "mail")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("SOUL.md Org Position differs or is missing: mail", r.stdout)
+        self.assertCheckDiffers(r)
         self.assertIn("check finished: 0 profiles checked, 1 problems", r.stdout)
 
-    def test_check_missing_region_or_soul_is_a_problem(self):
-        for soul in ("# Mail without a region\n", None):
-            with self.subTest(soul=soul):
-                d = self.install("mail")
-                if soul is None:
-                    (d / "SOUL.md").unlink(missing_ok=True)
-                else:
-                    (d / "SOUL.md").write_text(soul)
-                r = self.run_script("check", "--only", "mail")
-                self.assertEqual(r.returncode, 1)
-                self.assertIn("SOUL.md Org Position differs or is missing: mail", r.stdout)
+    def test_check_other_differences_outside_voice_rules_are_problems(self):
+        cases = {
+            "title": MAIL_SOUL.replace("# Mail\n", "# Mail, edited on the instance\n"),
+            "after the voice rules": MAIL_SOUL.replace("One layer of several.", "The only layer."),
+            "voice rules heading removed": MAIL_SOUL.replace("### Voice rules\n\n", ""),
+            "voice rules heading renamed": MAIL_SOUL.replace("### Voice rules", "### Voice"),
+            "a level-3 heading added inside": MAIL_SOUL.replace(VOICE_PLACEHOLDER, "### Sign-off\n\nBest\n"),
+            "org position stale": MAIL_SOUL.replace("`alpha`", "`someone-else`"),
+            "org position missing": MAIL_SOUL.replace(REGION, ""),
+            "trailing text": MAIL_SOUL + "\nExtra rule.\n",
+        }
+        for label, installed in cases.items():
+            with self.subTest(label):
+                self.install("mail", soul=installed)
+                self.assertCheckDiffers(self.run_script("check", "--only", "mail"))
+
+    def test_check_missing_soul_is_a_problem(self):
+        d = self.install("mail")
+        (d / "SOUL.md").unlink(missing_ok=True)
+        self.assertCheckDiffers(self.run_script("check", "--only", "mail"))
+
+    def test_check_repo_soul_without_region_is_a_problem(self):
+        self.install("mail", soul=MAIL_SOUL)
+        (self.repo / "profiles" / "mail" / "SOUL.md").write_text(MAIL_SOUL.replace(REGION, ""))
+        r = self.run_script("check", "--only", "mail")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("the repo's SOUL.md for mail has no generated org-position region", r.stdout)
 
     def test_check_with_only_drafts_in_the_repo(self):
-        self.install("mail", soul="# Mail\n\n" + REGION)
+        self.install("mail", soul=MAIL_SOUL)
         (self.repo / "profiles" / "mail" / "SOUL.md").unlink()
         r = self.run_script("check", "--only", "mail")
         self.assertEqual(r.returncode, 1)

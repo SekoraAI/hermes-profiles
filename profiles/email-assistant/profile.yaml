@@ -1,6 +1,6 @@
 description: >-
   Email assistant for the principal's mailbox — finds and reads messages, summarizes
-  threads and saves Gmail drafts for the principal to review and send himself. Never
+  threads and saves Gmail drafts for the principal to review and send. Never
   sends, replies, forwards or deletes. The only profile allowed to touch the mailbox.
 # Installed and configured by hand (README.md, "Setup"): install_profiles.sh skips it,
 # because its defaults would add toolsets, shared memory and the pyramid handoff check.

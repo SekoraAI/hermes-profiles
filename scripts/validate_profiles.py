@@ -10,7 +10,9 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
-- the top-level `install` key: only `manual` or absent, and no misspelling of it
+- the top-level `install` key: only `manual` or absent, and no misspelling of it; no `install`
+  key below the top level or on an indented line; a profile with a `hooks/` folder must have
+  top-level `install: manual`
 - unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
   lines in a profile's SOUL.md or AGENTS.md
 """
@@ -154,7 +156,49 @@ def check_install_key(data: dict[str, Any], rel: str) -> list[str]:
     for key in data:
         if key != "install" and isinstance(key, str) and INSTALL_LOOKALIKE.match(key):
             errors.append(f"{rel}: `{key}`: unknown key; did you mean `install: manual`?")
+    errors.extend(check_nested_install(data, rel))
     return errors
+
+
+# An `install` key anywhere but the top level is read by the installer as "no key", so the profile
+# would be installed with every default. It is refused at any depth, in the parsed YAML and in
+# the raw text (an indented `install:` line inside a block scalar is text to YAML but must still
+# not look like the key).
+NESTED_INSTALL_KEY = re.compile(r"^\W*install\w*$", re.IGNORECASE)
+INDENTED_INSTALL_LINE = re.compile(r"^[ \t]+(?:-[ \t]+)?[\"']?install\w*[\"']?[ \t]*:", re.IGNORECASE)
+
+
+def check_nested_install(data: Any, rel: str, where: str = "") -> list[str]:
+    """Errors for an `install` key below the top level of a parsed profile.yaml."""
+    errors: list[str] = []
+    if isinstance(data, dict):
+        for key, value in data.items():
+            path = f"{where}.{key}" if where else str(key)
+            if where and isinstance(key, str) and NESTED_INSTALL_KEY.match(key):
+                errors.append(f"{rel}: `{path}`: an install key is read only at the top level; "
+                              "write `install: manual` with no indentation")
+            errors.extend(check_nested_install(value, rel, path))
+    elif isinstance(data, list):
+        for index, item in enumerate(data):
+            errors.extend(check_nested_install(item, rel, f"{where}[{index}]" if where else f"[{index}]"))
+    return errors
+
+
+def check_install_lines(text: str, rel: str) -> list[str]:
+    """Errors for indented `install:` lines in the raw text of a profile.yaml."""
+    return [
+        f"{rel}:{number}: indented `install` line; the key is read only at the top level, with no indentation"
+        for number, line in enumerate(text.splitlines(), start=1)
+        if INDENTED_INSTALL_LINE.match(line)
+    ]
+
+
+def check_hooks_need_manual(profile_dir: Path, data: dict[str, Any], rel: str) -> list[str]:
+    """A profile that ships shell hooks must be set up by hand: top-level `install: manual`."""
+    if (profile_dir / "hooks").exists() and data.get("install") != "manual":
+        return [f"{rel}: the profile has a hooks/ folder, so it needs top-level `install: manual` "
+                "(hooks are wired and approved by hand; its README says how)"]
+    return []
 
 
 def check_unfinished_drafts(root: Path) -> list[str]:
@@ -242,6 +286,9 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         errors.extend(check_install_key(data, str(profile_yaml_path.relative_to(root))))
+        errors.extend(check_install_lines(profile_yaml_path.read_text(errors="replace"),
+                                          str(profile_yaml_path.relative_to(root))))
+        errors.extend(check_hooks_need_manual(profile_dir, data, str(profile_yaml_path.relative_to(root))))
 
         missing_from_repo = sorted(declared - shared_skills)
         if missing_from_repo:

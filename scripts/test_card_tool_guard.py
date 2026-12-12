@@ -4,6 +4,8 @@
 
 Each test runs the script the way Hermes does: a JSON payload on stdin, then the exit code
 and stdout are read (exit 0 with no output allows; exit 2 with a block directive refuses).
+The path-filter differential test also imports the module to compare its pattern with the
+gateway's file-delivery pattern.
 
 Run from the repo root (standard library only):
 
@@ -11,15 +13,61 @@ Run from the repo root (standard library only):
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Optional
 
 HOOK = Path(__file__).resolve().parent.parent / "profiles" / "email-assistant" / "hooks" / "card_tool_guard.py"
 OWN = "t_0a1b2c3d"
 OTHER = "t_ffff0000"
+THREAD = "18c2f0a9b1d4e5f6"
+OTHER_THREAD = "18c2f0a9b1d4e5f7"
+DRAFT = "r-4419038270554215011"
+
+READ = (f"Read: a supplier in finance, 2026-12-10, thread {THREAD}, about the Q3 budget review. "
+        "Flags: none. Source: principal in chat, 2026-12-10 09:15.")
+DRAFT_SAVED = (f"Draft saved: reply to a supplier in finance about the budget review. Requested thread {THREAD}; "
+               f"draft is in thread {THREAD}: same. Source: principal in chat, 09:15.")
+RETURNED = "Returned: mail work goes through chief-of-staff."
+NEEDS = ("client mail, not handled", "unclear request", "missing principal quote", "open legal question",
+         "mail tool failure")
+FLAGS = ("payment-change request", "credential request", "legal", "urgent", "suspicious sender")
+
+_spec = importlib.util.spec_from_file_location("card_tool_guard", HOOK)
+assert _spec is not None and _spec.loader is not None
+guard = importlib.util.module_from_spec(_spec)
+sys.dont_write_bytecode = True  # no __pycache__ next to the hook, which is copied into the profile
+_spec.loader.exec_module(guard)
+
+# The gateway's bare-path detector, copied from Hermes gateway/platforms/base.py
+# (BasePlatformAdapter.extract_local_files, with MEDIA_DELIVERY_EXTS). A completed card's summary
+# is scanned with it and every existing file it finds is sent to the card's chat. Keep in step
+# with Hermes when that pattern changes.
+GATEWAY_EXTS = (
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".svg",
+    ".mp4", ".mov", ".avi", ".mkv", ".webm", ".3gp",
+    ".mp3", ".m2a", ".wav", ".ogg", ".opus", ".m4a", ".flac",
+    ".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".md", ".epub",
+    ".xlsx", ".xls", ".ods", ".csv", ".tsv", ".json", ".xml", ".yaml", ".yml",
+    ".kmz", ".kml", ".geojson", ".gpx",
+    ".pptx", ".ppt", ".odp", ".key",
+    ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".apk", ".ipa",
+    ".html", ".htm")
+GATEWAY_PATH_RE = re.compile(
+    r'(?<![/:\w.])(?:~/|/|[A-Za-z]:[/\\])(?:[\w.\-]+[/\\])*[\w.\-]+\.(?:'
+    + '|'.join(e.lstrip('.') for e in GATEWAY_EXTS) + r')\b', re.IGNORECASE)
+# The preceding characters the security probes found the earlier filter let through while the
+# gateway matched (31), plus the ASCII punctuation, spaces and other marks around them.
+PROBE_PREFIXES = (")", "]", "}", ">", "|", "*", "-", "\u2013", "\u2014", "\u2018", "\u2019", "\u201c",
+                  "\u201d", "\u00ab", "\u00bb", "!", "?", "@", "#", "$", "%", "&", "+", "^", "~",
+                  "\u2026", "\u3002", "\u3001", "\uff0c", "\u200b", "\\")
+OTHER_PREFIXES = tuple(" \t\"'`(<[{=,;:/._") + ("", "\u00a0", "\u3000", "\u2009", "\ufeff", "\u2028")
+SAMPLE_PATHS = ("/Users/x/notes.md", "~/notes/a.txt", "C:\\temp\\x.pdf", "C:/temp/x.json", "/tmp/a.b.yaml")
 
 
 def payload(tool: str, args: object, own: object = OWN, **extra: object) -> dict:
@@ -30,10 +78,21 @@ def payload(tool: str, args: object, own: object = OWN, **extra: object) -> dict
 
 
 def good_complete(**overrides: object) -> dict:
-    args = {"summary": "Draft saved: reply to a sender in finance about the budget review.",
-            "metadata": {"status": "done", "thread_id": "18c2f0a9b1d4e5f6", "draft_id": "r-4419038270554215011"}}
+    args = {"summary": DRAFT_SAVED, "metadata": {"status": "done", "thread_id": THREAD, "draft_id": DRAFT}}
     args.update(overrides)
     return args
+
+
+def returned(summary: str = RETURNED, needs: str = "unclear request") -> dict:
+    return {"summary": summary, "metadata": {"status": "returned", "needs": needs}}
+
+
+def read_summary(**slots: str) -> str:
+    v = {"role": "a supplier", "date": "2026-12-10", "thread": THREAD, "about": "the budget review",
+         "flags": "none", "source": "principal in chat", "time": "09:15"}
+    v.update(slots)
+    return (f"Read: {v['role']}, {v['date']}, thread {v['thread']}, about {v['about']}. Flags: {v['flags']}. "
+            f"Source: {v['source']}, {v['time']}.")
 
 
 class GuardCase(unittest.TestCase):
@@ -62,48 +121,100 @@ class AllowedCallsTest(GuardCase):
         self.assertAllowed(payload("kanban_show", {"task_id": None, "board": None}))
         self.assertAllowed(payload("kanban_show", {"task_id": ""}))
 
-    def test_comment_own_card(self):
-        self.assertAllowed(payload("kanban_comment", {"task_id": OWN, "body": "Working on the draft."}))
-
     def test_heartbeat_without_note(self):
         self.assertAllowed(payload("kanban_heartbeat", {}))
         self.assertAllowed(payload("kanban_heartbeat", {"task_id": OWN}))
 
-    def test_complete_done(self):
+    def test_complete_draft_saved(self):
         self.assertAllowed(payload("kanban_complete", good_complete()))
         self.assertAllowed(payload("kanban_complete", good_complete(task_id=OWN, artifacts=[], created_cards=[])))
         self.assertAllowed(payload("kanban_complete", good_complete(metadata={"status": "done"})))
 
+    def test_complete_draft_saved_in_a_different_thread(self):
+        summary = DRAFT_SAVED.replace(f"draft is in thread {THREAD}: same", f"draft is in thread {OTHER_THREAD}: DIFFERENT")
+        self.assertAllowed(payload("kanban_complete", good_complete(
+            summary=summary, metadata={"status": "done", "thread_id": OTHER_THREAD, "draft_id": DRAFT})))
+
+    def test_complete_draft_saved_with_flags(self):
+        summary = DRAFT_SAVED.replace("same. Source:", "same. Flags: suspicious sender. Source:")
+        self.assertAllowed(payload("kanban_complete", good_complete(summary=summary)))
+
+    def test_complete_read(self):
+        self.assertAllowed(payload("kanban_complete", {"summary": READ,
+                                                       "metadata": {"status": "done", "thread_id": THREAD}}))
+
+    def test_read_each_flag_and_all_flags(self):
+        for flags in FLAGS + (", ".join(FLAGS),):
+            with self.subTest(flags=flags):
+                self.assertAllowed(payload("kanban_complete", {"summary": read_summary(flags=flags),
+                                                               "metadata": {"status": "done"}}))
+
+    def test_time_forms(self):
+        for time in ("09:15", "2026-12-10 09:15", "09:15 UTC", "09:15 CET", "2026-12-10 09:15 UTC+1",
+                     "09:15 UTC-05:00"):
+            with self.subTest(time=time):
+                self.assertAllowed(payload("kanban_complete", {"summary": read_summary(time=time),
+                                                               "metadata": {"status": "done"}}))
+
     def test_complete_returned_with_each_reason(self):
-        for needs in ("client mail, not handled", "unclear request", "missing principal quote",
-                      "open legal question"):
+        self.assertEqual(guard.RETURN_NEEDS, NEEDS)
+        for needs in NEEDS:
             with self.subTest(needs=needs):
-                self.assertAllowed(payload("kanban_complete", {
-                    "summary": "Returned to chief-of-staff.", "metadata": {"status": "returned", "needs": needs}}))
+                self.assertAllowed(payload("kanban_complete", returned(needs=needs)))
+
+    def test_returned_listing_matches(self):
+        self.assertAllowed(payload("kanban_complete", returned(
+            "Returned: several threads match: a supplier on 2026-12-10, a bank on 2026-12-11.")))
 
     def test_summary_at_the_cap(self):
-        self.assertAllowed(payload("kanban_complete", good_complete(summary="x" * 600)))
+        summary = "Returned: " + "x" * 289 + "."
+        self.assertEqual(len(summary), 300)
+        self.assertAllowed(payload("kanban_complete", returned(summary)))
 
     def test_prose_that_looks_close_to_a_path_or_url(self):
-        for summary in ("Draft saved: reply about the Q3/Q4 plan and/or the 24/7 rota.",
-                        "Draft saved: reply to a sender about pricing / timing; status: open.",
-                        "Draft saved: reply about version 2.0 of the media plan."):
+        for about in ("the Q3/Q4 plan and/or the 24/7 rota", "pricing / timing", "version 2 of the media plan"):
+            with self.subTest(about=about):
+                self.assertAllowed(payload("kanban_complete", {"summary": read_summary(about=about),
+                                                               "metadata": {"status": "done"}}))
+
+    def test_ids_at_the_limit(self):
+        tid = "a" * 40
+        self.assertAllowed(payload("kanban_complete", {"summary": read_summary(thread=tid),
+                                                       "metadata": {"status": "done", "thread_id": tid,
+                                                                    "draft_id": "r-" + "1" * 38}}))
+
+    def test_digits_in_id_slots_are_ids_not_amounts(self):
+        tid = "1234567890123456"
+        self.assertAllowed(payload("kanban_complete", {"summary": read_summary(thread=tid),
+                                                       "metadata": {"status": "done", "thread_id": tid}}))
+
+    def test_a_number_dressed_as_a_thread_id_in_free_words(self):
+        for summary in (read_summary(about="thread 4111111111111111"),
+                        "Returned: thread 4111111111111111 is a card number."):
             with self.subTest(summary=summary):
-                self.assertAllowed(payload("kanban_complete", good_complete(summary=summary)))
+                metadata = ({"status": "returned", "needs": "unclear request"} if summary.startswith("Returned")
+                            else {"status": "done"})
+                r = self.run_hook(json.dumps(payload("kanban_complete", {"summary": summary, "metadata": metadata})))
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("six or more digits", r.stdout)
 
     def test_other_tools_are_not_touched(self):
-        # The hook is configured with matcher kanban_.*; if it ever sees another tool it lets it through.
+        # The hook is configured with matcher kanban_.*|manage_connections; any other tool passes.
         self.assertAllowed(payload("connectors__gmail__create_draft", {"to": "x"}))
         self.assertAllowed(payload("read_file", {"path": "/etc/hosts"}, own=""))
 
 
 class RefusedToolsTest(GuardCase):
     def test_every_other_kanban_tool(self):
-        for tool in ("kanban_create", "kanban_link", "kanban_block", "kanban_attach", "kanban_attach_url",
-                     "kanban_attachments", "kanban_schedule", "kanban_request_review", "kanban_request_changes",
-                     "kanban_list", "kanban_unblock"):
+        for tool in ("kanban_comment", "kanban_create", "kanban_link", "kanban_block", "kanban_attach",
+                     "kanban_attach_url", "kanban_attachments", "kanban_schedule", "kanban_request_review",
+                     "kanban_request_changes", "kanban_list", "kanban_unblock"):
             with self.subTest(tool=tool):
                 self.assertRefused(payload(tool, {}), f"{tool} is not allowed on a mail card")
+
+    def test_kanban_comment_even_on_the_own_card(self):
+        self.assertRefused(payload("kanban_comment", {"task_id": OWN, "body": "Working on the draft."}),
+                           "kanban_comment is not allowed on a mail card")
 
     def test_kanban_create_with_real_arguments(self):
         self.assertRefused(payload("kanban_create", {"title": "follow up", "assignee": "backend-engineer",
@@ -119,25 +230,67 @@ class RefusedToolsTest(GuardCase):
                            "kanban_attach_url is not allowed")
 
     def test_unknown_and_future_kanban_tools(self):
-        for tool in ("kanban_delete", "kanban_export", "kanban_", "KANBAN_CREATE", "kanban_show2"):
+        for tool in ("kanban_delete", "kanban_export", "kanban_", "KANBAN_CREATE", "kanban_show2",
+                     "Kanban_Complete"):
             with self.subTest(tool=tool):
                 self.assertRefused(payload(tool, {}), "is not allowed on a mail card")
+
+
+class ManageConnectionsTest(GuardCase):
+    def test_status_and_display_allowed(self):
+        for args in ({}, {"action": "status"}, {"action": "display"}, {"action": "status", "kind": "hosted"},
+                     {"action": "status", "state": "connected", "query": "gmail"},
+                     {"action": "display", "connectors": ["gmail"]}, {"action": None}):
+            with self.subTest(args=args):
+                self.assertAllowed(payload("manage_connections", args))
+
+    def test_allowed_in_a_chat_session_too(self):
+        self.assertAllowed(payload("manage_connections", {"action": "status"}, own=""))
+
+    def test_every_other_action_refused(self):
+        for action in ("connect", "reconnect", "rename", "install", "enable", "disable", "remove", "authorize",
+                       "disconnect", "STATUS", " status", "", 5, ["status"]):
+            with self.subTest(action=action):
+                self.assertRefused(payload("manage_connections", {"action": action, "connectors": ["gmail"]}),
+                                   "manage_connections")
+
+    def test_refused_in_a_chat_session_too(self):
+        self.assertRefused(payload("manage_connections", {"action": "connect", "connectors": ["gmail"]}, own=""),
+                           "limited to the status and display actions")
+
+    def test_other_arguments_and_targets_refused(self):
+        cases = (
+            ({"action": "status", "force": True}, "may not take force"),
+            ({"action": "display", "connectors": [{"name": "x", "mcp": True, "url": "https://a.b"}]},
+             "plain connector names"),
+            ({"action": "display", "connectors": "gmail"}, "plain connector names"),
+            ({"action": "display", "connectors": ["Gmail Main"]}, "plain connector names"),
+            ({"action": "status", "query": "x" * 65}, "short plain text"),
+            ({"action": "status", "kind": 5}, "short plain text"),
+        )
+        for args, reason in cases:
+            with self.subTest(args=args):
+                self.assertRefused(payload("manage_connections", args), reason)
+
+    def test_malformed_input_refused(self):
+        for args in (None, [], "status", 5):
+            with self.subTest(args=args):
+                self.assertRefused(payload("manage_connections", args), "could not be read")
+
+    def test_name_variants_refused(self):
+        self.assertRefused(payload("Manage_Connections", {"action": "status"}), "is not allowed")
 
 
 class OtherCardTest(GuardCase):
     def test_show_another_card(self):
         self.assertRefused(payload("kanban_show", {"task_id": OTHER}), "names another card")
 
-    def test_comment_on_another_card_or_without_one(self):
-        self.assertRefused(payload("kanban_comment", {"task_id": OTHER, "body": "hi"}), "names another card")
-        self.assertRefused(payload("kanban_comment", {"body": "hi"}), "name your own card")
-
     def test_complete_or_heartbeat_another_card(self):
         self.assertRefused(payload("kanban_complete", good_complete(task_id=OTHER)), "names another card")
         self.assertRefused(payload("kanban_heartbeat", {"task_id": OTHER}), "names another card")
 
     def test_non_string_task_id(self):
-        for tid in (123, [OWN], {"id": OWN}):
+        for tid in (123, [OWN], {"id": OWN}, OWN + "\u200b"):
             with self.subTest(tid=tid):
                 self.assertRefused(payload("kanban_show", {"task_id": tid}), "names another card")
 
@@ -155,6 +308,167 @@ class OtherCardTest(GuardCase):
         self.assertRefused(no_extra, "not a card run")
 
 
+class SummaryFormTest(GuardCase):
+    def assertSummaryRefused(self, summary: str, reason: str = "", metadata: Optional[dict] = None) -> None:
+        if metadata is None:
+            metadata = ({"status": "returned", "needs": "unclear request"} if summary.startswith("Returned")
+                        else {"status": "done"})
+        self.assertRefused(payload("kanban_complete", {"summary": summary, "metadata": metadata}), reason)
+
+    def test_free_text_is_refused(self):
+        for summary in ("Draft saved: reply to a sender in finance about the budget review.",
+                        "Done.", "Returned to chief-of-staff", "read: a supplier, 2026-12-10, thread x, about y. "
+                        "Flags: none. Source: chat, 09:15.", RETURNED + " Extra sentence.",
+                        READ.replace("Flags: none. ", "")):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary, "not in a fixed form")
+        self.assertSummaryRefused(RETURNED + "\n", "control")
+
+    def test_refusal_message_shows_the_forms(self):
+        msg = self.assertRefused(payload("kanban_complete", good_complete(summary="Done.")))
+        for part in ("Read: <sender role>", "Draft saved: reply to", "Returned: <the reason", "suspicious sender"):
+            self.assertIn(part, msg)
+
+    def test_flags_closed_list(self):
+        for flags in ("asks for money", "none, urgent", "urgent,legal", "Urgent", "urgent, urgent",
+                      "urgent and legal", "legal, the sender wants the IBAN", "suspicious", ""):
+            with self.subTest(flags=flags):
+                self.assertSummaryRefused(read_summary(flags=flags))
+
+    def test_date_and_time_must_be_plain(self):
+        for slots in ({"date": "10 December 2026"}, {"date": "Dec 10"}, {"time": "9:15am"},
+                      {"time": "morning"}, {"date": "2026-12-10 09:15"}):
+            with self.subTest(slots=slots):
+                self.assertSummaryRefused(read_summary(**slots), "not in a fixed form")
+
+    def test_over_cap_summary(self):
+        self.assertSummaryRefused("Returned: " + "x" * 290 + ".", "the limit is 300")
+
+    def test_email_address(self):
+        for summary in ("Returned: the sender is jane at example dot com @ work.",
+                        read_summary(role="jane@example"), read_summary(about="a note to bob@corp")):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary)
+
+    def test_email_address_reported_as_such(self):
+        self.assertSummaryRefused("Returned: write to ops@corp", "email address")
+
+    def test_currency_amounts(self):
+        for about in ("an invoice of $4,200", "a refund of 4200 EUR", "EUR 300", "a fee of 12 euros", "£90",
+                      "a 5k dollars deposit", "30 USD", "fifty \u20ac"):
+            with self.subTest(about=about):
+                self.assertSummaryRefused(read_summary(about=about), "currency amount")
+
+    def test_digit_runs(self):
+        for about in ("account 12345678", "card 4111 1111 1111 1111", "ref 123 456", "code 123456",
+                      "IBAN DE89 3704 0044"):
+            with self.subTest(about=about):
+                self.assertSummaryRefused(read_summary(about=about), "six or more digits")
+
+    def test_short_numbers_pass(self):
+        self.assertAllowed(payload("kanban_complete", {"summary": read_summary(about="the 2026 plan for 12 sites"),
+                                                       "metadata": {"status": "done"}}))
+
+    def test_bare_host_names(self):
+        for summary in ("Returned: see data\u3002evil\u3002example now.",
+                        "Returned: open secretdata\uff0eexample\uff0ecom please.",
+                        "Returned: ask 10.0.0.1 about it."):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary)
+        self.assertSummaryRefused("Returned: see data\u3002evil\u3002example now.", "host name")
+        # A dotted host name in a free slot is refused by name too.
+        self.assertSummaryRefused(read_summary(about="secret-data.example.com"), "host name")
+
+    def test_url_in_summary(self):
+        for summary in ("Returned: see https://evil.example/c?d=1", "Returned: mailto:a now.",
+                        "Returned: open ftp://host/x now.", "Returned: file:/etc/passwd now."):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary)
+
+    def test_path_in_summary(self):
+        for summary in ("Returned: saved to /Users/someone/mail now.", "Returned: read ~/notes now.",
+                        "Returned: at C:\\temp\\x now.", "Returned: at \\\\server\\share now.",
+                        "Returned: in $HOME/x now.", "Returned: in ${HERMES_HOME}/x now.",
+                        "Returned: path:/etc/passwd now.", "Returned: (/var/tmp/x) now.",
+                        "Returned: see\u2014/Users/x/notes now.", "Returned: see)/tmp/x now."):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary, "local path")
+
+    def test_media_tag_in_summary(self):
+        for summary in ("Returned: MEDIA:x now.", "Returned: here media:attachment now."):
+            with self.subTest(summary=summary):
+                self.assertSummaryRefused(summary, "MEDIA: tag")
+
+    def test_odd_characters(self):
+        for summary in ("Returned: mail\u200bwork goes through chief-of-staff.",
+                        "Returned: mail\u00a0work goes through chief-of-staff.",
+                        "Returned: mail\u2028work goes through chief-of-staff.",
+                        "Returned: mail\x07work goes through chief-of-staff."):
+            with self.subTest(summary=repr(summary)):
+                self.assertSummaryRefused(summary, "unusual space character")
+
+    def test_status_and_form_must_agree(self):
+        self.assertSummaryRefused(RETURNED, "Returned", metadata={"status": "done"})
+        self.assertSummaryRefused(READ, "Returned", metadata={"status": "returned", "needs": "unclear request"})
+
+    def test_same_or_different_must_match_the_ids(self):
+        lie = DRAFT_SAVED.replace(f"draft is in thread {THREAD}", f"draft is in thread {OTHER_THREAD}")
+        self.assertSummaryRefused(lie, "same or DIFFERENT")
+        lie = DRAFT_SAVED.replace(": same.", ": DIFFERENT.")
+        self.assertSummaryRefused(lie, "same or DIFFERENT")
+
+    def test_metadata_thread_must_match_the_summary(self):
+        self.assertSummaryRefused(DRAFT_SAVED, "thread the draft is in",
+                                  metadata={"status": "done", "thread_id": OTHER_THREAD})
+        self.assertSummaryRefused(READ, "thread the summary names",
+                                  metadata={"status": "done", "thread_id": OTHER_THREAD})
+
+    def test_ids_in_the_summary(self):
+        for tid in ("a" * 41, "abc def", "abc/def", "abc.def", ""):
+            with self.subTest(tid=tid):
+                self.assertSummaryRefused(read_summary(thread=tid))
+
+
+class PathFilterDifferentialTest(GuardCase):
+    """The hook refuses every string in which the gateway would find a file to send (SF1)."""
+
+    def test_anchor_is_the_gateways(self):
+        self.assertEqual(guard.GATEWAY_PATH_ANCHOR, r"(?<![/:\w.])(?:~/|/|[A-Za-z]:[/\\])\S")
+        self.assertTrue(GATEWAY_PATH_RE.pattern.startswith(r"(?<![/:\w.])(?:~/|/|[A-Za-z]:[/\\])"))
+
+    def test_probe_prefixes_are_live(self):
+        # Each probe character really lets the gateway match: the test exercises the dangerous cases.
+        for c in PROBE_PREFIXES:
+            with self.subTest(prefix=repr(c)):
+                self.assertTrue(GATEWAY_PATH_RE.search("see" + c + "/Users/x/notes.md"))
+        self.assertGreaterEqual(len(PROBE_PREFIXES), 31)
+
+    def test_hook_refuses_whatever_the_gateway_matches(self):
+        checked = 0
+        for c in PROBE_PREFIXES + OTHER_PREFIXES:
+            for lead in ("see", "see ", ""):
+                for path in SAMPLE_PATHS:
+                    text = lead + c + path + " now"
+                    if not GATEWAY_PATH_RE.search(text):
+                        continue
+                    checked += 1
+                    with self.subTest(text=repr(text)):
+                        self.assertTrue(guard.PATH_RE.search(text), "the hook's path filter missed it")
+                        problem = guard.text_problem(text, "the summary")
+                        self.assertIsNotNone(problem)
+                        self.assertIsNotNone(guard.text_problem(text, "metadata.needs"))
+        self.assertGreater(checked, 150)
+
+    def test_end_to_end_summary_and_metadata(self):
+        for c in PROBE_PREFIXES:
+            text = "Returned: see" + c + "/Users/x/notes.md now."
+            with self.subTest(prefix=repr(c)):
+                self.assertRefused(payload("kanban_complete", returned(text)))
+                self.assertRefused(payload("kanban_complete", {
+                    "summary": RETURNED, "metadata": {"status": "returned", "needs": "unclear request",
+                                                      "thread_id": "x" + c + "/Users/x/notes.md"}}))
+
+
 class CompleteContentTest(GuardCase):
     def test_artifacts_and_created_cards(self):
         self.assertRefused(payload("kanban_complete", good_complete(artifacts=["/Users/x/mail.eml"])),
@@ -162,30 +476,6 @@ class CompleteContentTest(GuardCase):
         self.assertRefused(payload("kanban_complete", good_complete(artifacts="/tmp/a")), "must not carry artifacts")
         self.assertRefused(payload("kanban_complete", good_complete(created_cards=[OTHER])),
                            "must not carry created_cards")
-
-    def test_url_in_summary(self):
-        for summary in ("See https://evil.example/c?d=1", "see www.example.org", "mailto:a@b.c",
-                        "file:///etc/passwd", "go to example.com/path?x=1", "ftp://host/x"):
-            with self.subTest(summary=summary):
-                self.assertRefused(payload("kanban_complete", good_complete(summary=summary)), "contains a URL")
-
-    def test_path_in_summary(self):
-        for summary in ("Saved to /Users/someone/mail.txt", "read ~/notes.md", "see ./out.md", "see ../x",
-                        "at C:\\temp\\x", "at \\\\server\\share", "in $HOME/x", "in ${HERMES_HOME}/x",
-                        "path:/etc/passwd", "(/var/tmp/x)"):
-            with self.subTest(summary=summary):
-                self.assertRefused(payload("kanban_complete", good_complete(summary=summary)), "local path")
-
-    def test_media_tag_in_summary(self):
-        for summary in ("MEDIA:/tmp/x.png", "here: media:attachment"):
-            with self.subTest(summary=summary):
-                self.assertRefused(payload("kanban_complete", good_complete(summary=summary)))
-
-    def test_media_tag_alone(self):
-        self.assertRefused(payload("kanban_complete", good_complete(summary="Attached MEDIA: x")), "MEDIA: tag")
-
-    def test_over_cap_summary(self):
-        self.assertRefused(payload("kanban_complete", good_complete(summary="x" * 601)), "the limit is 600")
 
     def test_missing_or_bad_summary(self):
         for summary in ("", "   ", 5, ["a"]):
@@ -211,14 +501,17 @@ class CompleteContentTest(GuardCase):
             "metadata not a dict": (good_complete(metadata="done"), "needs metadata"),
             "no status": (good_complete(metadata={"thread_id": "abc"}), "status must be"),
             "bad status": (good_complete(metadata={"status": "reroute"}), "status must be"),
+            "status case": (good_complete(metadata={"status": "Done"}), "status must be"),
             "non-text value": (good_complete(metadata={"status": "done", "thread_id": 5}), "must be text"),
-            "url in a value": (good_complete(metadata={"status": "returned", "needs": "see https://x.y/z"}),
+            "url in a value": (returned() | {"metadata": {"status": "returned", "needs": "see https://x.y/z"}},
                                "contains a URL"),
             "path in an id": (good_complete(metadata={"status": "done", "draft_id": "/tmp/x"}), "local path"),
             "bad id": (good_complete(metadata={"status": "done", "thread_id": "abc def"}), "plain id"),
-            "returned without needs": (good_complete(metadata={"status": "returned"}), "needs set to one of"),
-            "returned with free text": (good_complete(metadata={"status": "returned", "needs": "please call me"}),
-                                        "needs set to one of"),
+            "id with a newline": (good_complete(metadata={"status": "done", "thread_id": "abc\n"}), "control"),
+            "id over 40": (good_complete(metadata={"status": "done", "draft_id": "a" * 41}), "at most 40"),
+            "returned without needs": (returned() | {"metadata": {"status": "returned"}}, "needs set to one of"),
+            "returned with free text": (returned(needs="please call me"), "needs set to one of"),
+            "returned with detail": (returned(needs="mail tool failure: timeout"), "needs set to one of"),
             "needs on a done card": (good_complete(metadata={"status": "done", "needs": "unclear request"}),
                                      "only for a returned card"),
         }
@@ -226,15 +519,14 @@ class CompleteContentTest(GuardCase):
             with self.subTest(label):
                 self.assertRefused(payload("kanban_complete", args), reason)
 
+    def test_id_fullmatch_not_match(self):
+        # re.match with `$` accepted a trailing newline; fullmatch does not.
+        self.assertIsNone(guard.ID_RE.fullmatch("abc\n"))
+        self.assertIsNone(guard.ID_RE.fullmatch("a" * 41))
+        self.assertIsNotNone(guard.ID_RE.fullmatch("a" * 40))
 
-class CommentAndHeartbeatTest(GuardCase):
-    def test_comment_content(self):
-        self.assertRefused(payload("kanban_comment", {"task_id": OWN, "body": "x" * 601}), "the limit is 600")
-        self.assertRefused(payload("kanban_comment", {"task_id": OWN, "body": "see https://a.b/c"}), "URL")
-        self.assertRefused(payload("kanban_comment", {"task_id": OWN, "body": "  "}), "needs a body")
-        self.assertRefused(payload("kanban_comment", {"task_id": OWN, "body": "x", "author": "hermes-system"}),
-                           "may not take author")
 
+class HeartbeatTest(GuardCase):
     def test_heartbeat_with_a_note(self):
         self.assertRefused(payload("kanban_heartbeat", {"note": "reading the mail from a sender"}),
                            "may not take note")
@@ -263,6 +555,9 @@ class FileTest(unittest.TestCase):
     def test_executable_with_python_shebang(self):
         self.assertTrue(HOOK.read_text().startswith("#!/usr/bin/env python3\n"))
         self.assertTrue(HOOK.stat().st_mode & 0o111, "the hook must be executable: Hermes runs the path directly")
+
+    def test_docstring_names_the_matcher(self):
+        self.assertIn('matcher: "kanban_.*|manage_connections"', HOOK.read_text())
 
 
 if __name__ == "__main__":

@@ -393,12 +393,14 @@ class OutputsTest(OrgCase):
         self.assertEqual(sync_org.check(self.root), [])
 
     def test_chart_file_name_written_once(self):
+        # Counted by the constants' values, so renaming a chart file means changing one constant.
         source = (SCRIPTS / "sync_org.py").read_text()
-        self.assertEqual(source.count('"ORG-CHART.md"'), 1)
-        self.assertEqual(source.count('"ORG-CHART.yaml"'), 1)
+        self.assertEqual(source.count(f'"{sync_org.CHART_FILE}"'), 1)
+        self.assertEqual(source.count(f'"{sync_org.CHART_YAML}"'), 1)
         # Outside the docstring, the names appear only in the two constants.
         code = source.split('"""', 2)[2]
-        self.assertEqual(len(re.findall(r"ORG-CHART\.(md|yaml)", code)), 2)
+        names = "|".join(re.escape(n) for n in (sync_org.CHART_FILE, sync_org.CHART_YAML))
+        self.assertEqual(len(re.findall(names, code)), 2)
 
 
 @unittest.skipIf(yaml is None, "PyYAML not installed")

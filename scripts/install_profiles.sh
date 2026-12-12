@@ -18,8 +18,9 @@
 #
 # A profile with `install: manual` in its profile.yaml is set up by hand (its
 # README says how): every command prints a "manual: not managed" line for it
-# and changes nothing in it; check compares the Org Position region of its
-# installed SOUL.md with the repo's. Any other `install` value stops the script.
+# and changes nothing in it; check compares its installed SOUL.md with the
+# repo's, except the body of the "Voice rules" section (the owner fills that in
+# on the instance). Any other `install` value stops the script.
 #
 # Options:
 #   --only "a b c"        Limit the command to these profiles.
@@ -147,8 +148,8 @@ profile_dir default >/dev/null || die "'$HERMES -p default config path' failed; 
 # says how), because the defaults this script applies would weaken it: it would be created with
 # every toolset, and org-setup would give it shared memory and the pyramid handoff check. This
 # script never creates, updates or configures it; list, install, update, org-setup and check
-# print a "manual: not managed" line for it, and check compares the Org Position region of its
-# installed SOUL.md with the repo's (read only).
+# print a "manual: not managed" line for it, and check compares its installed SOUL.md with the
+# repo's outside the "Voice rules" section (read only).
 #
 # install_mode NAME prints "default" (no install key), "manual", or "invalid: <why>". It reads
 # the key the way YAML does for the forms people write: quotes, spaces, a trailing comment and
@@ -238,6 +239,20 @@ print_manual() {  # what the owner does by hand
 # The generated org-position region of a SOUL.md, markers included; empty when there is none.
 org_region() {
   sed -n '/^<!-- BEGIN GENERATED: org-position -->$/,/^<!-- END GENERATED: org-position -->$/p' "$1" 2>/dev/null
+}
+
+# A SOUL.md without the body of its "Voice rules" section: the heading line stays, the lines
+# under it are dropped up to the next heading of level 1 to 3 or the generated org-position
+# region. The owner writes the principal's voice rules there in the installed copy only, so
+# check compares everything else.
+outside_voice_rules() {
+  awk '
+    { line = $0; sub(/\r$/, "", line) }
+    skip && (line ~ /^##?#?[ \t]/ || line ~ /^<!-- BEGIN GENERATED: org-position -->$/) { skip = 0 }
+    skip { next }
+    { print }
+    line ~ /^##?#?[ \t]+Voice rules[ \t]*$/ { skip = 1 }
+  ' "$1" 2>/dev/null
 }
 
 # Model settings to give each new profile, one "key value" pair per line.
@@ -374,10 +389,11 @@ do_update() {
   print_manual "update its SOUL.md"
 }
 
-# Read-only check of a hand-installed profile: is the Org Position region of its installed
-# SOUL.md the one generated in this repo? Prints each problem; returns 1 if there is any.
+# Read-only check of a hand-installed profile: is its installed SOUL.md the repo's, apart from
+# the body of the "Voice rules" section (outside_voice_rules)? Prints each problem; returns 1 if
+# there is any. The Org Position region is compared too, as part of everything else.
 check_manual() {  # name
-  echo "manual: not managed  $1 (installed by hand; checking its SOUL.md Org Position only)"
+  echo "manual: not managed  $1 (installed by hand; checking its SOUL.md outside the Voice rules section)"
   if ! dest=$(profile_dir "$1"); then
     echo "  not installed: $1 (not counted as a problem)"; return 0
   fi
@@ -385,15 +401,14 @@ check_manual() {  # name
   if [ ! -f "$repo_soul" ]; then
     echo "  no SOUL.md in this repo to compare for $1 (its drafts are not installed yet)"; return 1
   fi
-  want=$(org_region "$repo_soul")
-  if [ -z "$want" ]; then
+  if [ -z "$(org_region "$repo_soul")" ]; then
     echo "  the repo's SOUL.md for $1 has no generated org-position region (run scripts/sync_org.py)"; return 1
   fi
-  if [ "$want" != "$(org_region "$dest/SOUL.md")" ]; then
-    echo "  SOUL.md Org Position differs or is missing: $1 (copy the region from the repo by hand: profiles/$1/README.md)"
+  if [ ! -f "$dest/SOUL.md" ] || [ "$(outside_voice_rules "$repo_soul")" != "$(outside_voice_rules "$dest/SOUL.md")" ]; then
+    echo "  SOUL.md differs from the repo outside the Voice rules section, or is missing: $1 (copy it again and add the voice rules: profiles/$1/README.md)"
     return 1
   fi
-  echo "  SOUL.md Org Position matches the repo: $1"
+  echo "  SOUL.md matches the repo outside the Voice rules section: $1"
 }
 
 do_check() {
