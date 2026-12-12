@@ -309,7 +309,7 @@ def parse_url_value(s):
         if hp is None:
             return "unparsable", None
         return "literal", "%s://%s" % (scheme, hp)
-    authority = re.split(r"[/?#]", s, 1)[0]
+    authority = re.split(r"[/?#]", s, maxsplit=1)[0]
     hp = _hostport(authority)
     if hp is None:
         return "unparsable", None
