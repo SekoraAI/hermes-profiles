@@ -138,8 +138,15 @@ profile_dir() {
 
 profile_dir default >/dev/null || die "'$HERMES -p default config path' failed; is Hermes set up for this user?"
 
+# A profile whose profile.yaml has `install: manual` is set up by hand (its README says how),
+# because the defaults this script applies would weaken it: it would be created with every
+# toolset, and org-setup would give it shared memory and the pyramid handoff check. This
+# script never creates, updates, configures or checks it.
+is_manual() { grep -q '^install: *manual *$' "$SRC/profiles/$1/profile.yaml" 2>/dev/null; }
+
 for name in $only; do
   [ -d "$SRC/profiles/$name" ] || die "no such profile in this repo: $name"
+  if is_manual "$name"; then die "$name is installed by hand (install: manual); see profiles/$name/README.md"; fi
 done
 
 selected() {
@@ -148,6 +155,7 @@ selected() {
     if [ -n "$only" ]; then
       case " $only " in *" $name "*) ;; *) continue ;; esac
     fi
+    is_manual "$name" && continue
     echo "$name"
   done
 }

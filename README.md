@@ -128,6 +128,7 @@ hermes-profiles/
     ├── cpo/                          ← Product strategy, roadmap, market fit
     ├── cmo/                          ← Go-to-market, brand, customer acquisition
     ├── chief-of-staff/               ← Leader capacity amplification, gatekeeping, coordination
+    ├── email-assistant/              ← Mailbox: read, summarize, Gmail drafts only (installed by hand)
     ├── clo/                          ← Legal strategy, regulatory risk, IP
     ├── chro/                         ← Org design, talent strategy, culture
     └── cro/                          ← Revenue strategy, forecasting, sales and success model

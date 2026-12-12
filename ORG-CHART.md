@@ -588,6 +588,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | You want to… | Start with |
 |---|---|
 | Hand off your inbox, calendar or decision queue | chief-of-staff |
+| Read an email or get a reply drafted (agents never send) | chief-of-staff → email-assistant |
 | Get a question answered that needs several specialists | orchestrator |
 | Set strategy or make a cross-domain trade-off | ceo |
 | Decide what to build, or for whom | cpo → product-manager |

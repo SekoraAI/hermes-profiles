@@ -11,6 +11,8 @@ Each profile's `org:` block is the source of truth:
       staff: true                       # optional: staff role, not a line manager
       tagline: "flow, WIP, board design" # optional: short text shown in charts
       routes_to_any: true               # optional: routes to every profile (orchestrator)
+      handoff: summary                  # optional: no file tools, so no pyramid; it completes
+                                        # cards with a summary (a contributor only)
       works_with:                       # dotted lines; each one shows on both profiles
         - reviewer                      # plain link
         - to: backend-engineer          # link drawn in the declaring profile's chart
@@ -50,7 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_profiles import load_yaml  # noqa: E402  (rejects duplicate YAML keys)
 
 PRINCIPAL = "principal"
-ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "works_with"}
+ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "works_with", "handoff"}
 ENTRY_KEYS = {"to", "label", "note", "direction", "draw"}
 POSITION_INTRO = (
     "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
@@ -84,6 +86,9 @@ class Org:
         self._validate()
         if not self.errors:
             self._derive()
+            for p, o in self.data.items():
+                if o.get("handoff") == "summary" and self.is_manager(p):
+                    self.err(p, "handoff: `summary` is for contributors; this profile has reports")
 
     def err(self, p: str, msg: str) -> None:
         self.errors.append(f"profiles/{p}/profile.yaml: org.{msg}")
@@ -104,6 +109,8 @@ class Org:
                     self.err(p, f"{k}: must be true or false")
             if o.get("lead") and "team" not in o:
                 self.err(p, "lead: needs a `team`")
+            if "handoff" in o and o["handoff"] != "summary":
+                self.err(p, "handoff: the only value is `summary`")
             boss = o.get("reports_to")
             if boss == PRINCIPAL:
                 roots.append(p)
@@ -282,6 +289,23 @@ class Org:
                 bits.insert(0, self.links[p][n])
             return f"`{n}`" + (f" ({'; '.join(bits)})" if bits else "")
 
+        if o.get("handoff") == "summary":
+            return "\n".join([
+                "## Org Position",
+                "",
+                "Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. "
+                "You do not load the `org-workflow` skill: the card loop is in this file, above.",
+                "",
+                f"- **Division:** {self.division_text(p)}",
+                f"- **Reports to:** {self.boss_text(p)}",
+                "- **Escalation path:** " + " → ".join(ref(n) for n in self.chain(p)),
+                "- **Where output goes:** nowhere on disk. You have no file tools and write no pyramid. Complete a "
+                "card with its result in `summary` and `metadata={\"status\": \"done\"}` (or `\"returned\"` with "
+                "`\"needs\"`); the profile that sent the card reads it from there.",
+                f"- **Mode:** individual contributor. Do the card, report back to whoever sent it, and return work "
+                f"that is not yours to `{o['reports_to']}`.",
+                "- **May assign cards to:** no one",
+            ]) + "\n"
         lines = [
             "## Org Position",
             "",

@@ -26,6 +26,12 @@ org:
     - coo
     - chro
     - orchestrator
+    - to: account-executive
+      label: "reply text for prospect emails"
+      direction: in
+    - to: customer-success-manager
+      label: "reply text for client emails"
+      direction: in
     - to: principal
       label: "day-to-day"
       direction: in
