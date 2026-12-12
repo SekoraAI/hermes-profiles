@@ -1,7 +1,7 @@
 ---
 name: github-pr-review
 description: "Use when a review card (reviewer, security-engineer or cto) names a GitHub pull request. Review exactly the card's head sha, then post the verdict on the PR through your role's own GitHub App: one formal PR review and one check run agent-review/<role> on that sha, with the bundled helper scripts/github-pr-review. Covers the card fields required, the detached-worktree rule, never running the PR's code with your credentials, what to do when the head moves, safe re-runs and --check-only, dismissing your App's own stale CHANGES_REQUESTED reviews on a pass, the public-body hygiene rules, the docs-only fast path for security and cto, the credentials layout, the role mapping and the exit codes."
-version: 1.3.2
+version: 1.4.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -30,7 +30,7 @@ The role comes **only** from your profile's `$HERMES_HOME/.env`. The helper has 
 
 ## Procedure
 
-1. **The card must carry `pr_url` and `head_sha`** (the full 40-hex sha). If either is missing, return the card (`kanban_complete` with `metadata.status: "returned"`, `needs: "pr_url and head_sha"`). Never guess the head from the branch or the PR page: the sha is what your verdict is bound to.
+1. **The card must carry `pr_url` and `head_sha`** (the full 40-hex sha). A review card created together with a fix-round card (`org-workflow` `pr-reviews.md`, "Fix round") says instead `head_sha: from the parent fix card's handoff`: take it from `kanban_show()` → parent handoffs → that card's `metadata.head_sha`, and check that the parent's `metadata.status` is `done` and its `metadata.pr_url` is the card's `pr_url`. If a value is missing or does not match, return the card (`kanban_complete` with `metadata.status: "returned"`, `needs: "pr_url and head_sha"`). Never guess the head from the branch or the PR page: the sha is what your verdict is bound to.
 2. **Review exactly that sha, in a detached worktree of your own:**
 
    ```sh

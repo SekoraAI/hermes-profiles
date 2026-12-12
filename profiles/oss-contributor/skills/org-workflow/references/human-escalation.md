@@ -29,7 +29,7 @@ Do not escalate what you can decide: allocating work between executives, priorit
    kanban_comment(task_id=<your card id>, body="## Decision needed\n<the question>\n\n## Options\n1. <option>: <consequence>\n2. ...\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
    ```
 
-   A question that asks for a review, merge, push or approval of code **carries the PR/MR URL** (GitHub pull request or GitLab merge request) and the head sha, in the comment and in the `kanban_block` reason. Link any review write-ups the owner should read. A question without the URL is incomplete: do not send it. A question that asks the owner to merge is about a PR/MR that has been converted to ready; if it is still a draft, the question says so and says what is left (`artifacts.md`, "Code changes"). If the code exists only as a local branch, first have the push routed to a profile that can make it (`manager-loop.md`, step 5). A branch that exists only on this machine is never something the owner is asked to review. If no profile can push, ask the owner for the missing access or permission instead, saying exactly what failed.
+   A question that asks for a review, merge, push or approval of code **carries the PR/MR URL** (GitHub pull request or GitLab merge request) and the head sha in the `kanban_block` reason, which is what reaches the human channels. In the comment, name it as `<repo> PR #<n>` with the head sha, never by its URL: a GitHub PR URL in a comment stops Hermes from starting this card again for 24 hours after the human unblocks it (`artifacts.md`, "PR/MR links on the board"). Link any review write-ups the owner should read. A question without the URL is incomplete: do not send it. A question that asks the owner to merge is about a PR/MR that has been converted to ready; if it is still a draft, the question says so and says what is left (`artifacts.md`, "Code changes"). If the code exists only as a local branch, first have the push routed to a profile that can make it (`manager-loop.md`, step 5). A branch that exists only on this machine is never something the owner is asked to review. If no profile can push, ask the owner for the missing access or permission instead, saying exactly what failed.
 
 3. **Capability gaps: ask `chro` for a hire proposal, for company work only.**
 
@@ -63,7 +63,7 @@ Your question reaches the chat as a message that names the card id (for example 
 
 When a message in a thread (or a direct reply) answers a blocked card whose id you can see in the thread:
 
-1. Call `kanban_comment(task_id=<that card id>, body="Human answer (<platform> thread): <their words>")`.
+1. Call `kanban_comment(task_id=<that card id>, body="Human answer (<platform> thread): <their words>")`. If their words contain a PR/MR URL, write it as `<repo> PR #<n>` in the comment (`artifacts.md`, "PR/MR links on the board").
 2. Call `kanban_unblock(task_id=<that card id>)`.
 3. Tell them in one line that the card is unblocked and will continue. Do not do the card's work in the chat.
 

@@ -48,12 +48,31 @@ Never report a path outside the work directory.
 Call `kanban_complete` with exactly these arguments:
 
 - `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
-- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
+- `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). When you found work you did not do, add `"follow_ups"` (see *Follow-ups* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
 - `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
 
 ## Reading other profiles' output
 
 A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs → `metadata.pyramid`, or the `Pyramid:` path in the summary). Read `00-index.md` and the L1 summary first, and go deeper only when the request needs it. Never copy a child's files into your pyramid; link to them as sources, by absolute path.
+
+## Follow-ups: work you found but did not do
+
+A bug outside your scope, a stale document, a should-fix you were told to leave for later: anything someone should still do goes in `metadata.follow_ups`. Contributors cannot create cards, so a follow-up that is only in your summary or pyramid is lost.
+
+- One string, one follow-up per line (lines separated by `\n`): `<what> | <where: repository and path, PR/MR, or card> | <suggested owner profile>`. For example: `"follow_ups": "validate_profiles.py crashes with FileNotFoundError when a profile has no AGENTS.md | hermes-profiles scripts/validate_profiles.py | platform-engineer"`.
+- Each line is self-contained: the manager turns it into a card body without reading your pyramid. Name the file, the symptom and how to see it.
+- Leave out what your manager already decided not to do (it is on their "Not now" list) and what a later card in the same chain already covers.
+- Leave the key out when there are none. Never put client data in it on a company card.
+
+The manager that integrates your handoff turns every line into a card or a "Not now" entry (`manager-loop.md`, step 5). A manager that cannot place a line passes it up in its own `metadata.follow_ups`.
+
+## PR/MR links on the board
+
+Hermes's dispatcher will not start a ready card again while any **comment** on it from the last 24 hours contains a GitHub pull request URL (`https://github.com/<owner>/<repo>/pull/<n>`). It treats the URL as a sign that a worker already opened that PR and must not open it twice. A manager card that commented a PR URL, blocked on its children and then returned to ready is parked by this check (the event `respawn_guarded` with reason `active_pr`); one sat for 23 hours.
+
+- **In comments** (`kanban_comment`, and the reason of a `hermes kanban block` or `unblock` run from the command line, which is stored as a comment), name a PR as `<repo> PR #<n>` and a GitLab MR as `<repo> MR !<n>`. GitLab URLs do not trigger the check today; leave them out too, so the rule is one rule.
+- **Full URLs go** in card bodies, in `metadata.pr_url`, in handoff summaries and in the `reason` of the `kanban_block` tool. The check does not read those.
+- **If a card is parked anyway:** whoever has the command line (the owner, or the CEO in a chat) reassigns it to a different profile and straight back, in one go: `hermes kanban assign <card id> <other profile> && hermes kanban assign <card id> <original profile>`. A reassignment to a different profile counts as a handoff and lifts the check until the next comment with a PR URL. Workers do not run `hermes kanban` themselves; a worker that sees the problem on another card says so in its result.
 
 ## Code changes: the PR/MR is the handoff for the owner
 
@@ -67,6 +86,7 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 - The PR/MR body says what changed and why, how it was checked, and anything left open (for example that the branch is behind main, see below). Never put secrets, tokens or client data in it.
 - Push only to the branch your manager named in **Decisions already made**. Never push to the default branch and never force-push.
 - The manager serializes pushes: it starts the next card that commits only after the previous one has pushed, and parallel cards never push the same branch (a second push to a branch that has moved is rejected, and a worker may not force it).
+- **The card that commits also pushes.** Code, text and push for one change (a build, or one review round's fixes) belong in one card assigned to a profile that can push to the repository (`pr-reviews.md`, "Fix round"). A separate "commit locally" card followed by a "push" card is only for a change whose author cannot push; the card body says why.
 
 **Keep it a draft until the whole chain is done.** A PR/MR that is not ready to merge must not be mergeable by accident. It is a draft (GitHub draft PR; GitLab MR whose title starts with `Draft:`) from the first push until every step of the work is done: reviews, fixes, and any supervised SOUL/AGENTS install and regeneration.
 

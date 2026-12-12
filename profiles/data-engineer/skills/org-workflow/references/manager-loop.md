@@ -52,8 +52,9 @@ If this is not your work, complete with metadata.status "returned" and say why.
 ```
 
 - `tenant`: leave it out, except on a client's root card, which gets `client-<slug>` (SKILL.md, client data). Cards you create while working a client card inherit your tenant; never set a different one.
-- **Never put your own card id in `parents`.** `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`.
-- Use `parents=[…]` only between your children, when one needs another's result first (for example architecture before implementation planning). For independent children, leave `parents` out.
+- **Never put your own card id in `parents`** of a card you wait for. `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`. The one exception is a **follow-up card** you do not wait for (step 5): it gets `parents=[<your card id>]`, so it starts once your card is done and the handoff check does not ask you to wait for it.
+- Use `parents=[…]` only between your children, when one needs another's result first (for example architecture before implementation planning, or the review cards of a fix round, which wait for the fix card: `pr-reviews.md`, "Fix round"). For independent children, leave `parents` out.
+- **Fewer cards, fewer waits.** Each card adds a dispatch wait, a worker start and usually a wake of your card. Give one profile everything it can do in one card: code, text and the push together. Split work between cards only where the parts need different profiles, and say in the card body why a split was needed.
 - Keep the ids `kanban_create` returns. Never invent ids.
 - Create each card once. If a later call is refused (for example `kanban_block` because a card is not linked yet), fix that call for the cards you already have; never create a second set of cards for the same parts.
 
@@ -62,7 +63,7 @@ If this is not your work, complete with metadata.status "returned" and say why.
 On a card (not in chat; see `chat-entry.md` for that):
 
 1. For every child id: `kanban_link(parent_id=<child id>, child_id=<your card id>)`. The child is the parent here, because your card waits for it. Hermes allows a running worker to link its own card this way, immediately before a dependency block. Check with `kanban_show()`: your card lists the children under parents, and no child lists your card as its parent.
-2. `kanban_comment(task_id=<your card id>, body="Waiting on <child ids> (<assignees>). On resume: integrate.")`
+2. `kanban_comment(task_id=<your card id>, body="Waiting on <child ids> (<assignees>). On resume: integrate.")`. Name a PR/MR as `<repo> PR #<n>`, never by its URL: a GitHub PR URL in a comment stops Hermes from starting your card again for 24 hours (`artifacts.md`, "PR/MR links on the board").
 3. `kanban_block(kind="dependency", reason="waiting on <child ids>")`, and end your turn.
 
 Do the three steps in this order and nothing in between. On an instance with the org workflow, the handoff check refuses a `kanban_block` (and a `done`) while a card you created in this run is not linked yet, and lists the `kanban_link` calls that are missing.
@@ -80,8 +81,15 @@ When you are started again:
    - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
    - none fits: treat it as out of scope (below).
    - a child **returned** because it could not push or open the PR/MR (its `needs` says why): route the push to a profile in **May assign cards to** that can make it, with the branch, local path, commit sha and reason in the card body, **before** asking anyone to review. If none can, that is out of scope (below), and the question to the owner is about the missing access.
-3. Make sure your output directory exists in this new run: run the command in `intake.md` step 4 again (it is the same path as before). You are in a fresh scratch workspace.
-4. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by their absolute paths (for example `[architecture](/abs/work/dir/<root>/<child id>/00-index.md)`), never with `../`.
+3. **Place every follow-up.** Collect the lines of every child's `metadata.follow_ups`, plus any follow-up a child left only in its summary or pyramid (that is a handoff defect: place it anyway, and name the defect in your pyramid). For each one, before you complete:
+   - **A profile in May assign cards to owns it:** create a card for it now, with `parents=[<your card id>]` (step 3): it starts when your card is done, you do not wait for it, and it does not hold up your report. Re-check first that it is not already done or already on a card.
+   - **No profile in your list owns it, but `orchestrator` is in your list:** the same, assigned to `orchestrator` with the suggested owner in the body.
+   - **You cannot place it:** put it in your own `metadata.follow_ups` when you report, so the manager above you places it.
+   - **Not worth doing now:** record it in a `## Not now` section of your `00-index.md`, one line each: what, where, and why not now.
+
+   Your pyramid lists each follow-up with what you did: the card id, "passed up", or "Not now".
+4. Make sure your output directory exists in this new run: run the command in `intake.md` step 4 again (it is the same path as before). You are in a fresh scratch workspace.
+5. Combine the results into your own pyramid **in your output directory** (`<work dir>/<root card id>/<your card id>/`, next to your children's), writing every file with an absolute path. Your L1 summary answers the original request; it is not a list of what each child said. Link down to the children's pyramids as sources, by their absolute paths (for example `[architecture](/abs/work/dir/<root>/<child id>/00-index.md)`), never with `../`.
 
 ## 6. Report
 
@@ -96,7 +104,7 @@ kanban_complete(
 )
 ```
 
-Keep `metadata` to those flat strings; open questions belong in your pyramid.
+Keep `metadata` to those flat strings; open questions belong in your pyramid. Add `follow_ups` only for the follow-ups you could not place yourself (step 5).
 
 **If the work includes code,** the PR/MR URL goes first in `summary`, and `metadata` gains `pr_url`, `head_sha`, `branch` and `worktree`, carried forward from the builder's handoff (or the ones you pushed), never from a review card. If you see the PR/MR is merged, create the cleanup card (`artifacts.md`, "After the merge") rather than removing a checkout you did not make. The PR/MR stays a draft until the whole chain is done (`artifacts.md`, "Keep it a draft until the whole chain is done"): convert it only if no later card will push to or review it and every review is done, otherwise report it as still a draft with what is left. Never merge. A report that asks for a review without the PR/MR URL is incomplete (`artifacts.md`, "Code changes").
 

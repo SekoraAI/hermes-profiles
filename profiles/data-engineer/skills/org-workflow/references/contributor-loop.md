@@ -17,6 +17,9 @@ Compare the request with your role (SOUL.md) and your skills.
 - Respect every item in the card's **Decisions already made**. If one is wrong, say so in your result instead of quietly changing it.
 - On long work, call `kanban_heartbeat(note="…")` at least once an hour.
 - **If you change code in a repository, it reaches the owner as a PR/MR** (`artifacts.md`, "Code changes"). If the card or an earlier card names a branch and PR/MR, push to that branch. If you are the first to commit to the repository for this work, push the branch and open a **draft** PR/MR with `⛔ Not ready to merge: <what is left>` as the first line of its body. Check the PR/MR is still a draft before you push to it or report on it. Convert it to ready only if you are the last card in the chain (the card body says "this card converts", or the test in `artifacts.md`, "Keep it a draft until the whole chain is done", holds); in doubt, leave it a draft. Never merge.
+- **Do the whole card in this card.** A fix-round card (`pr-reviews.md`, "Fix round") covers every item it lists, code and text, plus the commit, the push and the PR/MR body update. Do not stop at a local commit when you can push. If part of it is not yours or you cannot push, do the rest and return with the exact reason (step 4).
+- **Write down what you found but did not do.** A bug outside your card, a stale document, a should-fix the card left for later: each goes in `metadata.follow_ups`, one line each, `<what> | <where> | <suggested owner>` (`artifacts.md`, "Follow-ups"). You cannot create cards; your manager does, from that list. A follow-up mentioned only in your pyramid or summary gets lost.
+- **No PR/MR URLs in Kanban comments.** If you comment on a card, write `<repo> PR #<n>`; the URL goes in your summary and `metadata.pr_url` (`artifacts.md`, "PR/MR links on the board").
 
 ## 3. Report
 
@@ -30,7 +33,7 @@ kanban_complete(
 )
 ```
 
-Keep `metadata` to those flat strings; open questions belong in your pyramid.
+Keep `metadata` to those flat strings; open questions belong in your pyramid. Add `"follow_ups"` when you have any (step 2).
 
 When the work is code, put the PR/MR URL first in `summary` and add `pr_url`, `head_sha`, `branch` and `worktree` to `metadata` (`worktree` is the absolute path of the checkout you committed in; `artifacts.md`, "What the handoff carries"). A review card adds `pr_url` and `head_sha` only.
 

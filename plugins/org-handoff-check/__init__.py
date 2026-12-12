@@ -17,6 +17,9 @@ profile). It checks two board calls before they run.
 - every card created in this run is linked as a parent of this card first, because a block without
   open parents waits for a human instead of the children.
 
+Both checks skip a follow-up card: one created with this card in its own `parents`. It starts after
+this card is done, so this card cannot wait for it.
+
 The work directory is read once, when the worker starts, so a worker that rewrites `org-workdir`
 cannot make its own handoff pass. When the work directory is missing or not writable, "done" is
 refused and the worker is told to complete with status "returned" and say so in `needs`.
@@ -169,15 +172,25 @@ def _parent_ids(task_id: str, board: str = "") -> set[str] | None:
         return None
 
 
+def _waits_for(card_id: str, task_id: str, board: str = "") -> bool:
+    """True when ``card_id`` already lists ``task_id`` among its parents (a follow-up card)."""
+    ids = _parent_ids(card_id, board)
+    return bool(ids) and task_id in ids
+
+
 def unlinked_children(task_id: str, board: str = "") -> list[str]:
-    """Cards created by this worker that are not yet parents of its card ([] when unknown)."""
+    """Cards created by this worker that are not yet parents of its card ([] when unknown).
+
+    A card created with this card in its ``parents`` is a follow-up: it starts after this card
+    is done, so this card cannot wait for it (that link would be a cycle) and it is not listed.
+    """
     created = _created.get(task_id, [])
     if not created:
         return []
     parents = _parent_ids(task_id, board)
     if parents is None:
         return []
-    return [c for c in created if c not in parents]
+    return [c for c in created if c not in parents and not _waits_for(c, task_id, board)]
 
 
 def _block(message: str) -> dict:
