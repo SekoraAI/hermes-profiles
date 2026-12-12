@@ -31,6 +31,7 @@ ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 
 - Check 1 must end with `Profile validation passed`.
 - In check 2, the two numbers in each pair must be equal.
+- If you change `scripts/install_profiles.sh`, also run `sh scripts/test_install_profiles.sh`; it must end with `all installer repo_access tests passed`.
 
 ## What a profile contains
 
@@ -39,7 +40,7 @@ Each profile is a directory under `profiles/` with these files:
 | File | Purpose |
 |---|---|
 | `SOUL.md` | Identity: first principles, methodology, output contract |
-| `profile.yaml` | Metadata: `description`, `skills.required` / `skills.recommended`, and the `org:` block |
+| `profile.yaml` | Metadata: `description`, `skills.required` / `skills.recommended`, the `org:` block and the `repo_access:` block |
 | `README.md` | Usage guide for people: installation, quick start, skill reference |
 | `AGENTS.md` | Guidance for agents: trigger patterns, loading order, handoff protocol. It ends with a generated `## Org Position` section |
 | `CLAUDE.md` | Pointer for Claude Code. It imports `AGENTS.md` with the line `@AGENTS.md` and is identical in every profile. Put guidance in `AGENTS.md`, not here |
@@ -90,7 +91,7 @@ Rules:
    cp profiles/qa-engineer/{SOUL.md,profile.yaml,README.md,AGENTS.md,CLAUDE.md} profiles/your-profile/
    ```
 
-   Leave the `## Org Position` section at the end of the copied `AGENTS.md` alone; step 5 replaces it. Use the copied `CLAUDE.md` as it is.
+   Leave the `## Org Position` section at the end of the copied `AGENTS.md` alone; step 6 replaces it. Use the copied `CLAUDE.md` as it is.
 
 3. Declare the skills in `profile.yaml` and bundle a copy of each. Entries under `skills.required` and `skills.recommended` use the `name` from the skill's `SKILL.md` frontmatter.
 
@@ -115,7 +116,26 @@ Rules:
 
    The full schema is in the docstring of `scripts/sync_org.py`.
 
-5. Regenerate the org chart and the Org Position sections.
+5. **Repo-access step.** Declare in `profile.yaml` which repositories the role may need, as the last block of the file. A copied `profile.yaml` carries the other profile's block; replace it.
+
+   ```yaml
+   repo_access:
+     write: [profiles, plugins]   # classes the role may need to push to; [] when none
+     read: [application, website] # classes it only reads or reviews; [] when none
+     review_only: false           # true for a review role
+   ```
+
+   - The vocabulary is six repo classes: `profiles` (the org's profiles and skills repository), `plugins` (its own Hermes plugins), `website`, `workflows` (automation workflow definitions), `infrastructure` (infrastructure and deploy configuration) and `application` (product code). A class is a name, never a repository path, host or user.
+   - `read` lists only classes that are not in `write`, because write access includes read.
+   - A review role sets `review_only: true` and `write: []`.
+   - Write the block as three lines, each list on one line, and name the classes in the order above. The installer reads the block line by line.
+   - The declaration says what the role may need. It grants nothing, and nothing in this repository grants access.
+
+   `scripts/validate_profiles.py` fails when the block is missing or is not a mapping with exactly `write`, `read` and `review_only`; when `write` or `read` is not a list of strings; when `review_only` is not `true` or `false`; when a value is not one of the six classes; when a value contains `/`, `.`, `@` or `:`; and when `review_only` is `true` but `write` is not `[]`. It does not check the layout, the order of the classes or whether `read` repeats a `write` class.
+
+   Before the new profile gets cards that change a repository, the instance provisions the access. For each class in `write` it creates one identity for this profile: one identity per profile, scoped to the project, never shared with another profile and never used for a client's repository. It then verifies the identity, or records that none is needed. These grants live in the instance's own repo-access matrix, not in this repository. `scripts/install_profiles.sh install` prints the profile's declaration and a reminder of this step; it never refuses a profile because of it. See [Repo access](INSTALL.md#repo-access) in `INSTALL.md` for the output.
+
+6. Regenerate the org chart and the Org Position sections.
 
    ```sh
    uv run --with pyyaml python scripts/sync_org.py
@@ -123,20 +143,21 @@ Rules:
 
    This rewrites the generated regions of `ORG-CHART.md` and the `## Org Position` section of every affected `AGENTS.md`, including those of profiles the new one works with. Commit all of the files it changes.
 
-6. Add the profile to the `profiles/` tree in the root `README.md`. The line needs the directory name with a trailing `/` and a `←` description, or check 2 does not count it:
+7. Add the profile to the `profiles/` tree in the root `README.md`. The line needs the directory name with a trailing `/` and a `←` description, or check 2 does not count it:
 
    ```
        ├── your-profile/                 ← One-line description
    ```
 
-7. If the profile changes a design principle, a main workflow or the where-to-start table in `ORG-CHART.md`, update those sections by hand. They are not generated.
+8. If the profile changes a design principle, a main workflow or the where-to-start table in `ORG-CHART.md`, update those sections by hand. They are not generated.
 
-8. Run the [checks](#checks).
+9. Run the [checks](#checks).
 
 ## Change a profile
 
 - Edits to `SOUL.md`, `README.md` and the hand-written part of `AGENTS.md` need no regeneration.
 - After any change to an `org:` block, run `scripts/sync_org.py` and commit the regenerated files.
+- When a role starts to need a repository class it did not declare, edit its `repo_access` block (step 5 of [Add a profile](#add-a-profile)). The instance still has to provision the access.
 - When you add or remove a skill in `profile.yaml`, add or remove its copy in the profile's `skills/` directory in the same change.
 - When you remove a profile, delete its directory, remove its line from the README tree, remove references to it from other profiles' `org:` blocks, and run `scripts/sync_org.py`.
 

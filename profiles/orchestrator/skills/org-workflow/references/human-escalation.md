@@ -15,7 +15,7 @@ So a `needs_input` block is how you ask people a question. If `human-channels.tx
 
 - **No clear owner:** none of your direct reports or staff is a reasonable owner for the work (or for a part a report sent back with `status: "returned"` or `"reroute"`), and the orchestrator cannot place it either (or the orchestrator reported that no profile fits). This is a **capability gap**. For a gap on company work it also goes to `chro` as a hire proposal (step 3 under *How*); a gap on client work is handled differently there. A `returned` or `reroute` whose `metadata.needs` starts with `capability gap:` (from a manager or `orchestrator`) is that report; a contributor's `returned` that names no owner is the same situation without the prefix.
 - **Principal's decision:** the request is ambiguous in a way only the requester can settle, commits money, people, legal exposure or reputation beyond what you were given, or the executives disagree and the trade-off is a value judgment.
-- **Missing access:** the work needs a credential, a system or information no profile has. This includes a push no profile can make (`artifacts.md`, "Code changes").
+- **Missing access:** the work needs a credential, a system or information no profile has. This includes a push a card's profile was refused (a `push access:` line in a child's `needs`; use the "Push refused" format below).
 
 Do not escalate what you can decide: allocating work between executives, prioritizing, and resolving routine disagreements are your job.
 
@@ -29,7 +29,7 @@ Do not escalate what you can decide: allocating work between executives, priorit
    kanban_comment(task_id=<your card id>, body="## Decision needed\n<the question>\n\n## Options\n1. <option>: <consequence>\n2. ...\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
    ```
 
-   A question that asks for a review, merge, push or approval of code **carries the PR/MR URL** (GitHub pull request or GitLab merge request) and the head sha, in the comment and in the `kanban_block` reason. Link any review write-ups the owner should read. A question without the URL is incomplete: do not send it. A question that asks the owner to merge is about a PR/MR that has been converted to ready; if it is still a draft, the question says so and says what is left (`artifacts.md`, "Code changes"). If the code exists only as a local branch, first have the push routed to a profile that can make it (`manager-loop.md`, step 5). A branch that exists only on this machine is never something the owner is asked to review. If no profile can push, ask the owner for the missing access or permission instead, saying exactly what failed.
+   A question that asks for a review, merge or approval of code **carries the PR/MR URL** (GitHub pull request or GitLab merge request) and the head sha, in the comment and in the `kanban_block` reason. Link any review write-ups the owner should read. A question without the URL is incomplete: do not send it. A question that asks the owner to merge is about a PR/MR that has been converted to ready; if it is still a draft, the question says so and says what is left (`artifacts.md`, "Code changes"). A local branch is never something the owner is asked to review. If the code exists only as a local branch because a push was refused, the question is about access, not about the code: use "Push refused" below.
 
 3. **Capability gaps: ask `chro` for a hire proposal, for company work only.**
 
@@ -68,6 +68,25 @@ When a message in a thread (or a direct reply) answers a blocked card whose id y
 3. Tell them in one line that the card is unblocked and will continue. Do not do the card's work in the chat.
 
 If you do not have the `kanban_comment` and `kanban_unblock` tools in this chat, say so plainly and tell them to use `/kanban comment <id> <answer>` and `/kanban unblock <id>`. Never say a decision is recorded when the card has not changed.
+
+## Push refused
+
+A card could not push (no token, missing permission, a protected-file gate, a force-push guard). Its profile returned the standard line, and every manager above it passed it up unchanged (`artifacts.md`, "When you cannot push or open the PR/MR"). You are the only profile that asks the human, and you do not reroute the push yourself first.
+
+Ask **one question with three options**. The question is about access: should this profile be able to push here? The branch, sha and worktree are context for the person, not a request to review them. A local branch is never something the owner is asked to review.
+
+```
+kanban_comment(task_id=<your card id>, body="## Decision needed\n<profile> was refused a push to <class>/<repo>. Should it get access?\n\n## Context\n- Profile: <profile>\n- Repository: <class>/<repo>\n- Branch: <name>\n- Sha: <full sha>\n- Worktree: <abs path>\n- PR/MR: <URL, or none yet>\n- Error: <error text from the line, without credentials>\n\n## Options\n1. Grant <profile> access: <the instance's grant runbook says what the agents prepare and what you do; you do the credential clicks, and no secret goes through chat>\n2. Push this one change through a profile that already holds access: <profile, named from the instance's repo-access matrix>; <profile> gets no access\n3. Decline: nothing is pushed; the change stays unpublished\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
+```
+
+- **The question carries the PR/MR URL if one exists.** A refused first push has none yet; say "none yet".
+- **`<class>` is `unclassified`:** do not offer option 1 for a company identity, and say why in plain words: the repository is in none of the company's repo classes, a client repository is never a class, and a company identity is never used on a client's repository. Offer options 2 and 3.
+- **Never ask for, accept or relay a token, key or password**, in the question or in a card. If a person pastes one, do not use it or copy it; tell them to follow the runbook instead. The human does the credential clicks.
+- After the answer: option 1, wait until the runbook's verification passes, then create a card for the profile to push the same branch and sha; option 2, create that card for the profile named; option 3, report the work as not published.
+
+Then block for input as in step 4 above, with the question in one line and the PR/MR URL first when one exists.
+
+When several profiles were refused at once, put every line in the one question and let the human answer each.
 
 ## Waiting on children and on people at once
 

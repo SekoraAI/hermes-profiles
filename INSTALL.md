@@ -191,9 +191,33 @@ Every profile loads the `org-workflow` skill at the start of a prompt or card, a
 - **Contributors** do the work and complete the card with the path to their pyramid. Work that is not theirs is completed with `status: returned`, so the manager can route it again.
 - **A chat prompt** that needs other profiles becomes a root card assigned to the profile that was prompted. A gateway, TUI or Desktop chat that creates a card is sent its completion. A classic CLI chat is not, so follow the card with `hermes kanban show <id>`.
 
+### Repo access
+
+Every profile declares in its `profile.yaml` which repository classes it may need to push to (`write`) or read (`read`), and whether it is a review role (`review_only`). The six classes are `profiles`, `plugins`, `website`, `workflows`, `infrastructure` and `application`. The declaration grants nothing.
+
+Adding a profile includes a **repo-access step**: before the profile gets cards that change a repository, the instance provisions one identity for it for each declared write class, and verifies it, or records that none is needed. Each identity belongs to one profile, has project-level scope, is never shared with another profile and is never used for a client's repository. The grants live in the instance's own repo-access matrix, not in this repo. The rules for the declaration are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-profile).
+
+`scripts/install_profiles.sh install` and `install --dry-run` print each new profile's declaration under its `installed:` or `would install:` line. For a profile that declares write classes they add a reminder of this step. The output never changes the exit code, and the installer never refuses a profile because of its declaration. A profile with write access:
+
+```
+would install: technical-writer
+  repo_access: write [profiles, plugins], read [website, application], review_only false
+  Repo access: this profile is declared to need write access to profiles, plugins. Before it gets repo cards, the instance provisions one identity for this profile for each declared write class (project-level, never shared with another profile, never for client repositories) and verifies it, or records that none is needed.
+```
+
+A profile with `write: []` gets no reminder:
+
+```
+would install: cto
+  repo_access: write [], read [profiles, plugins, website, workflows, infrastructure, application], review_only true
+  repo_access: no write access declared
+```
+
+If the profile has no `repo_access` key, the line reads `  repo_access: not declared`. If the key is there but not in the expected three-line format, it reads `  repo_access: not in the expected format; see repo_access in its profile.yaml`. `install` prints the same lines as `installed: <name>`. Skipped and failed profiles print none, and `update`, `check` and `list` print none.
+
 ### Human channels
 
-The CEO asks people when no profile clearly owns the work, or when a decision belongs to the principal: it writes the question and options on its card and blocks the card with `needs_input`.
+The CEO asks people when no profile clearly owns the work, when a decision belongs to the principal, or when a card's profile was refused a push: managers pass the refusal up unchanged and the CEO asks one question about access, with the options to grant it, push through a profile that already has access, or decline. It writes the question and options on its card and blocks the card with `needs_input`.
 
 The `org-human-channels` plugin has already subscribed the human channels to every card the CEO claims, so the gateway sends those chats both the question and, for every card that reaches the CEO, the final result. Restart the gateway after installing or updating the plugin.
 

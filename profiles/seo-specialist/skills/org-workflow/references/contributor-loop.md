@@ -54,7 +54,7 @@ kanban_complete(
 )
 ```
 
-If the work is done but you cannot push or open the PR/MR, return it the same way, with the exact reason, the branch, the local path and the commit sha in `needs` (`artifacts.md`, "Code changes"). Do not ask the owner anything yourself; the manager routes the push.
+If the work is done but you cannot push or open the PR/MR, return it the same way, with `needs` set to the standard `push access:` line (`artifacts.md`, "When you cannot push or open the PR/MR"). Do not ask the owner anything yourself, and never ask for or accept a token, key or password: the line goes up your chain unchanged, and only the CEO asks the human.
 
 Completing, not blocking, matters here. The profile that sent the card is waiting on it, and a completed card wakes it so it can route the work again. A blocked card leaves it waiting and asks a human instead.
 

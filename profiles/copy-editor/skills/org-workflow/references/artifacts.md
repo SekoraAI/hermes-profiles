@@ -90,7 +90,20 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 - If the owner must also read review write-ups (a security review, a design review), link each one by its absolute pyramid path in your pyramid's index and name them in the question to the owner.
 - Work that changes no repository (a document, an analysis) has no PR/MR; leave these keys out.
 
-**When you cannot push or open the PR/MR.** No token, missing permission, a protected-file gate, a force-push guard, no network: commit what you can, then complete with `metadata.status: "returned"` and write the exact reason in `needs`: what failed, the error text, the branch name, the local path and the commit sha. Example: `"needs": "push blocked: the GitHub App cannot push .github/workflows/*; branch agent-workforce-hr at <sha> in /path/to/worktree; a profile that can push must push it and open the draft PR"`. Never write only "could not push". Strip credentials and tokens from the error text first (a remote URL can carry them) before putting it in `needs`. The manager that receives this routes the push to a profile that can make it, **before** it asks the owner anything (`manager-loop.md`, step 5). If no profile can, the question to the owner is about the missing access or permission, not a request to review a branch they cannot see (`human-escalation.md`).
+**When you cannot push or open the PR/MR.** No token, missing permission, a protected-file gate, a force-push guard, no network: commit what you can, then complete with `metadata.status: "returned"` and this one line, exactly, as `metadata.needs`:
+
+```
+push access: <profile> -> <class>/<repo> | branch <name> | sha <full sha> | worktree <abs path> | error <text without credentials>
+```
+
+- `<profile>`: your own profile name.
+- `<class>/<repo>`: `<class>` is one of the six repo classes you declare in your `repo_access` (`profiles`, `plugins`, `website`, `workflows`, `infrastructure`, `application`), or `unclassified` when the repository is in none of them. `<repo>` is the repository as its platform names it. A client repository is never a class and never gets a company identity.
+- `<full sha>` is the whole commit sha (`git rev-parse HEAD`), and `<abs path>` the checkout you committed in (`git rev-parse --show-toplevel`).
+- `<text without credentials>` is the error the push printed. Strip credentials and tokens from it first: a remote URL can carry them. Never write only "could not push".
+
+Example: `push access: backend-engineer -> plugins/example-org/example-plugins | branch add-health-check | sha 0123456789abcdef0123456789abcdef01234567 | worktree /work/example-plugins-wt-health-check | error remote: Permission denied to the app; push rejected`.
+
+An intermediate manager (the CTO, the orchestrator, a team lead, anyone with reports) passes the line up **unchanged**, in its own `returned` completion, after it has finished the parts that were its own. It never reroutes the push to another profile on its own and never asks the owner. Only the CEO asks the human, in one question about access (`human-escalation.md`, "Push refused"). No profile asks for, accepts or relays a token, key or password in chat or in a card: the human does the credential clicks.
 
 **Bringing main into a pushed branch.** Rebasing a pushed branch needs a force push, which headless workers cannot do and which rewrites what reviewers have read. Bring main in with a **merge commit** instead. The exception: if the merge would carry `.github/workflows/*` changes the GitHub App cannot push, leave the branch behind main and say so in the PR/MR body, so the owner knows it is behind on purpose.
 

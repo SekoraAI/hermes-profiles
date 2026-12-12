@@ -146,6 +146,8 @@ and the validator fails when a copy differs from the shared version.
 
 [`ORG-CHART.md`](ORG-CHART.md) arranges all the profiles into one organization: who reports to whom, how work is handed off between them, and which profile to start with for a given task. Its charts and roster are generated from the `org:` block in each profile's `profile.yaml` by `scripts/sync_org.py`, which also writes [`ORG-CHART.yaml`](ORG-CHART.yaml), the same org as structured data for AI agents, and an Org Position section at the end of every `SOUL.md`. On a Hermes instance the profiles follow the chart: managers split work into Kanban cards for their reports, wait for the results and report back, using the shared `org-workflow` skill. `scripts/install_profiles.sh` sets this up; see [INSTALL.md](INSTALL.md#org-workflow).
 
+Adding a profile includes a repo-access step: the profile declares in `profile.yaml` which repository classes it may need to push to or read, and the instance provisions its own identity for each write class before the profile gets repo cards. The declaration grants nothing; grants live in the instance's own matrix. See [CONTRIBUTING.md](CONTRIBUTING.md#add-a-profile) and [INSTALL.md](INSTALL.md#repo-access).
+
 ## Using a Profile
 
 Run the installer on the machine, or inside the container, where Hermes runs:
