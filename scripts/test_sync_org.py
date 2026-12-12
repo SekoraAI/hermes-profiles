@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/sync_org.py: `org.assign_only` validation and rendering.
+"""Tests for scripts/sync_org.py: `org.assign_only` and `org.handoff` validation and rendering.
 
 Run from the repo root (needs PyYAML, like sync_org.py itself):
 
@@ -95,6 +95,71 @@ class AssignOnlyTest(unittest.TestCase):
             text = org.position(name)
             self.assertIn(sync_org.POSITION_INTRO, text)
             self.assertNotIn(sync_org.POSITION_INTRO_ASSIGN_ONLY, text)
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class HandoffSummaryTest(unittest.TestCase):
+    """`org.handoff: summary`: a contributor with no file tools completes cards with a summary."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="sync-org-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def build(self, extra: dict[str, str]) -> "sync_org.Org":
+        """BASE_ORG without assign_only, plus extra org lines per profile name."""
+        for name, block in BASE_ORG.items():
+            block = block.replace("{assign_only}", "") + extra.get(name, "")
+            d = self.root / "profiles" / name
+            d.mkdir(parents=True)
+            (d / "profile.yaml").write_text(f"name: {name}\ndescription: {name} profile\norg:\n{block}")
+        return sync_org.Org(self.root)
+
+    def test_accepted_for_a_contributor(self):
+        org = self.build({"talent-scout": "  handoff: summary\n"})
+        self.assertEqual(org.errors, [])
+        self.assertFalse(org.is_manager("talent-scout"))
+
+    def test_rejected_for_a_profile_with_reports(self):
+        org = self.build({"chro": "  handoff: summary\n"})
+        self.assertIn("profiles/chro/profile.yaml: org.handoff: `summary` is for contributors; "
+                      "this profile has reports", org.errors)
+
+    def test_other_values_rejected(self):
+        for value in ("pyramid", "Summary", "'summary '", "true", "[summary]", "{a: b}", "1", "null"):
+            with self.subTest(value=value):
+                shutil.rmtree(self.root / "profiles", ignore_errors=True)
+                org = self.build({"talent-scout": f"  handoff: {value}\n"})
+                self.assertIn("profiles/talent-scout/profile.yaml: org.handoff: the only value is `summary`",
+                              org.errors)
+
+    def test_org_position_for_summary_handoff(self):
+        org = self.build({"talent-scout": "  handoff: summary\n"})
+        self.assertEqual(org.errors, [])
+        text = org.soul_position("talent-scout")
+        self.assertTrue(text.startswith("## Org Position\n"))
+        # No pyramid and no work directory: the result goes in the completion summary.
+        self.assertIn("You have no file tools and write no pyramid", text)
+        self.assertIn("nowhere on disk", text)
+        self.assertNotIn("org-workdir", text)
+        self.assertNotIn('\\"pyramid\\"', text)
+        self.assertNotIn('"pyramid"', text)
+        # It does not load org-workflow, assigns no cards and returns work to its manager.
+        self.assertIn("You do not load the `org-workflow` skill", text)
+        self.assertIn("- **May assign cards to:** no one", text)
+        self.assertIn("- **Mode:** individual contributor.", text)
+        self.assertIn("return work that is not yours to `chro`", text)
+        self.assertIn("- **Reports to:** `chro`", text)
+        self.assertIn("- **Escalation path:** `chro` → `ceo` → the human principal", text)
+
+    def test_org_position_unchanged_without_handoff(self):
+        org = self.build({})
+        self.assertEqual(org.errors, [])
+        text = org.soul_position("talent-scout")
+        self.assertIn("Load the `org-workflow` skill", text)
+        self.assertIn("org-workdir", text)
+        self.assertNotIn("write no pyramid", text)
 
 
 if __name__ == "__main__":
