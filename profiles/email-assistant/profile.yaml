@@ -13,3 +13,4 @@ org:
   reports_to: chief-of-staff
   tagline: "mailbox: read, summarize, draft"
   handoff: summary
+  exclude_from_routing: true
