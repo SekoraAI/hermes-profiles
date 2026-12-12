@@ -249,6 +249,19 @@ The Kanban dispatcher runs inside the gateway. Without a running gateway, cards 
 - **Leave it unassigned:** it goes to the CEO.
 - **Prompt a manager in a chat:** it creates the root card itself.
 
+## Profiles installed by hand
+
+A profile whose `profile.yaml` says `install: manual` (today `email-assistant`) is skipped by `install`, `update`, `org-setup` and `check`, and `--only` refuses its name. The installer's defaults would weaken it. Its own `README.md` says how to set it up. This section covers one step they share: letting such a profile work cards from the board without the rest of what `org-setup` adds.
+
+**Give it card tools, and nothing else the org adds.** Checked against the Hermes docs and source (Hermes Agent v1.0.2); not run end to end on a live card:
+
+- **`config.yaml`.** Leave `kanban` out of `platform_toolsets`, and do not run `hermes -p <name> tools enable kanban`: that would give the profile's chat sessions board tools too (create, list, unblock). Keep `agent.disabled_toolsets` as it is, but make sure it does not list `kanban`. That list is applied last, so with `kanban` in it a card run cannot call `kanban_complete` and cannot finish its card.
+- **How cards reach it.** The dispatcher in the gateway starts `hermes -p <name>` for a card assigned to the profile and sets the card's id in its environment. The platform then adds the card tools to that run, even though `platform_toolsets` does not list `kanban`. The gateway must be running, the profile must exist, and if `kanban.dispatch_profiles` is set it must list the profile.
+- **What stays out.** `org-setup` would add the `org-memory` plugin and Hindsight (`memory.provider: hindsight`, `hindsight/config.json`, `HINDSIGHT_API_KEY`), the `org-handoff-check` plugin, the `org-workdir` file and the `org-workflow` skill. Leave all of them out. Without `org-handoff-check`, `kanban_complete` accepts a summary with no pyramid, which is the handoff such a profile uses (`handoff: summary` in `profile.yaml`). Without `org-memory`, its card results are not stored in company memory.
+- **The tools come as one set.** A card run gets `kanban_comment`, `kanban_create` and `kanban_link` as well as `kanban_show` and `kanban_complete`. No toolset setting narrows that; the profile's `SOUL.md` forbids the extra calls. Whether a `pre_tool_call` hook can enforce the limit is open, and is covered in the profile's README.
+
+**Verify** with the checks in the profile's README: a card from `chief-of-staff` is read and completed with `kanban_show` and `kanban_complete`; a card from anyone else is returned; the profile creates no card and no comment; and no send or delete mail tool works.
+
 ## Model options
 
 By default each new profile gets the model settings of the instance's default profile (`model.provider`, `model.default`, `model.base_url`, `model.api_mode`). To change that:
