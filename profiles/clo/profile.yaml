@@ -16,3 +16,7 @@ org:
       label: "license / IP risk"
     - to: cfo
       label: "compliance costs"
+repo_access:
+  write: []
+  read: []
+  review_only: false

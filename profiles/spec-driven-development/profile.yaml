@@ -15,3 +15,7 @@ org:
   reports_to: cto
   works_with:
     - orchestrator
+repo_access:
+  write: [application]
+  read: [workflows]
+  review_only: false

@@ -12,3 +12,7 @@ org:
     - to: writer
       label: "search brief"
     - editor
+repo_access:
+  write: [website]
+  read: []
+  review_only: false

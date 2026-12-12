@@ -20,3 +20,7 @@ org:
     - to: cto
       label: "roadmap bets"
     - technical-architect
+repo_access:
+  write: []
+  read: []
+  review_only: false

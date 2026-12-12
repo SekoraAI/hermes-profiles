@@ -15,3 +15,7 @@ org:
       label: "test strategy"
     - to: frontend-engineer
       label: "test strategy"
+repo_access:
+  write: []
+  read: [profiles, plugins, website, workflows, infrastructure, application]
+  review_only: true

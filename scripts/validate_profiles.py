@@ -12,6 +12,8 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
 - unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
   lines in a profile's SOUL.md or AGENTS.md
+- `repo_access` blocks in profile.yaml that are missing, malformed or name anything but a
+  repo class
 """
 from __future__ import annotations
 
@@ -179,6 +181,76 @@ def check_unfinished_drafts(root: Path) -> list[str]:
     return errors
 
 
+# Repo classes a profile may declare in its `repo_access` block. A class is a name, never a
+# path, host or address; each instance maps the classes to its own repositories.
+REPO_CLASSES = ("profiles", "plugins", "website", "workflows", "infrastructure", "application")
+REPO_ACCESS_KEYS = ("write", "read", "review_only")
+REPO_ACCESS_FORBIDDEN = re.compile(r"[/.@:]")
+
+
+def check_repo_access(root: Path) -> list[str]:
+    """Check the `repo_access` block of every profiles/*/profile.yaml.
+
+    - the block is present and is a mapping with exactly `write`, `read` and `review_only`;
+    - `write` and `read` are lists of strings, `review_only` is a boolean;
+    - no value contains `/`, `.`, `@` or `:` (a class is a name, not a path, host or address);
+    - every value is one of REPO_CLASSES;
+    - `review_only: true` requires `write: []`.
+    A profile.yaml that is missing or is not valid YAML is reported by the main checks.
+    """
+    errors: list[str] = []
+    profiles_dir = root / "profiles"
+    if not profiles_dir.is_dir():
+        return errors
+
+    for profile_dir in sorted(p for p in profiles_dir.iterdir() if p.is_dir()):
+        path = profile_dir / "profile.yaml"
+        if not path.is_file():
+            continue
+        try:
+            data = load_yaml(path)
+        except ValueError:
+            continue
+        rel = path.relative_to(root)
+        if "repo_access" not in data:
+            errors.append(f"{rel}: repo_access: missing; every profile declares write, read and review_only")
+            continue
+        block = data["repo_access"]
+        if not isinstance(block, dict):
+            errors.append(f"{rel}: repo_access: must be a mapping with write, read and review_only")
+            continue
+        for key in sorted(set(block) - set(REPO_ACCESS_KEYS), key=str):
+            errors.append(f"{rel}: repo_access.{key}: unknown key; only write, read and review_only are allowed")
+        for key in REPO_ACCESS_KEYS:
+            if key not in block:
+                errors.append(f"{rel}: repo_access.{key}: required")
+        for key in ("write", "read"):
+            if key not in block:
+                continue
+            values = block[key]
+            if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+                errors.append(f"{rel}: repo_access.{key}: must be a list of class names (strings); [] when none")
+                continue
+            for value in values:
+                if REPO_ACCESS_FORBIDDEN.search(value):
+                    errors.append(
+                        f"{rel}: repo_access.{key}: {value!r} contains '/', '.', '@' or ':'; "
+                        "declare a class name, never a repository path, host or address"
+                    )
+                elif value not in REPO_CLASSES:
+                    errors.append(
+                        f"{rel}: repo_access.{key}: {value!r} is not a repo class; use one of "
+                        + ", ".join(REPO_CLASSES)
+                    )
+        if "review_only" in block:
+            review_only = block["review_only"]
+            if not isinstance(review_only, bool):
+                errors.append(f"{rel}: repo_access.review_only: must be true or false")
+            elif review_only and "write" in block and block["write"] != []:
+                errors.append(f"{rel}: repo_access: review_only is true, so write must be []")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Repository root")
@@ -249,6 +321,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Unfinished drafts: *.draft.md files and TODO: placeholder lines in SOUL.md/AGENTS.md.
     errors.extend(check_unfinished_drafts(root))
+
+    # Repo access: every profile.yaml declares the repo classes it may write and read.
+    errors.extend(check_repo_access(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

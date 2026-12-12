@@ -19,3 +19,7 @@ org:
     - clo
     - cfo
     - researcher
+repo_access:
+  write: []
+  read: []
+  review_only: false

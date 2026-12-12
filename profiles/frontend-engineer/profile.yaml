@@ -10,3 +10,7 @@ org:
   reports_to: spec-driven-development
   works_with:
     - ux-designer
+repo_access:
+  write: [website, application]
+  read: [workflows]
+  review_only: false

@@ -16,3 +16,7 @@ org:
       note: "secrets, exposure"
     - to: clo
       note: "licensing, client work"
+repo_access:
+  write: [profiles, workflows]
+  read: []
+  review_only: false

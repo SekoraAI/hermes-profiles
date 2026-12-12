@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/validate_profiles.py: the unfinished-draft check.
+"""Tests for scripts/validate_profiles.py: the unfinished-draft and repo_access checks.
 
 Run from the repo root (needs PyYAML, like validate_profiles.py itself):
 
@@ -177,6 +177,153 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Profile validation failed:", result.stderr)
         self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
+
+
+GOOD_REPO_ACCESS = "repo_access:\n  write: [profiles, plugins]\n  read: [website, application]\n  review_only: false\n"
+PROFILE_HEAD = 'description: "Test profile"\nskills:\n  required: []\n'
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class RepoAccessTest(unittest.TestCase):
+    """The repo_access block in profile.yaml: one bad fixture per rule."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="validate-profiles-test-"))
+        self.write_profile("alpha", GOOD_REPO_ACCESS)
+        self.write_profile("beta", "repo_access:\n  write: []\n  read: []\n  review_only: false\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write_profile(self, name: str, block: str) -> None:
+        path = self.root / "profiles" / name / "profile.yaml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(PROFILE_HEAD + block)
+
+    def errors(self) -> list[str]:
+        return validate_profiles.check_repo_access(self.root)
+
+    def test_good_blocks_pass(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_review_only_with_empty_write_and_all_classes_read_passes(self):
+        classes = ", ".join(validate_profiles.REPO_CLASSES)
+        self.write_profile("alpha", f"repo_access:\n  write: []\n  read: [{classes}]\n  review_only: true\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_every_class_in_the_vocabulary_passes(self):
+        self.assertEqual(validate_profiles.REPO_CLASSES,
+                         ("profiles", "plugins", "website", "workflows", "infrastructure", "application"))
+        for name in validate_profiles.REPO_CLASSES:
+            with self.subTest(name=name):
+                self.write_profile("alpha", f"repo_access:\n  write: [{name}]\n  read: []\n  review_only: false\n")
+                self.assertEqual(self.errors(), [])
+
+    def test_missing_block_fails(self):
+        self.write_profile("alpha", "")
+        self.assertEqual(self.errors(), [
+            "profiles/alpha/profile.yaml: repo_access: missing; every profile declares write, read and review_only",
+        ])
+
+    def test_block_not_a_mapping_fails(self):
+        for value in ("[profiles]", "none", "true"):
+            with self.subTest(value=value):
+                self.write_profile("alpha", f"repo_access: {value}\n")
+                self.assertEqual(self.errors(), [
+                    "profiles/alpha/profile.yaml: repo_access: must be a mapping with write, read and review_only",
+                ])
+
+    def test_each_missing_key_fails(self):
+        for key in ("write", "read", "review_only"):
+            with self.subTest(key=key):
+                lines = [line for line in GOOD_REPO_ACCESS.splitlines() if not line.strip().startswith(f"{key}:")]
+                self.write_profile("alpha", "\n".join(lines) + "\n")
+                self.assertEqual(self.errors(), [f"profiles/alpha/profile.yaml: repo_access.{key}: required"])
+
+    def test_unknown_key_fails(self):
+        self.write_profile("alpha", GOOD_REPO_ACCESS + "  admin: [profiles]\n")
+        self.assertEqual(self.errors(), [
+            "profiles/alpha/profile.yaml: repo_access.admin: unknown key; only write, read and review_only are allowed",
+        ])
+
+    def test_write_or_read_not_a_list_of_strings_fails(self):
+        for key in ("write", "read"):
+            for value in ("profiles", "[profiles, 3]", "[true]", "{profiles: true}", "null"):
+                with self.subTest(key=key, value=value):
+                    block = GOOD_REPO_ACCESS.replace(
+                        "write: [profiles, plugins]" if key == "write" else "read: [website, application]",
+                        f"{key}: {value}",
+                    )
+                    self.write_profile("alpha", block)
+                    self.assertEqual(self.errors(), [
+                        f"profiles/alpha/profile.yaml: repo_access.{key}: "
+                        "must be a list of class names (strings); [] when none",
+                    ])
+
+    def test_review_only_not_a_bool_fails(self):
+        for value in ('"false"', "0", "[]", "null"):
+            with self.subTest(value=value):
+                self.write_profile("alpha", GOOD_REPO_ACCESS.replace("review_only: false", f"review_only: {value}"))
+                self.assertEqual(self.errors(), [
+                    "profiles/alpha/profile.yaml: repo_access.review_only: must be true or false",
+                ])
+
+    def test_class_outside_the_vocabulary_fails(self):
+        for value in ("docs", "Profiles", "client", "all", ""):
+            with self.subTest(value=value):
+                self.write_profile("alpha", f"repo_access:\n  write: []\n  read: ['{value}']\n  review_only: false\n")
+                self.assertEqual(self.errors(), [
+                    f"profiles/alpha/profile.yaml: repo_access.read: {value!r} is not a repo class; use one of "
+                    "profiles, plugins, website, workflows, infrastructure, application",
+                ])
+
+    def test_path_host_or_address_fails(self):
+        for value in ("example-org/profiles", "profiles.git", "git@example", "ssh:profiles", "./profiles"):
+            with self.subTest(value=value):
+                self.write_profile("alpha", f"repo_access:\n  write: ['{value}']\n  read: []\n  review_only: false\n")
+                self.assertEqual(self.errors(), [
+                    f"profiles/alpha/profile.yaml: repo_access.write: {value!r} contains '/', '.', '@' or ':'; "
+                    "declare a class name, never a repository path, host or address",
+                ])
+
+    def test_review_only_with_write_access_fails(self):
+        self.write_profile("alpha", "repo_access:\n  write: [profiles]\n  read: [plugins]\n  review_only: true\n")
+        self.assertEqual(self.errors(), [
+            "profiles/alpha/profile.yaml: repo_access: review_only is true, so write must be []",
+        ])
+
+    def test_invalid_or_missing_profile_yaml_is_left_to_the_main_checks(self):
+        (self.root / "profiles/alpha/profile.yaml").write_text("repo_access: [unclosed\n")
+        (self.root / "profiles/beta/profile.yaml").unlink()
+        self.assertEqual(self.errors(), [])
+
+    def test_several_profiles_all_reported_in_order(self):
+        self.write_profile("alpha", "")
+        self.write_profile("beta", "repo_access:\n  write: [website]\n  read: [nope]\n  review_only: true\n")
+        self.assertEqual(self.errors(), [
+            "profiles/alpha/profile.yaml: repo_access: missing; every profile declares write, read and review_only",
+            "profiles/beta/profile.yaml: repo_access.read: 'nope' is not a repo class; use one of "
+            "profiles, plugins, website, workflows, infrastructure, application",
+            "profiles/beta/profile.yaml: repo_access: review_only is true, so write must be []",
+        ])
+
+    def test_cli_fails_and_names_the_file_and_rule(self):
+        self.write_profile("alpha", "")
+        (self.root / "skills").mkdir()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "- profiles/alpha/profile.yaml: repo_access: missing; every profile declares write, read and review_only",
+            result.stderr,
+        )
+
+    def test_real_repo_profiles_pass(self):
+        repo = SCRIPTS.parent
+        self.assertTrue((repo / "profiles").is_dir())
+        self.assertEqual(validate_profiles.check_repo_access(repo), [])
 
 
 if __name__ == "__main__":

@@ -10,3 +10,7 @@ org:
   tagline: "flow, WIP, board design"
   works_with:
     - orchestrator
+repo_access:
+  write: []
+  read: []
+  review_only: false

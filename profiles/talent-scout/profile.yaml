@@ -9,3 +9,7 @@ org:
   division: "People"
   reports_to: chro
   tagline: "capability gaps, hire proposals"
+repo_access:
+  write: []
+  read: []
+  review_only: false

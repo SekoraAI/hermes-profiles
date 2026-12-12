@@ -15,3 +15,7 @@ org:
     - writer
     - to: copy-editor
       label: "structurally sound"
+repo_access:
+  write: [profiles, website]
+  read: []
+  review_only: false

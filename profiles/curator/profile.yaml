@@ -10,3 +10,7 @@ org:
   tagline: "knowledge graph, notes"
   works_with:
     - orchestrator
+repo_access:
+  write: []
+  read: []
+  review_only: false

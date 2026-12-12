@@ -12,3 +12,7 @@ org:
   division: "Office of the CEO"
   reports_to: principal
   tagline: "vision \u2192 strategy"
+repo_access:
+  write: []
+  read: []
+  review_only: false

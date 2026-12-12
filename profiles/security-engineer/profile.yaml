@@ -16,3 +16,7 @@ org:
     - to: automation-manager
       label: "high-risk automation review requests"
       direction: in
+repo_access:
+  write: []
+  read: [profiles, plugins, website, workflows, infrastructure, application]
+  review_only: true

@@ -15,3 +15,7 @@ org:
     - writer
     - to: curator
       label: "findings to file"
+repo_access:
+  write: []
+  read: []
+  review_only: false

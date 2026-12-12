@@ -14,3 +14,7 @@ org:
     - product-manager
     - to: ml-engineer
       label: "models to productionize"
+repo_access:
+  write: [application]
+  read: [profiles, plugins]
+  review_only: false

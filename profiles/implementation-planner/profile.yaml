@@ -12,3 +12,7 @@ org:
     - to: spec-driven-development
       label: "milestone plan"
     - product-manager
+repo_access:
+  write: [application]
+  read: [profiles, plugins]
+  review_only: false

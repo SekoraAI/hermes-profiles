@@ -19,3 +19,7 @@ org:
       label: "architecture pyramid"
     - to: platform-engineer
       draw: true
+repo_access:
+  write: [application]
+  read: [profiles, plugins]
+  review_only: false

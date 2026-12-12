@@ -21,3 +21,7 @@ org:
     - implementation-planner
     - product-manager
     - data-architect
+repo_access:
+  write: [profiles, plugins, website, infrastructure]
+  read: [workflows, application]
+  review_only: false

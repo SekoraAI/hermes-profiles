@@ -13,3 +13,7 @@ org:
       label: "gate"
     - to: spec-driven-development
       label: "gate"
+repo_access:
+  write: []
+  read: [profiles, plugins, website, workflows, infrastructure, application]
+  review_only: true

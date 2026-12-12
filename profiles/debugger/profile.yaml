@@ -12,3 +12,7 @@ org:
   works_with:
     - orchestrator
     - site-reliability-engineer
+repo_access:
+  write: [profiles, plugins, application]
+  read: [workflows]
+  review_only: false

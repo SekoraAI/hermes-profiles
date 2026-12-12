@@ -12,3 +12,7 @@ org:
     - to: clo
       note: "licensing"
     - reviewer
+repo_access:
+  write: []
+  read: [profiles, plugins]
+  review_only: false

@@ -15,3 +15,7 @@ org:
     - verifier
     - to: security-engineer
       label: "design-level security issues"
+repo_access:
+  write: []
+  read: [profiles, plugins, website, workflows, infrastructure, application]
+  review_only: true

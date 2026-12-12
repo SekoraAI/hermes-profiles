@@ -13,3 +13,7 @@ org:
       label: "voice guide"
     - to: copy-editor
       label: "voice guide"
+repo_access:
+  write: [website]
+  read: []
+  review_only: false

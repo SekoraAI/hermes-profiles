@@ -15,3 +15,7 @@ org:
     - writer
     - product-manager
     - editor
+repo_access:
+  write: []
+  read: []
+  review_only: false

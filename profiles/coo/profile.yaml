@@ -17,3 +17,7 @@ org:
       label: "ops costs"
     - product-manager
     - site-reliability-engineer
+repo_access:
+  write: []
+  read: []
+  review_only: false

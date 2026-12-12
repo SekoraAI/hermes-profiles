@@ -14,3 +14,7 @@ org:
     - to: principal
       label: "multi-specialist work"
       direction: in
+repo_access:
+  write: []
+  read: []
+  review_only: false

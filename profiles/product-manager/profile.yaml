@@ -13,3 +13,7 @@ org:
     - data-architect
     - to: spec-driven-development
       label: "specs"
+repo_access:
+  write: []
+  read: []
+  review_only: false

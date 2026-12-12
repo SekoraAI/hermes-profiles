@@ -20,3 +20,7 @@ org:
     - data-scientist
     - to: account-executive
       label: "expansion opportunity"
+repo_access:
+  write: []
+  read: []
+  review_only: false

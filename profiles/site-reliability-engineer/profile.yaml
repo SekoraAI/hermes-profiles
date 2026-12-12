@@ -18,3 +18,7 @@ org:
     - product-manager
     - data-architect
     - researcher
+repo_access:
+  write: [infrastructure]
+  read: [profiles, plugins, website, workflows, application]
+  review_only: false

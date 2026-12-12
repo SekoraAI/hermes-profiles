@@ -10,3 +10,7 @@ org:
   reports_to: data-architect
   works_with:
     - platform-engineer
+repo_access:
+  write: [application]
+  read: [profiles, plugins]
+  review_only: false

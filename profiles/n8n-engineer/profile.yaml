@@ -10,3 +10,7 @@ org:
   team: "Automation"
   reports_to: automation-manager
   tagline: "n8n workflows, git-only"
+repo_access:
+  write: [workflows]
+  read: []
+  review_only: false

@@ -19,3 +19,7 @@ org:
       label: "order-to-cash, onboarding"
     - to: clo
       label: "contract terms"
+repo_access:
+  write: []
+  read: []
+  review_only: false

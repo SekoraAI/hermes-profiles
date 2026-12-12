@@ -14,3 +14,7 @@ org:
       label: "clean copy"
     - to: writer
       note: "author queries"
+repo_access:
+  write: [website]
+  read: []
+  review_only: false

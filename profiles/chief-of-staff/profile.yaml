@@ -29,3 +29,7 @@ org:
     - to: principal
       label: "day-to-day"
       direction: in
+repo_access:
+  write: []
+  read: []
+  review_only: false

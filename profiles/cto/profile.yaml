@@ -17,3 +17,7 @@ org:
   works_with:
     - platform-engineer
     - site-reliability-engineer
+repo_access:
+  write: []
+  read: [profiles, plugins, website, workflows, infrastructure, application]
+  review_only: true

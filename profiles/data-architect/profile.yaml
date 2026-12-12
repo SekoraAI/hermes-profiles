@@ -13,3 +13,7 @@ org:
     - to: technical-architect
       label: "data constraints"
     - implementation-planner
+repo_access:
+  write: [application]
+  read: [profiles, plugins]
+  review_only: false

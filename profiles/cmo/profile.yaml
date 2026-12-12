@@ -15,3 +15,7 @@ org:
       label: "CAC / LTV"
     - to: cro
       label: "pipeline targets"
+repo_access:
+  write: []
+  read: []
+  review_only: false

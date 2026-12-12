@@ -11,3 +11,7 @@ org:
   works_with:
     - writer
     - editor
+repo_access:
+  write: [profiles, plugins]
+  read: [website, application]
+  review_only: false

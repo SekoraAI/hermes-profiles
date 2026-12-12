@@ -10,3 +10,7 @@ org:
   works_with:
     - to: frontend-engineer
       label: "designs"
+repo_access:
+  write: []
+  read: []
+  review_only: false

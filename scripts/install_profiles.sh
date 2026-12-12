@@ -215,6 +215,38 @@ do_list() {
   done
 }
 
+# Print the repo access a profile declares in its profile.yaml and, when it declares write
+# access, what the instance must do before the profile gets repo cards. The block has a fixed
+# format (scripts/validate_profiles.py checks it):
+#   repo_access:
+#     write: [profiles, plugins]
+#     read: [website]
+#     review_only: false
+# Information only: it never refuses a profile and never changes the exit code.
+print_repo_access() {  # profile.yaml
+  block=$(awk '/^repo_access:[[:blank:]]*$/ { f = 1; next } f && /^[^[:blank:]]/ { f = 0 } f' "$1" 2>/dev/null)
+  if [ -z "$block" ]; then echo "  repo_access: not declared"; return 0; fi
+  ra_write=$(printf '%s\n' "$block" | sed -n 's/^  write:[[:blank:]]*\[\([^]]*\)\][[:blank:]]*$/[\1]/p' | head -n 1)
+  ra_read=$(printf '%s\n' "$block" | sed -n 's/^  read:[[:blank:]]*\[\([^]]*\)\][[:blank:]]*$/[\1]/p' | head -n 1)
+  ra_review=$(printf '%s\n' "$block" | sed -n 's/^  review_only:[[:blank:]]*\([a-z]*\)[[:blank:]]*$/\1/p' | head -n 1)
+  case "$ra_review" in true|false) ;; *) ra_review="" ;; esac
+  if [ -z "$ra_write" ] || [ -z "$ra_read" ] || [ -z "$ra_review" ]; then
+    echo "  repo_access: not in the expected format; see repo_access in its profile.yaml"
+    return 0
+  fi
+  echo "  repo_access: write $ra_write, read $ra_read, review_only $ra_review"
+  ra_classes=$(printf '%s\n' "$ra_write" | sed -e 's/^\[[[:blank:]]*//' -e 's/[[:blank:]]*\]$//')
+  if [ -z "$ra_classes" ]; then
+    echo "  repo_access: no write access declared"
+  else
+    echo "  Repo access: this profile is declared to need write access to $ra_classes. Before it gets repo" \
+      "cards, the instance provisions one identity for this profile for each declared write class" \
+      "(project-level, never shared with another profile, never for client repositories) and verifies it," \
+      "or records that none is needed."
+  fi
+  return 0
+}
+
 do_install() {
   check_create_flags
   load_model_settings
@@ -238,7 +270,7 @@ do_install() {
       echo "skipped (already exists): $name"; skipped=$((skipped + 1)); continue
     fi
     if [ "$dry_run" -eq 1 ]; then
-      echo "would install: $name"; installed=$((installed + 1)); continue
+      echo "would install: $name"; print_repo_access "$dir/profile.yaml"; installed=$((installed + 1)); continue
     fi
     # shellcheck disable=SC2086  # credentials_flag is empty or one word
     if ! output=$("$HERMES" profile create "$name" $credentials_flag --no-skills --no-alias </dev/null 2>&1); then
@@ -253,7 +285,7 @@ do_install() {
     mkdir -p "$dest/skills"
     if cp "$dir/SOUL.md" "$dest/SOUL.md" && cp "$dir/profile.yaml" "$dest/profile.yaml" && copy_skills "$dir" "$dest"; then
       apply_model_settings "$name"
-      echo "installed: $name"; installed=$((installed + 1))
+      echo "installed: $name"; print_repo_access "$dir/profile.yaml"; installed=$((installed + 1))
     else
       echo "FAILED to copy files: $name"; failed=$((failed + 1))
     fi

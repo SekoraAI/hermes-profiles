@@ -21,3 +21,7 @@ org:
       label: "connector and vendor terms"
     - to: cto
       label: "skills, plugins, model config"
+repo_access:
+  write: []
+  read: []
+  review_only: false

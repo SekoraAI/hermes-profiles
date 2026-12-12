@@ -11,3 +11,7 @@ org:
   works_with:
     - to: editor
       label: "draft"
+repo_access:
+  write: [profiles, website]
+  read: []
+  review_only: false

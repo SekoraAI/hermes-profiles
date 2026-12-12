@@ -8,3 +8,7 @@ org:
   division: "People"
   reports_to: chro
   tagline: "agent performance reviews"
+repo_access:
+  write: []
+  read: []
+  review_only: false

@@ -19,3 +19,7 @@ org:
     - chro
     - clo
     - product-manager
+repo_access:
+  write: []
+  read: []
+  review_only: false
