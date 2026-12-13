@@ -75,7 +75,7 @@ The roster and each profile review go in L2; the claim-check dossiers and the sn
 
 ## Org Position
 
-Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
+Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
 
 - **Division:** People
 - **Reports to:** `chro`
