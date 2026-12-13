@@ -12,7 +12,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
 - the top-level `install` key: only `manual` or absent, and no misspelling of it; no `install`
   key below the top level or on an indented line; a profile with a `hooks/` folder must have
-  top-level `install: manual`
+  top-level `install: manual`, parsed and as a raw top-level line (what the installer reads)
 - unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
   lines in a profile's SOUL.md or AGENTS.md
 """
@@ -193,12 +193,22 @@ def check_install_lines(text: str, rel: str) -> list[str]:
     ]
 
 
-def check_hooks_need_manual(profile_dir: Path, data: dict[str, Any], rel: str) -> list[str]:
-    """A profile that ships shell hooks must be set up by hand: top-level `install: manual`."""
-    if (profile_dir / "hooks").exists() and data.get("install") != "manual":
+def check_hooks_need_manual(profile_dir: Path, data: dict[str, Any], rel: str, text: str | None = None) -> list[str]:
+    """A profile that ships shell hooks must be set up by hand: top-level `install: manual`, in
+    the parsed YAML and, when `text` is given, as a raw top-level line, which is what the
+    installer reads (a merge key or flow style can set the parsed key without that line)."""
+    if not (profile_dir / "hooks").exists():
+        return []
+    if data.get("install") != "manual" or (text is not None and not RAW_INSTALL_MANUAL.search(text)):
         return [f"{rel}: the profile has a hooks/ folder, so it needs top-level `install: manual` "
                 "(hooks are wired and approved by hand; its README says how)"]
     return []
+
+
+# The line the installer's install_mode reads: no indentation, optional quotes, optional comment.
+RAW_INSTALL_MANUAL = re.compile(
+    r"""^(?:install|"install"|'install')[ \t]*:[ \t]*(?:manual|"manual"|'manual')(?:[ \t]+#.*)?[ \t]*\r?$""",
+    re.MULTILINE)
 
 
 def check_unfinished_drafts(root: Path) -> list[str]:
@@ -288,7 +298,8 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(check_install_key(data, str(profile_yaml_path.relative_to(root))))
         errors.extend(check_install_lines(profile_yaml_path.read_text(errors="replace"),
                                           str(profile_yaml_path.relative_to(root))))
-        errors.extend(check_hooks_need_manual(profile_dir, data, str(profile_yaml_path.relative_to(root))))
+        errors.extend(check_hooks_need_manual(profile_dir, data, str(profile_yaml_path.relative_to(root)),
+                                              profile_yaml_path.read_text(errors="replace")))
 
         missing_from_repo = sorted(declared - shared_skills)
         if missing_from_repo:

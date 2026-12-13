@@ -297,6 +297,36 @@ class InstallKeyTest(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_hooks_need_a_raw_top_level_install_line(self):
+        # The installer reads raw top-level lines; YAML can set the parsed key without one.
+        root = Path(tempfile.mkdtemp(prefix="validate-install-raw-"))
+        try:
+            profile = root / "alpha"
+            (profile / "hooks").mkdir(parents=True)
+            path = profile / "profile.yaml"
+            # A merge key is already refused when the file is loaded (the strict loader has no merge).
+            path.write_text("base: &base\n  install: manual\n<<: *base\ndescription: x\n")
+            with self.assertRaises(ValueError):
+                validate_profiles.load_yaml(path)
+            refused = (
+                "{description: x, install: manual, skills: {required: []}}\n",         # flow style
+                "? install\n: manual\ndescription: x\n",                               # explicit key
+            )
+            for text in refused:
+                with self.subTest(text=text):
+                    path.write_text(text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertEqual(data.get("install"), "manual")  # YAML sees the key ...
+                    self.assertEqual(len(validate_profiles.check_hooks_need_manual(profile, data, self.REL, text)), 1)
+            for text in ("install: manual\n", "install: 'manual'  # by hand\r\n", "\"install\": \"manual\"\n"):
+                with self.subTest(text=text):
+                    path.write_text("description: x\n" + text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, self.REL,
+                                                                              path.read_text()), [])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_cli_reports_hooks_without_manual_and_an_indented_key(self):
         root = Path(tempfile.mkdtemp(prefix="validate-install-cli-hooks-"))
         try:
@@ -327,7 +357,7 @@ class InstallKeyTest(unittest.TestCase):
         self.assertTrue((profile / "hooks").is_dir())
         self.assertEqual(validate_profiles.check_install_key(data, rel), [])
         self.assertEqual(validate_profiles.check_install_lines(path.read_text(), rel), [])
-        self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, rel), [])
+        self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, rel, path.read_text()), [])
 
 
 if __name__ == "__main__":
