@@ -435,6 +435,13 @@ class RealTreeTest(unittest.TestCase):
         rec = yaml.safe_load(org.agents_yaml(chart))["profiles"]["email-assistant"]
         self.assertEqual((rec["handoff"], rec["exclude_from_routing"]), ("summary", True))
 
+    def test_division_members_match_their_records(self):
+        """Every profile listed under a `divisions:` entry carries that division in its own record."""
+        doc = yaml.safe_load(self.org.agents_yaml((REPO / sync_org.CHART_FILE).read_text()))
+        for div in doc["divisions"]:
+            for m in div.get("members", []) + [x for t in div.get("teams", []) for x in t["members"]]:
+                self.assertEqual(doc["profiles"][m]["division"], div["name"], m)
+
     def test_keys_change_only_the_profile_its_manager_and_routers(self):
         """With `handoff` and `exclude_from_routing` removed, every other profile renders identically.
 

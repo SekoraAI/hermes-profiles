@@ -326,7 +326,7 @@ profiles:
       and saves Gmail drafts for the principal to review and send. Never sends, replies, forwards or deletes.
       The only profile allowed to touch the mailbox.
     role: specialist
-    division: Office of the CEO
+    division: Research & Knowledge
     reports_to: chief-of-staff
     escalation_path:
     - chief-of-staff

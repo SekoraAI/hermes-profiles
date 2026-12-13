@@ -73,12 +73,12 @@ ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "route
 ASSIGN_ONLY_VALUES = {"reports"}
 ENTRY_KEYS = {"to", "label", "note", "direction", "draw"}
 POSITION_INTRO = (
-    f"Your place in the organization defined by `{CHART_FILE}` at the root of the profiles repo. "
+    f"Your place in the organization defined by the org chart (`{CHART_FILE}`) at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under \"Works with\"."
 )
 # `assign_only: reports`: the peers under "Works with" are consulted, never assigned cards.
 POSITION_INTRO_ASSIGN_ONLY = (
-    f"Your place in the organization defined by `{CHART_FILE}` at the root of the profiles repo. "
+    f"Your place in the organization defined by the org chart (`{CHART_FILE}`) at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; consult the profiles under \"Works with\"; "
     "assign cards only to your direct reports."
 )

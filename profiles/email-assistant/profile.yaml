@@ -9,7 +9,7 @@ skills:
   required: []
   recommended: []
 org:
-  division: "Office of the CEO"
+  division: "Research & Knowledge"
   reports_to: chief-of-staff
   tagline: "mailbox: read, summarize, draft"
   handoff: summary

@@ -577,7 +577,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | chief-of-staff | Office of the CEO | CEO (staff) | cto, cpo, cfo, coo, chro, orchestrator, account-executive, customer-success-manager, the human principal |
 | orchestrator | Office of the CEO | CEO (staff) | routes to any profile |
 | curator | Research & Knowledge | chief-of-staff | orchestrator, researcher |
-| email-assistant | Office of the CEO | chief-of-staff |  |
+| email-assistant | Research & Knowledge | chief-of-staff |  |
 | researcher | Research & Knowledge | chief-of-staff | orchestrator, wonderer, writer, curator, account-executive, site-reliability-engineer |
 | wonderer | Research & Knowledge | chief-of-staff | researcher, debugger, writer, product-manager, editor |
 | cfo | Finance | CEO | cto, coo, cpo, cmo, chro, clo, product-manager, account-executive, chief-of-staff, cro, data-scientist |
