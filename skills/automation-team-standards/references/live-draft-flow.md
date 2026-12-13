@@ -140,10 +140,10 @@ Both are carried in `changelog.md`.
 
 ## Open decisions for Sean
 
-Not decided here. They are carried in `changelog.md` with owners. The numbers are kept so that references stay valid: 2 and 8 are no longer open (see "Decided").
+Not decided here. They are carried in `changelog.md` with owners. The numbers are those of the profile README, which is canonical, and they are kept so that references stay valid: 2 is decided and 8 is withdrawn (see "Decided"). The README also numbers 5 (whether the instance can restrict the operator's toolsets), 6 (what stays unverified until the post-install checks) and 7 (personal data and the model provider), which are not listed here. The last item below has no number in the README.
 
 1. **Member role, ownership and sharing.** The original design gave the operator a dedicated member user. The key now sits under Sean's admin account, which makes the member question moot, but the options stay on record in case it is reversed: (a) transfer workflows to the operator's user (not recommended for credentialed workflows); (b) share workflows or use a team project (needs a paid plan: check Plan & usage); (c) the operator works on copies (any plan; already the default practice here). On a Community instance a member user cannot see other users' workflows at all. Recommendation if reversed: (c), and (b) only on Business or Enterprise.
 2. *Decided, see above:* the admin-account key and the scopes as the only boundary, including the workflow settings field and `staticData` hole.
 3. **Copy-first as the default** for published workflows (chosen by the CEO in Sean's place; Sean confirms or changes it). In-place edits stay off until the round trip of the workflow settings field is proven.
 4. **Whether the operator gets read access to the workflow repository.** Not decided. Today it needs none: the engineer's files arrive on cards. If wanted, it must be a read-only service account whose token is kept so that no other profile can read it, and the `security-engineer` weighs in first.
-5. **The final scope list**, confirmed by Sean on the instance's live scope picker (six scopes, Custom, never the All preset), and the **key expiry**: 90 days, a reminder at day 75, never "no expiry".
+- *No README number:* **the final scope list**, confirmed by Sean on the instance's live scope picker (six scopes, Custom, never the All preset), and the **key expiry**: 90 days, a reminder at day 75, never "no expiry".

@@ -2,7 +2,7 @@
 
 Target file: `profiles/automation-manager/SOUL.md`, as of the current `main`. Line numbers refer to the file before any change in this list; the changes are listed from the bottom of the file up, so apply them in the order given and the numbers hold. Delete this file before merge.
 
-**Is a change needed? Yes, a small one.** The Org Position region is generated and will list `n8n-operator` as a direct report by itself (`sync_org.py`), so nothing is needed there. But the hand-written text names only the n8n engineer and describes review as a merge request review; the manager now also sends live reads and drafts to a profile whose work has no merge request. Without this change the manager's own SOUL would not tell it that the operator exists, how to review its work, or that live state cannot be confirmed by the manager. The team standards (`automation-team-standards` 1.4.1) already hold the detail; this patch adds the pointers.
+**Is a change needed? Yes, a small one.** The Org Position region is generated and will list `n8n-operator` as a direct report by itself (`sync_org.py`), so nothing is needed there. But the hand-written text names only the n8n engineer and describes review as a merge request review; the manager now also sends live reads and drafts to a profile whose work has no merge request. Without this change the manager's own SOUL would not tell it that the operator exists, how to review its work, or that live state cannot be confirmed by the manager. The team standards (`automation-team-standards` 1.4.2) already hold the detail; this patch adds the pointers.
 
 ## Change 1 of 3: line 51, add a bullet after the "n8n engineer." bullet
 
