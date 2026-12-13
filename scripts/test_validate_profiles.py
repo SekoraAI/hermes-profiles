@@ -60,11 +60,11 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertEqual(self.errors(), [])
 
     def test_soul_and_agents_drafts_fail(self):
-        self.write("profiles/alpha/SOUL.draft.md", CLEAN)
-        self.write("profiles/alpha/AGENTS.draft.md", CLEAN)
+        self.write("profiles/alpha/SOUL.md", CLEAN)
+        self.write("profiles/alpha/AGENTS.md", CLEAN)
         self.assertEqual(self.errors(), [
-            f"profiles/alpha/AGENTS.draft.md: {DRAFT_MESSAGE}",
-            f"profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}",
+            f"profiles/alpha/AGENTS.md: {DRAFT_MESSAGE}",
+            f"profiles/alpha/SOUL.md: {DRAFT_MESSAGE}",
         ])
 
     def test_upper_case_draft_fails(self):
@@ -156,21 +156,21 @@ class UnfinishedDraftsTest(unittest.TestCase):
         ])
 
     def test_multiple_offenders_all_reported(self):
-        self.write("profiles/alpha/SOUL.draft.md", CLEAN)
-        self.write("profiles/beta/AGENTS.draft.md", CLEAN)
+        self.write("profiles/alpha/SOUL.md", CLEAN)
+        self.write("profiles/beta/AGENTS.md", CLEAN)
         self.write("profiles/alpha/SOUL.md", "TODO: a\n")
         self.write("profiles/beta/SOUL.md", "x\nTODO: b\n")
         self.write("profiles/beta/AGENTS.md", "x\nx\n> TODO: c\n")
         self.assertEqual(self.errors(), [
-            f"profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}",
-            f"profiles/beta/AGENTS.draft.md: {DRAFT_MESSAGE}",
+            f"profiles/alpha/SOUL.md: {DRAFT_MESSAGE}",
+            f"profiles/beta/AGENTS.md: {DRAFT_MESSAGE}",
             f"profiles/alpha/SOUL.md:1: {TODO_MESSAGE} (1 in file); write the content before merge",
             f"profiles/beta/SOUL.md:2: {TODO_MESSAGE} (1 in file); write the content before merge",
             f"profiles/beta/AGENTS.md:3: {TODO_MESSAGE} (1 in file); write the content before merge",
         ])
 
     def test_cli_fails_and_prints_message_when_a_draft_exists(self):
-        self.write("profiles/alpha/SOUL.draft.md", CLEAN)
+        self.write("profiles/alpha/SOUL.md", CLEAN)
         (self.root / "skills").mkdir()
         result = subprocess.run(
             [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
@@ -178,7 +178,7 @@ class UnfinishedDraftsTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Profile validation failed:", result.stderr)
-        self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
+        self.assertIn(f"- profiles/alpha/SOUL.md: {DRAFT_MESSAGE}", result.stderr)
 
 
 @unittest.skipIf(yaml is None, "PyYAML not installed")

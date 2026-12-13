@@ -145,9 +145,10 @@ Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles r
 - **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can do, assign the rest as cards to the profiles below, wait for their results, combine them and report back. Work none of them can do goes back to `ceo`.
 - **Direct reports:**
   - `curator`: Knowledge curator — manages notes, creates and cross-links atomic content, ingests sources, and maintains knowledge graph connectivity.
+  - `email-assistant` (hands back a summary, no pyramid): Email assistant for the principal's mailbox — finds and reads messages, summarizes threads and saves Gmail drafts for the principal to review and send.
   - `researcher`: Deep-dive research specialist — scans sources, gathers evidence, triangulates findings, and produces structured briefs and synthesis reports.
   - `wonderer`: Lateral exploration specialist — explores the periphery of a seed topic, finds adjacent domains and overlooked angles.
-- **May assign cards to:** your direct reports above, and dotted-line peers `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`
+- **May assign cards to:** your direct reports above, and dotted-line peers `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`, `account-executive` (receives reply text for prospect emails), `customer-success-manager` (receives reply text for client emails)
 - **Serves the human principal directly** as well as through `ceo`.
 
 <!-- END GENERATED: org-position -->

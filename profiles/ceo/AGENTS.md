@@ -74,7 +74,7 @@ The profile produces strategic artifacts as an artifact pyramid. The response to
 
 ## Org Position
 
-Your place in the organization defined by the org chart (`README.md`) at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
+Your place in the organization defined by `README.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
 
 - **Division:** Office of the CEO
 - **Reports to:** the human principal
