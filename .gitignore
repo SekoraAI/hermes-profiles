@@ -4,6 +4,7 @@ __pycache__/
 .plans/
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 .idea/
