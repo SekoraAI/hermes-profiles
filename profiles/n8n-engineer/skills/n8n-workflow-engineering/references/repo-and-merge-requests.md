@@ -52,11 +52,13 @@ n8n's workflow history lives in the instance database, not in git. In a git-only
 | Symptom | Do |
 |---|---|
 | Clone or fetch asks for a password, or 401 or 403 | Stop. Return the card: "no repository access", the exact command and the error with any credential removed. Do not look for another token |
-| Push to a branch is refused | Stop; return the card with the message |
+| Push to a branch is refused | Stop; return the card with the standard `push access:` line (below) |
 | Push to `main` is refused | Working as intended; use a branch and an MR |
 | MR cannot be created | Push the branch, then return the card naming the branch and head commit so Sean can open it |
 | `main` is not protected | Tell the manager; keep working through a branch and an MR; the manager raises it with Sean |
 | The credential helper is not configured in the clone | Return the card; do not set a global helper |
+
+A refused push (the "Push to a branch is refused" row) is not a prose return. Complete the card `returned` with the standard `push access:` line from `org-workflow` (`artifacts.md`, "When you cannot push or open the PR/MR"), with `workflows` as the class when the repository is the workflow repository, the full sha, a worktree outside the card workspace and the error with credentials removed. A manager passes that line up unchanged in its own `returned` completion and does not ask the owner: only the CEO asks the human, in one question about access. A push the card body assigns to a named profile ("commit only; <profile> pushes") is routine, not a refusal. Never ask for or relay a token, key or password.
 
 ## What the manager checks
 

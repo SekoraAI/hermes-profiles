@@ -107,10 +107,10 @@ repo_access:
   review_only: false      # true for a review role, with write: []
 ```
 
-- **One line per class**, for each `write` class and each `read` class: why the role needs it, tied to the work it will do or the cards that showed the need. A class without a reason comes out.
+- **One line per class** (each is one of the six class names), for each `write` class and each `read` class: why the role needs it, tied to the work it will do or the cards that showed the need. A class without a reason comes out.
 - **No repository needs:** state `write: []` and `read: []` explicitly, with one sentence of reason. A review role is `review_only: true` and `write: []`, with `read` listing what it reviews.
 - **Ceiling:** say "inside the ceiling for `<team>`", or that the proposal asks for more, naming the class and the reason, with the line **Asks for more than the team ceiling: needs the human principal's explicit OK.** A ceiling is not a grant.
-- **Follow-up after approval:** the instance provisions one identity per profile for each `write` class (scoped to the project, never shared, never for a client's repository) and verifies it, or records "none needed", before the profile gets cards that change a repository.
+- **Follow-up after approval:** the instance provisions one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository, for each repository in a `write` class, and verifies it, or records "none needed", before the profile gets cards that change a repository.
 - **It grants nothing.** The proposal declares needs. HR provisions nothing, verifies nothing and handles no token or key (`access-and-limits.md`).
 
 ### 11. Risk
@@ -131,7 +131,7 @@ A checklist the owner can answer item by item:
 - [ ] Each skill to be written
 - [ ] Each toolset, plugin or connector (those flagged need the reviews first), with its change channel
 - [ ] The `repo_access` block, class by class; any class above the team ceiling needs the human principal's explicit OK, separately
-- [ ] The follow-up: an identity provisioned and verified per write class, or "none needed", before the profile gets repo cards
+- [ ] The follow-up: one identity per profile per repository for the `write` classes, provisioned and verified, or "none needed", before the profile gets repo cards
 - [ ] The review point
 
 ### 14. Evidence and sources

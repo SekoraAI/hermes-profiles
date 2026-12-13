@@ -4,10 +4,12 @@
 # Usage: sh scripts/test_install_profiles.sh
 #        SH=dash sh scripts/test_install_profiles.sh   (run the installer with another shell)
 #
-# It copies the installer into a temporary repo with four profiles (write access, no write
-# access, no repo_access key, a block in the wrong format), runs `install --dry-run` and
+# It copies the installer into a temporary repo with eight profiles (write access, no write
+# access, no repo_access key, a block in the wrong format, a block with trailing comments, and
+# three blocks with hostile values), runs `install --dry-run` and
 # `install` with HERMES_BIN pointing at a stub, and compares the output with the expected
-# text. It also checks that repo_access never changes the exit code. Needs only a POSIX
+# text. It also checks that repo_access never changes the exit code and that a hostile value
+# is never printed or run. Needs only a POSIX
 # shell; nothing outside the temporary directory is read or written.
 
 set -u
@@ -62,8 +64,32 @@ profile delta 'repo_access:
   read: []
   review_only: false
 '
+# The commented block from CONTRIBUTING.md, plus a comment after the header.
+profile epsilon 'repo_access:   # what this role may need; grants nothing
+  write: [profiles, plugins]   # classes the role may need to push to; [] when none
+  read: [application, website] # classes it only reads or reviews; [] when none
+  review_only: false           # true for a review role
+'
+# Hostile values: the installer must print the fallback line, never the value, and run nothing.
+# shellcheck disable=SC2016  # the $(...) and backticks are meant literally
+profile kappa 'repo_access:
+  write: []
+  read: [website\033[31m, \n fake line]
+  review_only: false
+'
+profile lambda "repo_access:
+  write: [profiles, \$(touch $TMP/ran-subst)]
+  read: []
+  review_only: false
+"
+profile mu "repo_access:
+  write: [\`touch $TMP/ran-backticks\`]
+  read: []
+  review_only: false
+"
 
-REMINDER="  Repo access: this profile is declared to need write access to profiles, plugins. Before it gets repo cards, the instance provisions one identity for this profile for each declared write class (project-level, never shared with another profile, never for client repositories) and verifies it, or records that none is needed."
+REMINDER="  Repo access: this profile is declared to need write access to profiles, plugins. Before it gets repo cards, the instance provisions and verifies its identity, or records that none is needed: one identity per profile (narrowest scope that works, normally one project; wider only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories."
+BAD_FORMAT="  repo_access: not in the expected format; see repo_access in its profile.yaml"
 
 expected() {  # would install|installed
   cat <<EOF
@@ -74,10 +100,19 @@ $1: beta
   repo_access: write [], read [profiles, plugins, website, workflows, infrastructure, application], review_only true
   repo_access: no write access declared
 $1: delta
-  repo_access: not in the expected format; see repo_access in its profile.yaml
+$BAD_FORMAT
+$1: epsilon
+  repo_access: write [profiles, plugins], read [application, website], review_only false
+$REMINDER
 $1: gamma
   repo_access: not declared
-install finished: 4 installed, 0 skipped, 0 failed
+$1: kappa
+$BAD_FORMAT
+$1: lambda
+$BAD_FORMAT
+$1: mu
+$BAD_FORMAT
+install finished: 8 installed, 0 skipped, 0 failed
 EOF
 }
 
@@ -104,6 +139,23 @@ for d in "$STATE"/*; do
   [ "$(basename "$d")" = default ] || { echo "FAIL dry-run created a profile: $(basename "$d")"; failures=$((failures + 1)); }
 done
 run_case "install prints repo_access" "installed" install --no-org-setup
+
+# The hostile values ran nothing, and the output has no escape byte, no injected line and
+# no part of a value: each of the three profiles printed only the fallback line.
+esc=$(printf '\033')
+mkdir -p "$TMP/state-hostile/default"
+out=$(HERMES_BIN="$TMP/hermes" STUB_STATE="$TMP/state-hostile" "$SH" "$REPO/scripts/install_profiles.sh" install --dry-run --no-org-setup --only "kappa lambda mu" 2>&1)
+status=$?
+fallbacks=$(printf '%s\n' "$out" | grep -c -x -F -e "$BAD_FORMAT")
+if [ -e "$TMP/ran-subst" ] || [ -e "$TMP/ran-backticks" ]; then
+  echo "FAIL a hostile repo_access value was executed"; failures=$((failures + 1))
+elif [ "$status" -ne 0 ] || [ "$fallbacks" -ne 3 ] \
+  || printf '%s\n' "$out" | grep -q -e "$esc" -e 'fake line' -e 'touch' -e 'Repo access'; then
+  echo "FAIL a hostile repo_access value was printed (exit $status, $fallbacks fallback lines, want 3)"
+  printf '%s\n' "$out" | sed 's/^/    /'; failures=$((failures + 1))
+else
+  echo "ok   hostile repo_access values are not printed or run"
+fi
 
 # A second install skips the existing profiles and prints no repo_access.
 out=$(HERMES_BIN="$TMP/hermes" STUB_STATE="$STATE" "$SH" "$REPO/scripts/install_profiles.sh" install --no-org-setup 2>&1)

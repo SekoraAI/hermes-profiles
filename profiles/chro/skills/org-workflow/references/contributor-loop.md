@@ -54,10 +54,12 @@ kanban_complete(
 )
 ```
 
-If the work is done but you cannot push or open the PR/MR, return it the same way, with `needs` set to the standard `push access:` line (`artifacts.md`, "When you cannot push or open the PR/MR"). Do not ask the owner anything yourself, and never ask for or accept a token, key or password: the line goes up your chain unchanged, and only the CEO asks the human.
+If the work is done but you cannot push or open the PR/MR, return it the same way, with `needs` set to the standard `push access:` line (`artifacts.md`, "When you cannot push or open the PR/MR"). Do not ask the owner anything yourself, and never ask for or accept a token, key or password: the line goes up your chain unchanged, and only the CEO asks the human. Commit in a worktree outside the card workspace, so the commit survives until the push is granted or declined. A push the card body assigns to a named profile ("commit only; <profile> pushes") is routine and is not returned this way.
 
 Completing, not blocking, matters here. The profile that sent the card is waiting on it, and a completed card wakes it so it can route the work again. A blocked card leaves it waiting and asks a human instead.
 
 ## 5. When you were prompted in a chat
 
 Answer directly with your pyramid path. If the request needs other profiles, say which ones, and that the request should go to your manager (see your Org Position). You cannot create cards for them.
+
+If a push is refused in a chat, there is no card and no `returned` completion. Tell the person which push was refused, with the same fields as the `push access:` line (profile, class and repository, branch, full sha, worktree, cleaned error), and never ask for a credential.

@@ -40,11 +40,13 @@ The manager reads merge requests with its own read-only service account (Reporte
 | Symptom | Likely cause | Do |
 |---|---|---|
 | Clone or fetch asks for a password or returns 401 or 403 | Token missing, expired or not a project member | Stop. Return the card to the manager: "no repository access", plus the exact command and the error message with any credential removed. Do not look for another token |
-| Push to a branch is refused | Role is below Developer, or the branch name is protected | Stop and return the card with the message |
+| Push to a branch is refused | Role is below Developer, or the branch name is protected | Stop. Return the card with the standard `push access:` line (below) |
 | Push to the default branch is refused | Working as intended | Open a branch and a merge request |
 | Merge request cannot be created | Token lacks API scope or the project has no merge requests | Push the branch, then return the card naming the branch and head commit so Sean can open it |
 | The default branch is not protected (visible in the push result or in the project) | Server setting missing | Tell the manager; keep working through a branch and merge request; the manager raises it with Sean |
 | The credential helper is not configured in the clone | Setup not finished | Return the card; do not configure a global helper to work around it |
+
+A refused push (the "Push to a branch is refused" row) is not a prose return. Complete the card `returned` with the standard `push access:` line from `org-workflow` (`artifacts.md`, "When you cannot push or open the PR/MR"), with `workflows` as the class when the repository is the workflow repository, the full sha, a worktree outside the card workspace and the error with credentials removed. A manager passes that line up unchanged in its own `returned` completion and does not ask the owner: only the CEO asks the human, in one question about access. A push the card body assigns to a named profile ("commit only; <profile> pushes") is routine, not a refusal. Never ask for or relay a token, key or password.
 
 ## What the manager checks
 

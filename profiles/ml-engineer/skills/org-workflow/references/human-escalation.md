@@ -71,20 +71,25 @@ If you do not have the `kanban_comment` and `kanban_unblock` tools in this chat,
 
 ## Push refused
 
-A card could not push (no token, missing permission, a protected-file gate, a force-push guard). Its profile returned the standard line, and every manager above it passed it up unchanged (`artifacts.md`, "When you cannot push or open the PR/MR"). You are the only profile that asks the human, and you do not reroute the push yourself first.
+A card could not push (no token, missing permission, a protected-file gate, a force-push guard). Its profile returned the standard line, and every manager above it passed it up unchanged (`artifacts.md`, "When you cannot push or open the PR/MR"). You are the only profile that asks the human, and you do not reroute the push yourself first. A push the card body assigned to a named profile ("commit only; <profile> pushes") is routine and never reaches you as a refusal.
 
-Ask **one question with three options**. The question is about access: should this profile be able to push here? The branch, sha and worktree are context for the person, not a request to review them. A local branch is never something the owner is asked to review.
+Read `<class>` in the line first. Check it against the instance's repo-access matrix yourself before you ask. If it is one of the six class names, ask **one question with three options** (below). If it is `unclassified`, see the two cases below: there is no grant and no push through another profile.
+
+The question is about access: should this profile be able to push here? The branch, sha and worktree are context for the person, not a request to review them. A local branch is never something the owner is asked to review.
 
 ```
 kanban_comment(task_id=<your card id>, body="## Decision needed\n<profile> was refused a push to <class>/<repo>. Should it get access?\n\n## Context\n- Profile: <profile>\n- Repository: <class>/<repo>\n- Branch: <name>\n- Sha: <full sha>\n- Worktree: <abs path>\n- PR/MR: <URL, or none yet>\n- Error: <error text from the line, without credentials>\n\n## Options\n1. Grant <profile> access: <the instance's grant runbook says what the agents prepare and what you do; you do the credential clicks, and no secret goes through chat>\n2. Push this one change through a profile that already holds access: <profile, named from the instance's repo-access matrix>; <profile> gets no access\n3. Decline: nothing is pushed; the change stays unpublished\n\n## My recommendation\n<option, and why>\n\n## What I did meanwhile\n<parts finished, pyramid path, child cards and their state>")
 ```
 
 - **The question carries the PR/MR URL if one exists.** A refused first push has none yet; say "none yet".
-- **`<class>` is `unclassified`:** do not offer option 1 for a company identity, and say why in plain words: the repository is in none of the company's repo classes, a client repository is never a class, and a company identity is never used on a client's repository. Offer options 2 and 3.
-- **Never ask for, accept or relay a token, key or password**, in the question or in a card. If a person pastes one, do not use it or copy it; tell them to follow the runbook instead. The human does the credential clicks.
+- **Granting a class the profile does not declare** needs an edit of that profile's `repo_access` by pull request first (`CONTRIBUTING.md`, "Add a profile"); the instance then provisions the access. The human does the credential clicks, and no secret goes through chat.
+- **`<class>` is `unclassified`:** the matrix lists no class for the repository. Client work never uses a company identity, so this question has **no grant option and no option that pushes through another profile**. Use the same layout as above, with the options below in place of the three. Check the matrix, then separate two cases:
+  - **A client or third-party repository.** It is never a class. Ask with two options: *Decline* (the change stays unpublished) or *You publish it yourself, outside the org* (the CEO sends nothing and names no company profile for it).
+  - **A company repository the matrix does not list yet.** Ask the human to record its class in the matrix; once it is recorded, ask again, and option 1 then exists. The other option is *Decline*.
+- **Never ask for, accept or relay a token, key or password**, in the question or in a card. If a person pastes one anyway, do not use it or copy it. Tell them it is now exposed and must be revoked or rotated, and that it is never stored or retained. Then point them to the runbook. The human does the credential clicks.
 - After the answer: option 1, wait until the runbook's verification passes, then create a card for the profile to push the same branch and sha; option 2, create that card for the profile named; option 3, report the work as not published.
 
-Then block for input as in step 4 above, with the question in one line and the PR/MR URL first when one exists.
+Then block for input as in step 4 above, after any open child card is done, with the question in one line and the PR/MR URL first when one exists.
 
 When several profiles were refused at once, put every line in the one question and let the human answer each.
 

@@ -217,34 +217,49 @@ do_list() {
 
 # Print the repo access a profile declares in its profile.yaml and, when it declares write
 # access, what the instance must do before the profile gets repo cards. The block has a fixed
-# format (scripts/validate_profiles.py checks it):
+# format (scripts/validate_profiles.py checks it); each line may end in a `# comment`:
 #   repo_access:
 #     write: [profiles, plugins]
 #     read: [website]
 #     review_only: false
+# The values come from a file in the checkout, so they are printed with printf (never echo,
+# which some shells let interpret backslashes), and only when each list holds nothing but
+# letters, commas and spaces; anything else prints the "not in the expected format" line.
 # Information only: it never refuses a profile and never changes the exit code.
 print_repo_access() {  # profile.yaml
-  block=$(awk '/^repo_access:[[:blank:]]*$/ { f = 1; next } f && /^[^[:blank:]]/ { f = 0 } f' "$1" 2>/dev/null)
-  if [ -z "$block" ]; then echo "  repo_access: not declared"; return 0; fi
-  ra_write=$(printf '%s\n' "$block" | sed -n 's/^  write:[[:blank:]]*\[\([^]]*\)\][[:blank:]]*$/[\1]/p' | head -n 1)
-  ra_read=$(printf '%s\n' "$block" | sed -n 's/^  read:[[:blank:]]*\[\([^]]*\)\][[:blank:]]*$/[\1]/p' | head -n 1)
-  ra_review=$(printf '%s\n' "$block" | sed -n 's/^  review_only:[[:blank:]]*\([a-z]*\)[[:blank:]]*$/\1/p' | head -n 1)
+  block=$(awk '/^repo_access:([[:blank:]]+#.*)?[[:blank:]]*$/ { f = 1; next } f && /^[^[:blank:]]/ { f = 0 } f' "$1" 2>/dev/null)
+  if [ -z "$block" ]; then printf '%s\n' "  repo_access: not declared"; return 0; fi
+  # After the value: optional blanks, then an optional comment that starts after a blank
+  # (YAML reads a `#` with no blank before it as part of the value).
+  ra_end='[[:blank:]]*\([[:blank:]]#.*\)\{0,1\}$'
+  ra_write=$(printf '%s\n' "$block" | sed -n "s/^  write:[[:blank:]]*\\[\\([^]]*\\)\\]$ra_end/[\\1]/p" | head -n 1)
+  ra_read=$(printf '%s\n' "$block" | sed -n "s/^  read:[[:blank:]]*\\[\\([^]]*\\)\\]$ra_end/[\\1]/p" | head -n 1)
+  ra_review=$(printf '%s\n' "$block" | sed -n "s/^  review_only:[[:blank:]]*\\([a-z]*\\)$ra_end/\\1/p" | head -n 1)
   case "$ra_review" in true|false) ;; *) ra_review="" ;; esac
-  if [ -z "$ra_write" ] || [ -z "$ra_read" ] || [ -z "$ra_review" ]; then
-    echo "  repo_access: not in the expected format; see repo_access in its profile.yaml"
+  if [ -z "$ra_write" ] || [ -z "$ra_read" ] || [ -z "$ra_review" ] \
+    || ! repo_access_list_ok "$ra_write" || ! repo_access_list_ok "$ra_read"; then
+    printf '%s\n' "  repo_access: not in the expected format; see repo_access in its profile.yaml"
     return 0
   fi
-  echo "  repo_access: write $ra_write, read $ra_read, review_only $ra_review"
+  printf '%s\n' "  repo_access: write $ra_write, read $ra_read, review_only $ra_review"
   ra_classes=$(printf '%s\n' "$ra_write" | sed -e 's/^\[[[:blank:]]*//' -e 's/[[:blank:]]*\]$//')
   if [ -z "$ra_classes" ]; then
-    echo "  repo_access: no write access declared"
+    printf '%s\n' "  repo_access: no write access declared"
   else
-    echo "  Repo access: this profile is declared to need write access to $ra_classes. Before it gets repo" \
-      "cards, the instance provisions one identity for this profile for each declared write class" \
-      "(project-level, never shared with another profile, never for client repositories) and verifies it," \
-      "or records that none is needed."
+    printf '%s %s %s\n' \
+      "  Repo access: this profile is declared to need write access to $ra_classes." \
+      "Before it gets repo cards, the instance provisions and verifies its identity, or records that none is needed:" \
+      "one identity per profile (narrowest scope that works, normally one project; wider only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories."
   fi
   return 0
+}
+
+# True when a bracketed repo_access list such as `[profiles, plugins]` holds only letters,
+# commas and spaces between its brackets. LC_ALL=C keeps A-Z and a-z to ASCII letters.
+repo_access_list_ok() {  # [list]
+  ra_inner=${1#\[}
+  ra_inner=${ra_inner%\]}
+  [ -z "$(printf '%s' "$ra_inner" | LC_ALL=C tr -d 'A-Za-z, ')" ]
 }
 
 do_install() {

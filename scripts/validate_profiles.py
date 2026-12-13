@@ -14,6 +14,8 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
   lines in a profile's SOUL.md or AGENTS.md
 - `repo_access` blocks in profile.yaml that are missing, malformed or name anything but a
   repo class
+- `repo_access` declarations above the role's team ceiling, a class listed twice or in both
+  `write` and `read`, and a review role without `review_only: true`
 """
 from __future__ import annotations
 
@@ -251,6 +253,123 @@ def check_repo_access(root: Path) -> list[str]:
     return errors
 
 
+# Team ceilings: the most a team's profiles may declare. Class names only, never a path; each
+# row is (write ceiling, read ceiling), and a write class may always be read. A ceiling grants
+# nothing; widening a row needs the owner's explicit approval. Limits a class name cannot
+# express (for example `website` CI files only for the platform team) live in each instance's
+# own records, not here.
+REPO_ACCESS_TEAM_CEILINGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "Platform & Reliability": (
+        frozenset({"profiles", "plugins", "infrastructure", "website"}), frozenset(REPO_CLASSES)),
+    "Delivery": (frozenset({"profiles", "plugins", "application", "website"}), frozenset({"workflows"})),
+    "Automation": (frozenset({"workflows", "profiles"}), frozenset()),
+    "Developer Experience": (frozenset({"profiles", "plugins"}), frozenset({"application", "website"})),
+    "Content Studio": (frozenset({"profiles", "website"}), frozenset()),
+    "Marketing": (frozenset({"website"}), frozenset()),
+    "Architecture & Planning, Data & ML": (
+        frozenset({"application"}), frozenset({"profiles", "plugins", "application"})),
+    "Quality & Security, verifier, cto": (frozenset(), frozenset(REPO_CLASSES)),
+    "Executives and staff": (frozenset(), frozenset()),
+}
+
+# The ceiling row of each role. A role not listed here gets "Executives and staff" (nothing),
+# so a new role that needs repo access is added here in the same pull request, where the
+# owner sees it.
+REPO_ACCESS_ROLE_TEAMS: dict[str, str] = {
+    "platform-engineer": "Platform & Reliability",
+    "site-reliability-engineer": "Platform & Reliability",
+    "backend-engineer": "Delivery",
+    "debugger": "Delivery",
+    "frontend-engineer": "Delivery",
+    "spec-driven-development": "Delivery",
+    "automation-manager": "Automation",
+    "n8n-engineer": "Automation",
+    "oss-contributor": "Developer Experience",
+    "technical-writer": "Developer Experience",
+    "copy-editor": "Content Studio",
+    "editor": "Content Studio",
+    "writer": "Content Studio",
+    "brand-designer": "Marketing",
+    "seo-specialist": "Marketing",
+    "data-architect": "Architecture & Planning, Data & ML",
+    "data-engineer": "Architecture & Planning, Data & ML",
+    "data-scientist": "Architecture & Planning, Data & ML",
+    "implementation-planner": "Architecture & Planning, Data & ML",
+    "ml-engineer": "Architecture & Planning, Data & ML",
+    "technical-architect": "Architecture & Planning, Data & ML",
+    "cto": "Quality & Security, verifier, cto",
+    "qa-engineer": "Quality & Security, verifier, cto",
+    "reviewer": "Quality & Security, verifier, cto",
+    "security-engineer": "Quality & Security, verifier, cto",
+    "verifier": "Quality & Security, verifier, cto",
+}
+REPO_ACCESS_DEFAULT_TEAM = "Executives and staff"
+
+# Review roles: they read and review, never push, so `review_only` must be true.
+REPO_ACCESS_REVIEW_ROLES = ("cto", "qa-engineer", "reviewer", "security-engineer", "verifier")
+
+
+def check_repo_access_limits(root: Path) -> list[str]:
+    """Check each profiles/*/profile.yaml `repo_access` block against its role's limits.
+
+    - no class appears twice in `write` or in `read`, and none is in both (write implies read);
+    - every `write` class is within the role's write ceiling, every `read` class within its
+      write or read ceiling (REPO_ACCESS_TEAM_CEILINGS, REPO_ACCESS_ROLE_TEAMS);
+    - the review roles (REPO_ACCESS_REVIEW_ROLES) declare `review_only: true`.
+    A missing or malformed block, or an unknown class, is reported by check_repo_access();
+    this check looks only at the well-formed parts.
+    """
+    errors: list[str] = []
+    profiles_dir = root / "profiles"
+    if not profiles_dir.is_dir():
+        return errors
+
+    for profile_dir in sorted(p for p in profiles_dir.iterdir() if p.is_dir()):
+        path = profile_dir / "profile.yaml"
+        if not path.is_file():
+            continue
+        try:
+            data = load_yaml(path)
+        except ValueError:
+            continue
+        block = data.get("repo_access")
+        if not isinstance(block, dict):
+            continue
+        rel = path.relative_to(root)
+        role = profile_dir.name
+        team = REPO_ACCESS_ROLE_TEAMS.get(role, REPO_ACCESS_DEFAULT_TEAM)
+        write_ceiling, read_ceiling = REPO_ACCESS_TEAM_CEILINGS[team]
+
+        lists: dict[str, list[str]] = {}
+        for key in ("write", "read"):
+            values = block.get(key)
+            if isinstance(values, list) and all(isinstance(v, str) for v in values):
+                lists[key] = values
+                for value in sorted({v for v in values if values.count(v) > 1}):
+                    errors.append(f"{rel}: repo_access.{key}: {value!r} is listed more than once")
+        if "write" in lists and "read" in lists:
+            for value in sorted(set(lists["write"]) & set(lists["read"])):
+                errors.append(
+                    f"{rel}: repo_access: {value!r} is in both write and read; "
+                    "list it only in write (write implies read)"
+                )
+
+        for key, allowed in (("write", write_ceiling), ("read", write_ceiling | read_ceiling)):
+            above = sorted({v for v in lists.get(key, []) if v in REPO_CLASSES and v not in allowed},
+                           key=REPO_CLASSES.index)
+            if above:
+                ceiling = ", ".join(c for c in REPO_CLASSES if c in allowed) or "none"
+                errors.append(
+                    f"{rel}: repo_access.{key}: {', '.join(above)} above the {key} ceiling for {role} "
+                    f"({team}: {ceiling}); going above a ceiling needs the owner's explicit approval "
+                    "and a change to the ceiling table in scripts/validate_profiles.py"
+                )
+
+        if role in REPO_ACCESS_REVIEW_ROLES and block.get("review_only") is not True:
+            errors.append(f"{rel}: repo_access.review_only: {role} is a review role, so review_only must be true")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Repository root")
@@ -324,6 +443,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Repo access: every profile.yaml declares the repo classes it may write and read.
     errors.extend(check_repo_access(root))
+
+    # Repo access limits: no duplicates, each role within its team ceiling, review roles review only.
+    errors.extend(check_repo_access_limits(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

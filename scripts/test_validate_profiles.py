@@ -325,6 +325,163 @@ class RepoAccessTest(unittest.TestCase):
         self.assertTrue((repo / "profiles").is_dir())
         self.assertEqual(validate_profiles.check_repo_access(repo), [])
 
+    def test_forbidden_character_in_read_fails(self):
+        for value in ("example-org/website", "website.git", "user@website", "host:website"):
+            with self.subTest(value=value):
+                self.write_profile("alpha", f"repo_access:\n  write: []\n  read: ['{value}']\n  review_only: false\n")
+                self.assertEqual(self.errors(), [
+                    f"profiles/alpha/profile.yaml: repo_access.read: {value!r} contains '/', '.', '@' or ':'; "
+                    "declare a class name, never a repository path, host or address",
+                ])
+
+
+ALL_CLASSES = "profiles, plugins, website, workflows, infrastructure, application"
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class RepoAccessLimitsTest(unittest.TestCase):
+    """Ceilings, review roles and duplicates: one bad fixture per rule."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="validate-profiles-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write_profile(self, name: str, write: str, read: str, review_only: str = "false") -> None:
+        path = self.root / "profiles" / name / "profile.yaml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            PROFILE_HEAD + f"repo_access:\n  write: [{write}]\n  read: [{read}]\n  review_only: {review_only}\n"
+        )
+
+    def errors(self) -> list[str]:
+        return validate_profiles.check_repo_access_limits(self.root)
+
+    def test_declarations_at_the_ceiling_pass(self):
+        self.write_profile("platform-engineer", "profiles, plugins, website, infrastructure", "workflows, application")
+        self.write_profile("backend-engineer", "profiles, plugins, website, application", "workflows")
+        self.write_profile("automation-manager", "profiles, workflows", "")
+        self.write_profile("technical-writer", "profiles, plugins", "website, application")
+        self.write_profile("writer", "profiles, website", "")
+        self.write_profile("seo-specialist", "website", "")
+        self.write_profile("data-engineer", "application", "profiles, plugins")
+        self.write_profile("reviewer", "", ALL_CLASSES, "true")
+        self.write_profile("ceo", "", "")
+        self.assertEqual(self.errors(), [])
+
+    def test_write_above_ceiling_fails(self):
+        self.write_profile("writer", "profiles, website, plugins", "")
+        self.assertEqual(self.errors(), [
+            "profiles/writer/profile.yaml: repo_access.write: plugins above the write ceiling for writer "
+            "(Content Studio: profiles, website); going above a ceiling needs the owner's explicit approval "
+            "and a change to the ceiling table in scripts/validate_profiles.py",
+        ])
+
+    def test_read_above_ceiling_fails(self):
+        self.write_profile("n8n-engineer", "workflows", "application, infrastructure")
+        self.assertEqual(self.errors(), [
+            "profiles/n8n-engineer/profile.yaml: repo_access.read: infrastructure, application above the read "
+            "ceiling for n8n-engineer (Automation: profiles, workflows); going above a ceiling needs the owner's "
+            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py",
+        ])
+
+    def test_role_without_a_row_gets_no_access(self):
+        for write, read, key in (("profiles", "", "write"), ("", "website", "read")):
+            with self.subTest(write=write, read=read):
+                self.write_profile("new-role", write, read)
+                value = write or read
+                self.assertEqual(self.errors(), [
+                    f"profiles/new-role/profile.yaml: repo_access.{key}: {value} above the {key} ceiling for "
+                    "new-role (Executives and staff: none); going above a ceiling needs the owner's explicit "
+                    "approval and a change to the ceiling table in scripts/validate_profiles.py",
+                ])
+
+    def test_review_role_with_write_fails_on_the_ceiling(self):
+        self.write_profile("security-engineer", "profiles", "", "true")
+        self.assertEqual(self.errors(), [
+            "profiles/security-engineer/profile.yaml: repo_access.write: profiles above the write ceiling for "
+            "security-engineer (Quality & Security, verifier, cto: none); going above a ceiling needs the owner's "
+            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py",
+        ])
+
+    def test_review_role_with_review_only_false_fails(self):
+        for role in ("reviewer", "security-engineer", "qa-engineer", "verifier", "cto"):
+            with self.subTest(role=role):
+                self.write_profile(role, "", ALL_CLASSES, "false")
+                self.assertEqual(self.errors(), [
+                    f"profiles/{role}/profile.yaml: repo_access.review_only: {role} is a review role, "
+                    "so review_only must be true",
+                ])
+                (self.root / "profiles" / role / "profile.yaml").unlink()
+
+    def test_other_roles_may_have_review_only_false(self):
+        self.write_profile("debugger", "profiles", "workflows", "false")
+        self.assertEqual(self.errors(), [])
+
+    def test_duplicate_class_in_a_list_fails(self):
+        for write, read, key in (("profiles, plugins, profiles", "", "write"), ("", "website, website", "read")):
+            with self.subTest(key=key):
+                self.write_profile("technical-writer", write, read)
+                value = "profiles" if key == "write" else "website"
+                self.assertEqual(self.errors(), [
+                    f"profiles/technical-writer/profile.yaml: repo_access.{key}: {value!r} is listed more than once",
+                ])
+
+    def test_class_in_both_write_and_read_fails(self):
+        self.write_profile("technical-writer", "profiles, plugins", "plugins, website")
+        self.assertEqual(self.errors(), [
+            "profiles/technical-writer/profile.yaml: repo_access: 'plugins' is in both write and read; "
+            "list it only in write (write implies read)",
+        ])
+
+    def test_malformed_blocks_are_left_to_check_repo_access(self):
+        path = self.root / "profiles" / "reviewer" / "profile.yaml"
+        path.parent.mkdir(parents=True)
+        for block in ("", "repo_access: none\n", "repo_access:\n  write: profiles\n  read: [nope]\n  review_only: true\n"):
+            with self.subTest(block=block):
+                path.write_text(PROFILE_HEAD + block)
+                self.assertEqual(self.errors(), [])
+
+    def test_ceiling_table_is_path_free_and_complete(self):
+        tables = validate_profiles.REPO_ACCESS_TEAM_CEILINGS
+        self.assertIn(validate_profiles.REPO_ACCESS_DEFAULT_TEAM, tables)
+        for team, (write, read) in tables.items():
+            with self.subTest(team=team):
+                self.assertLessEqual(write | read, set(validate_profiles.REPO_CLASSES))
+        for role, team in validate_profiles.REPO_ACCESS_ROLE_TEAMS.items():
+            with self.subTest(role=role):
+                self.assertIn(team, tables)
+        for role in validate_profiles.REPO_ACCESS_REVIEW_ROLES:
+            with self.subTest(role=role):
+                write, _ = tables[validate_profiles.REPO_ACCESS_ROLE_TEAMS[role]]
+                self.assertEqual(write, frozenset())
+
+    def test_every_role_in_the_table_is_a_real_profile(self):
+        repo = SCRIPTS.parent
+        for role in validate_profiles.REPO_ACCESS_ROLE_TEAMS:
+            with self.subTest(role=role):
+                self.assertTrue((repo / "profiles" / role / "profile.yaml").is_file())
+
+    def test_cli_fails_on_a_limit(self):
+        self.write_profile("reviewer", "", ALL_CLASSES, "false")
+        (self.root / "skills").mkdir()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "- profiles/reviewer/profile.yaml: repo_access.review_only: reviewer is a review role, "
+            "so review_only must be true",
+            result.stderr,
+        )
+
+    def test_real_repo_profiles_pass(self):
+        repo = SCRIPTS.parent
+        self.assertTrue((repo / "profiles").is_dir())
+        self.assertEqual(validate_profiles.check_repo_access_limits(repo), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,7 @@ repo_access:
   review_only: false            # true for a review role; then write is []
 ```
 
-- **The six classes** are the only values: `profiles` (the org's profiles and skills repository), `plugins` (its own Hermes plugins), `website`, `workflows` (automation workflow definitions), `infrastructure` (infrastructure and deploy configuration) and `application` (product code). A class is a name. Never write a repository name, path, host or user in a proposal.
+- **The six classes** are the only values: `profiles` (the org's profiles and skills repository), `plugins` (its own Hermes plugins), `website`, `workflows` (automation workflow definitions), `infrastructure` (infrastructure and deploy configuration) and `application` (product code). Each class is one of these six names. Never write a repository name, path, host or user in a proposal, and never invent a seventh class.
 - `read` lists only classes that are not in `write`, because write access includes read.
 - A review role is `review_only: true` with `write: []`; its `read` lists the classes it reviews.
 - A role with no repository needs states `write: []` and `read: []` explicitly. Leaving the block out is not the same as stating there is no need.
@@ -34,6 +34,8 @@ A line without a reason is incomplete. A class with no reason comes out of the b
 
 A ceiling is the most a team's roles are expected to need. It is a limit on what HR may propose without asking more, **not a grant**: most roles need less than their team's ceiling, and the proposal asks only for what the role's work shows.
 
+**The instance's repo-access matrix is authoritative.** The table below is a working copy for drafting proposals. When the two differ (as the request, `ceo` or a copy the requester supplied shows; HR does not search for the matrix), the matrix is right, and HR says so in the proposal, naming the class and the difference, rather than quietly following either. A limit that a class name cannot express (for example `website` for `platform-engineer` is CI files only) lives in the instance's matrix, not in the declaration: the declaration says `website` and nothing more.
+
 | Team or role | Write | Read |
 |---|---|---|
 | Platform & Reliability | `profiles`, `plugins`, `infrastructure`, `website` (CI files only) | all six classes |
@@ -51,7 +53,7 @@ Read the table as follows:
 - A proposal for a role in a team **stays inside that team's row**. State it: "inside the ceiling for `<team>`".
 - A role that **asks for more** (a write class outside its row, or a read class beyond it) says so in plain words, gives the reason, and marks it **needs the human principal's explicit OK** (below). It is not folded into the rest of the approval.
 - A role whose team is not decided yet is measured against the nearest team's row, and the proposal says which and why.
-- "CI files only" for `website` means the role writes the repository's continuous-integration files, not its content.
+- "CI files only" for `website` means the role writes the repository's continuous-integration files, not its content. The declaration cannot say this; the instance's matrix does, so the proposal names the limit in its reason line and leaves enforcement to the matrix.
 - An executive or staff role that gates a repository (for example, it approves what is merged there) states which class and why; otherwise it declares `write: []`.
 
 ## When the declaration asks for more than the ceiling
@@ -66,7 +68,7 @@ Mark the line, in the proposal or the re-charter and again in the owner summary:
 
 State this follow-up in the proposal, in these words or equivalent:
 
-- After approval, the instance provisions **one identity per profile for each class in `write`**: scoped to the project, never shared between profiles, and never used for a client's repository. It then verifies the identity, or records "none needed" (for example when the role will only commit locally and another profile pushes). This happens **before the profile gets cards that change a repository**.
+- After approval, the instance provisions **one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository**, for each repository that belongs to a class in `write`. It then verifies the identity, or records "none needed" (for example when the role will only commit locally and another profile pushes). This happens **before the profile gets cards that change a repository**.
 - A class in `read` or a `review_only` role needs no write identity.
 - The identities live in the instance's own records, not in the profiles repository, and the profile files carry only the declaration.
 
