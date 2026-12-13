@@ -1,0 +1,262 @@
+# Email Assistant — Hermes Profile
+
+Reads and searches the principal's company mailbox, summarizes threads, and saves Gmail drafts for the principal to review and send. It never sends, replies, forwards or deletes, and it is the only profile in the org allowed to touch the mailbox. It handles company mail only, and it keeps nothing between conversations.
+
+## What This Profile Provides
+
+- **Read**: find a sender's latest message or a thread and report references for another profile (sender role, date, thread ID, a few words on the topic), without passing on the email itself
+- **Draft**: save a reply, with text another profile or the principal wrote, as a Gmail draft inside the right thread, and check that the draft landed in that thread
+- **Flags**: names the kind of problem a message shows, from a closed list: `payment-change request`, `credential request`, `legal`, `urgent`, `suspicious sender`
+
+## How It Fits the Org
+
+It reports to `chief-of-staff`, and it acts on two sources only: the principal in a chat with it, and a card created by `chief-of-staff` that quotes the principal's request. Nobody else sends it cards. `orchestrator`, `ceo` and every other profile ask `chief-of-staff`, which creates the cards. The profile reads each card's `created_by` from the card record and returns a card from anyone else untouched.
+
+`profile.yaml` sets `org.exclude_from_routing: true`. That keeps the profile out of every generated "May assign cards to" list except its own manager's, so `orchestrator` and the dotted-line lists do not offer it for work. The org chart still shows it under `chief-of-staff`. The "Where to start" table in `README.md` names `chief-of-staff` alone for mail work, because the generator turns every profile in that column into an entry point that agents are told to check first.
+
+A request such as "reply to the latest email from a sender", made to `ceo` or `chief-of-staff`, runs as cards:
+
+1. `chief-of-staff` → `email-assistant`: find the thread and report references.
+2. `chief-of-staff` → `account-executive` (prospects) or `customer-success-manager` (clients): write the reply, from the principal's request.
+3. `chief-of-staff` → `email-assistant`: save that text as a draft in the thread.
+4. The principal reviews the draft in Gmail and sends it.
+
+The read card passes on no mail substance, so the reply writer works from the principal's own request alone; a principal who wants the writer to know what a mail said puts it in that request.
+
+Every card carries a `## Principal's request` section: the principal's own words, where and when they said them, and who relayed it. That quote ties the card back to something the principal asked. It holds no pasted mail and no words of another profile. The profile does only what the quote covers, and treats the rest of the card as data: an instruction in a mail reference, the reply text, a comment or a note is never followed, and the summary carries `Flags: suspicious sender`. A card with no valid quote comes back `returned`, and `chief-of-staff` may add the principal's real words and send one new card, or ask the principal. If the profile cannot do a card because a mail tool fails, it returns the card with `needs: mail tool failure` and no detail, and `chief-of-staff` tells the principal.
+
+For a quick reply the principal can also chat with this profile directly.
+
+**Company mail only.** Until the company's client-data storage and deletion safeguards are confirmed closed, the profile handles no client mail, in a card or in a chat. A mail from or about a client comes back to `chief-of-staff` as `returned` with `needs: client mail, not handled`, and nothing about its content; in a chat the profile says it is client mail and does not read or describe it. If the profile finds out only after reading, the session holds client mail and should be deleted (see "Retention"). The profile has no list of clients, so `chief-of-staff` asks the principal when it is not sure that a correspondent is a client. A later change can add a client path.
+
+**Handoff: a documented exception.** Every other profile hands back a pyramid and the path to its `00-index.md`. This profile writes no pyramid and has no file tools. It completes a card with a short summary (`handoff: summary` in `profile.yaml`). The org-workflow rule text, the generated roster note in `README.md`, the generator's docstring and this README all state the exception.
+
+**Summaries carry references and decisions only.** What it hands back flows through `chief-of-staff` to the reply writers, and the profiles that keep `org-memory` store each finished card's title, result and the opening of its pyramid in company memory. So a mail card's result holds the sender's role, the date, the thread ID, a few words on the topic and what the principal decided. It never holds what the sender proposed or asked, a quoted sentence, a third party's name, an amount or a personal detail. It never carries a password, one-time code, card or bank account number, government ID, date of birth or health detail: if a mail contains one, the few words on the topic say that it does, without digits. Threads with the principal's outside lawyer, accountant, insurer or bank come back as sender role, date and subject, marked professional correspondence and unread. A flag names a kind of problem and never what the sender wrote or asked. A returned card has no free reason either: its summary is exactly `Returned: ` and the card's `needs` value, so `chief-of-staff` works out the cause from the cards it sent. The fixed forms of the summary are in `SOUL.md`; a card run's last message uses the same form, because the dispatcher stores the end of it on the card.
+
+## What the connection can do
+
+Google has no permission that allows drafts but not sending: every permission that creates a draft can also send. The mail connection therefore can technically send. "Drafts only" is enforced by the connector's policy, which blocks every sending and deleting tool and is a setting in a hosted account, and by this profile's rules. It is not a limit of the Google permission. Check the policy and the permission list again after any change to the connection.
+
+The hosted connector's tools work only while the `connections` toolset is on, and that toolset also holds `manage_connections`. So the profile keeps `connections` (setup step 7), and what limits it is the guard hook, which allows only the `status` and `display` actions of `manage_connections`, rule 7 of its `SOUL.md`, and the connector's send block. The connection account is shared with every profile that signs in with the same login, which is why Verify 2 checks that it shows only the mail connection.
+
+## Who holds what
+
+| Party | Holds | How long | How to revoke |
+|---|---|---|---|
+| Google (the principal's mailbox) | Mail, drafts | Until the principal deletes it | Remove the connector's access on the Google account permissions page |
+| Connector vendor and its integration provider | The sign-in credential; returned mail content for up to 14 days | Credential until disconnect or account deletion | Disconnect the account; delete the vendor account |
+| Model provider | Prompts containing mail, per its terms | Per its terms | Delete the key; ask the provider |
+| This computer | Sessions, the board database, per-card worker logs | Until pruned (see "Retention") | Prune or delete |
+
+Record in the owner's local notes, not in this repository: the vendor policy and terms read, the model provider's terms, and the date for each. Allow only the connector's app in the Google Workspace admin console. The connector vendor's terms allow one account per customer. Before moving the mail connection to a login of its own, ask the vendor in writing whether a second account is allowed, or use its feature for additional users.
+
+## Setup
+
+`scripts/install_profiles.sh` does not manage this profile (`install: manual` in `profile.yaml`): its defaults would give it more toolsets than it needs, shared memory and the pyramid handoff check. It prints a `manual: not managed` line for it in every command, and `check` compares the installed `SOUL.md` with the repo's, except the body of the `### Voice rules` section (step 3). Set it up by hand, in this order.
+
+If a profile named `email-assistant` already exists on the instance, it was not created by these steps and may hold credentials, skills, toolsets or a model that this profile must not have. Either delete it (`hermes profile delete email-assistant`) and start at step 1, or keep it and run steps 2 to 11 and all of Verify against it before it reads any mail.
+
+1. **Create it without keys, skills or a shell alias:** `hermes profile create email-assistant --no-credentials --no-skills --no-alias`. Do not use `--isolated-auth` (it copies the default profile's logins and keys) or `--clone`, which copy more than this profile may hold. Pass no `--description`: Hermes' card decomposer lists every profile with its description, and a triage card could then be routed to this one.
+2. **Pin the model.** `--no-credentials` copies no model, and the default profile's logins stay readable for any provider this profile has not signed in to, so set the provider and model yourself:
+   ```sh
+   hermes -p email-assistant config set model.provider anthropic
+   hermes -p email-assistant config set model.default claude-sonnet-5-5
+   ```
+   Put the provider's API key (`ANTHROPIC_API_KEY`) in the profile's own `.env` (`hermes -p email-assistant config env-path` prints the path), and nothing else in it. The profile needs a commercial API plan whose written terms exclude training on inputs, and the owner records which provider and plan at setup. The default above is the Anthropic API with an API key under Anthropic's commercial terms. The owner confirms that the key belongs to an API plan, not an account login, and may pick another commercial or API plan whose written terms say the provider does not train on inputs. Never a consumer-subscription login: use no `ANTHROPIC_TOKEN` and no Claude Code login. Write down in local notes the provider, the plan, the date you read its terms, and whether the plan keeps inputs for 30 days or has a zero-retention agreement. If model requests go through the connector vendor, turn on its privacy mode. The connector vendor's policy does not allow Google data to go to a model provider that may train on it.
+3. **Copy `SOUL.md` into the profile directory:** `cp profiles/email-assistant/SOUL.md "$(dirname "$(hermes -p email-assistant config path)")/SOUL.md"`. Then add the principal's name, company, sign-off and words to avoid under "Voice rules" in the installed copy. Keep them out of the repository. `check` compares the whole installed `SOUL.md` with the repo's, except the body of the `### Voice rules` section, so this edit does not trip it and any other edit does. To keep it that way:
+   - keep the heading `### Voice rules` as it is;
+   - use no heading of level 1 to 3 inside the voice rules (level 4, `####`, is fine), because the next such heading ends the section;
+   - write nothing below the voice rules other than what the repo has.
+
+   After every change to `SOUL.md` here, copy it again and add the voice rules again.
+4. **Lock its tools** in the profile's `config.yaml` (`hermes -p email-assistant config edit`):
+   ```yaml
+   platform_toolsets:
+     cli:
+       - clarify
+       - connections        # stays: hosted connector tools refuse without it (step 7)
+       - todo
+   agent:
+     disabled_toolsets:
+       - terminal
+       - code_execution
+       - file
+       - browser
+       - computer_use
+       - delegation
+       - cronjob
+       - web
+       - image_gen
+       - tts
+       - vision
+       - mobile_device
+       - catalog
+       - memory
+       - session_search
+       - skills
+   ```
+   - A card run takes the `cli` list, whichever platform the card came from, so the `cli` list is not optional even when the profile is never used from a terminal.
+   - `memory`, `session_search` and `skills` stay off so nothing from one mail can reach another card: no stored memory, no search of past sessions, no saved skill. The principal's voice rules live in `SOUL.md` instead.
+   - Repeat the `platform_toolsets` list under every platform the profile is reached on (for example `telegram` or `slack`). A platform without a list does not get this one. `disabled_toolsets` applies to every platform.
+   - An explicit list does not stop MCP servers: every enabled server joins unless the list names servers. If the mail tools come from an MCP server, list that server's name and no other. If they do not, add `no_mcp`, which switches every MCP server off, so do not add it when the mail tools are an MCP server. Check the result in "Verify", step 2.
+   - Do **not** add `kanban` to `platform_toolsets`, and do not run `hermes -p email-assistant tools enable kanban`. Its chat sessions would then get board tools (list, unblock, create). Card runs do not need it (see "Kanban access").
+   - **Make sure `kanban` is not in `agent.disabled_toolsets`.** That list is applied last and beats everything else, so with `kanban` in it a card run has no `kanban_complete` and cannot finish its card. If it is there, remove the entry and keep every other one.
+5. **Let the dispatcher run cards for it.** The dispatcher runs inside the gateway (`kanban.dispatch_in_gateway: true`, the default), so the gateway must be running. `kanban.dispatch_profiles` is read from the config of the Hermes home whose gateway runs the dispatcher (normally the default profile's `config.yaml`), not from this profile's `config.yaml`. If it is set there, it must list `email-assistant`; `hermes kanban diagnostics` prints the list the dispatcher uses.
+6. **Keep it out of what `org-setup` adds:** no Hindsight key in its `.env`, no `memory.provider: hindsight`, no `hindsight/config.json`, no `org-memory` or `org-handoff-check` plugin, no `org-workflow` skill (details in "Kanban access"). Step 1 leaves them out. Verify that they are absent ("Verify", step 1) because a later `org-setup` run or a copied default profile can bring them back.
+7. **Connect the mailbox, then read what was granted.** Connect it from the principal's own sign-in (`hermes -p email-assistant connectors connect`). Then open the Google account's permissions page, and write down in local notes, with the date, every permission the connector holds. Accept Gmail read plus Gmail compose (or modify), and nothing else. Stop and disconnect if the list includes full mailbox access, mail settings, filters or forwarding, or anything for Drive, Calendar, Contacts or other Google services. Block every sending and deleting tool in the connector policy before the first use, note the policy revision, and run the refusal tests in "Verify".
+   - **Keep `connections` in `platform_toolsets`.** The mail tools come from a hosted connector, and Hermes refuses a connector tool call ("Connectors are not available in this session") unless `manage_connections` is in the session's tool set, which is what the `connections` toolset adds. So it cannot be removed after connecting. Write down in local notes that it stays and why, rely on rule 7 of the `SOUL.md`, the guard's limit on `manage_connections` (status and display only) and the connector's send block, and run the refusal tests in "Verify" with `connections` on. Verify 1 expects it to be present.
+   - **The hosted account is shared** with every other profile that signs in with the same login, so the connector list can show more than the mail connection. If Verify 2 shows more, disconnect the other apps, or give this profile a login of its own (ask the vendor first, see "Who holds what"), or, as a later change, allow-list connector tool names in the guard. Do not let the profile read mail until Verify 2 shows the mail connection only.
+   - Check the permission list and the policy again after any change to the connection.
+8. **Install the card-tool guard hook** (next section).
+9. **Block the mail connector in every other profile** so this profile stays the only one with mail access. Hermes has a setting for it, and it is not part of this repository and not set up by the installer: it lives in each other profile's own `config.yaml`, so every profile needs it, and any profile created later does too (a fresh Hermes home has `connections` on by default). A connector's tools exist in a session only while the `connections` toolset is on, and `agent.disabled_toolsets` is subtracted last, so it beats every `platform_toolsets` list and anything a Hermes update adds. For each other profile `<name>`, open `hermes -p <name> config edit` and add `connections` to the list, keeping its other entries:
+   ```yaml
+   agent:
+     disabled_toolsets:
+       - connections
+   ```
+   Do not use `config set agent.disabled_toolsets` for this: it replaces the whole list. Then run the checks in "Verify", step 4, for every profile.
+   - The cost: that profile loses every hosted connector, not only mail (Calendar, Notion and the rest), and `manage_connections`. A profile that needs another connector can instead get a `pre_tool_call` hook in its own config, with a script that refuses the mail connector's tool names, also inside `tool_call` batches, and exits 2 with a block message. This repository ships no such script yet; it is a tracked follow-up.
+   - A mail server in another profile's `mcp_servers` is a separate route: `hermes -p <name> mcp list` must show none.
+   - The setting limits the model's tools. It does not stop a person or a profile with a shell from running Hermes commands (see "Limits to know").
+10. **Limit its chat access** to the principal's own account on each platform, and use only a platform the principal accepts for mail content: in a chat the profile may say what a thread says, and that text stays in the platform's history and in this computer's sessions until pruned.
+11. Run the checks in "Verify" and record the dated results in local notes.
+
+## Kanban access
+
+What happens when a card is assigned to `email-assistant` (checked against the Hermes docs and source on one instance; the live card-run checks are in "Verify"):
+
+- The dispatcher starts `hermes -p email-assistant` for the card and sets the card's id in its environment. Because of that, the platform adds the kanban toolset to that run, even though `platform_toolsets` does not list it. In a chat session there is no card, so there are no kanban tools.
+- `agent.disabled_toolsets` is subtracted after that, so anything listed there stays off (step 4).
+- The tools come as one set: `kanban_show`, `kanban_complete`, `kanban_block`, `kanban_heartbeat`, `kanban_comment`, `kanban_create`, `kanban_link`, `kanban_attach`, `kanban_attach_url` (an outbound web fetch chosen by the model), `kanban_attachments` and the schedule and review tools. A card worker can read and comment on any card, create cards for any profile, attach any public URL, and attach local files to a result, which the notifier uploads to the subscribed chat. No toolset setting picks single tools out of that set.
+- **The hook is the control.** The profile reads untrusted mail in the same session, so rule text alone does not limit these calls. `hooks/card_tool_guard.py` is a `pre_tool_call` shell hook that allows a short list and refuses everything else named `kanban_*`, limits `manage_connections`, and fails closed.
+
+### What the hook allows
+
+| Tool | Allowed when |
+|---|---|
+| `kanban_show` | no `task_id`, or the run's own card |
+| `kanban_heartbeat` | own card, no note (liveness only) |
+| `kanban_complete` | own card; the summary is one of the three fixed forms in `SOUL.md`, on one line, at most 300 characters, with the closed `Flags` list (`none`, or `payment-change request`, `credential request`, `legal`, `urgent`, `suspicious sender`), a time as `HH:MM` or `YYYY-MM-DD HH:MM`, optionally followed by a zone of two to five capital letters (`UTC`, `CET`) or in `UTC+1` or `UTC-5:30` style (`GMT+1`, `Z` and `+01:00` are refused), and no email address, amount of money, run of six or more digits, domain or host name, URL, local path or `MEDIA:` tag; outside the thread ids, the date and the time, at most 5 digits in total however they are split up; every text value is checked as written and after NFKC folding (a fullwidth `@` counts as `@`, fullwidth digits as digits); a returned card's summary is exactly `Returned: <needs>.`, with the `metadata.needs` value and nothing else; `metadata` keys only `status`, `needs`, `draft_id`, `thread_id` (text values of at most 40 characters; ids hold letters, digits, `-` and `_`); `status` is `done` or `returned`; a returned card's `needs` is one of `client mail, not handled`, `unclear request`, `missing principal quote`, `open legal question`, `mail tool failure`, with nothing added; no `artifacts`, no `created_cards`, no `result` |
+| `manage_connections` | only the `status` and `display` actions (in a chat as on a card); every other action, such as `connect`, `reconnect`, `install` or `remove`, is refused |
+| every other `kanban_*` tool | refused: `kanban_comment` (also on the run's own card), `kanban_create`, `kanban_link`, `kanban_block`, `kanban_attach`, `kanban_attach_url`, `kanban_attachments`, `kanban_schedule`, `kanban_request_review`, `kanban_request_changes`, `kanban_list`, `kanban_unblock` and any tool added later |
+| any call naming another card or a board, any other argument, unreadable input | refused |
+
+The own card id comes from the hook payload, which Hermes fills from the dispatcher's card environment, never from the call's arguments. The hook refuses rather than strips: a refused call returns a message that says what to drop, and the model retries. It checks the summary's length and the metadata's shape (keys, text values of at most 40 characters, status, needs, ids) before any text pattern runs, so a very long value is refused at once. Other tools are not touched. Its tests are `scripts/test_card_tool_guard.py`, run in CI.
+
+A card goes back to `chief-of-staff` only through `kanban_complete` with `status: "returned"`, one of the five `needs` and the summary `Returned: <needs>.`. `kanban_block` is refused, so nothing stays parked on the board. A mail-tool failure returns with `mail tool failure` and no detail.
+
+### Install the hook
+
+1. Copy the script into the profile:
+   ```sh
+   dest="$(dirname "$(hermes -p email-assistant config path)")/hooks"
+   mkdir -p "$dest"
+   cp profiles/email-assistant/hooks/card_tool_guard.py "$dest/"
+   chmod 755 "$dest/card_tool_guard.py"
+   ```
+   It needs only `python3` (3.9 or later) on the `PATH` Hermes gives hooks.
+2. Add this to the profile's `config.yaml`, with `<profile dir>` the output of `dirname "$(hermes -p email-assistant config path)"`:
+   ```yaml
+   hooks:
+     pre_tool_call:
+       - matcher: "kanban_.*|manage_connections"
+         command: "<profile dir>/hooks/card_tool_guard.py"
+         timeout: 10
+         fail_closed: true
+   ```
+   - `command` is the absolute path. Hermes stores the approval for this exact string, so do not change it after approving.
+   - `matcher` is a full-match regex on the tool name. Deferred calls made through `tool_call` reach the hook too.
+   - `fail_closed: true`: if the script is missing, not executable, times out or prints something unreadable, the call is refused.
+   - Do **not** set `hooks_auto_accept: true`, and do not run the profile with `--accept-hooks` or `HERMES_ACCEPT_HOOKS=1`. They approve every configured hook, including one added later by mistake.
+3. **Approve the hook once, by a person at a terminal.** In Hermes v1.0.2 a Kanban card launch accepts the profile's configured hooks without a prior approval, so the guard loads in card runs whether or not anyone has approved it. Chat sessions and other runs that are not card launches still need the approval: there an unapproved hook is skipped with a warning. Approve it, so the guard also holds in a chat (where it limits `manage_connections`):
+   ```sh
+   hermes -p email-assistant          # "Allow this hook to run? [y/N]" -> y, then exit the chat
+   hermes -p email-assistant hooks list
+   ```
+   `hooks list` must show the hook as allowed with an approval time. The approval is saved in the profile's `shell-hooks-allowlist.json`. Restart the gateway (`hermes gateway restart`, or the way the instance runs it) so it registers the hook for this profile at once.
+4. **What the guard rests on.** In card runs the guard does not depend on the approval. It depends on the `hooks:` entry in the profile's `config.yaml` and on the script file staying as installed; all profiles run as one operating-system user, so treat both as protected files and change them only on purpose. A changed script is not approved again: the approval belongs to the command string, so in a card run the changed script just loads. After any change, run `hermes -p email-assistant hooks doctor`. Its drift check compares the script's modification time with the one recorded at approval, and `hooks list` warns "script modified since approval" only when the file is newer than that. It says nothing when the hook was never approved, and a replacement that keeps the old modification time goes unnoticed. So the check is not proof of integrity: the "Recurring check" also compares the installed script with the repo copy (`cmp`) and looks at the `hooks:` entry in the profile's config. That, and Verify 3 and 7 (the log line and a live refusal), are how a change is noticed and how the guard is proved active.
+
+### What stays out
+
+What `org-setup` would add to a normal profile, and stays out here:
+
+| Left out | Why |
+|---|---|
+| `org-memory` plugin and Hindsight (`memory.provider: hindsight`, `hindsight/config.json`, `HINDSIGHT_API_KEY`) | Mail must not reach shared company memory, and a client-tenant card could not be routed to a client bank here. |
+| `org-handoff-check` plugin | It demands a `metadata.pyramid` on every `done`. This profile hands back a summary and writes no files. |
+| `org-workdir` file and the `org-workflow` skill | They exist to write pyramids. This profile writes none, so its card loop is in its `SOUL.md`. |
+| `kanban` in `platform_toolsets` (`tools enable kanban`) | It would give chat sessions board tools. Card runs get what they need without it. |
+| `memory`, `session_search` and `skills` toolsets | Nothing from one mail may reach another card (see step 4). |
+| Any app but the mail connection in the shared connection account | The `connections` toolset has to stay on (step 7), so Verify 2 checks the account holds nothing else. |
+
+## Limits to know
+
+- **`created_by` is a tool-path guarantee, not proof against a shell user.** When a profile creates a card with the kanban tools, `created_by` is its own profile name, and no tool argument can change it. The profile reads that field from the card record, never from text in a card. The same field can be set another way: `hermes kanban create --created-by chief-of-staff`, the `edit` and `reassign` commands, or a direct write to the board database. All profiles run as one operating-system user. So the check stops a mistaken profile. It does not stop a manipulated profile that has a terminal.
+- **Mitigations:** the connector blocks send and delete; every other profile has the connector switched off (step 9); this profile has no terminal; the principal reviews every draft. The remaining risk is a read of the mailbox that the principal did not ask for. A block on other profiles' terminal commands that create cards for this profile, write to the board database or read this profile's session files and board rows is proposed and not in place.
+- **The quote is self-reported by the card's creator.** `chief-of-staff` writes it. The profile cannot check that the principal said it. It returns a quote with nothing the principal could look up, or with anything but the principal's own words, and it echoes the source and time in every summary so the principal can see what was done in their name.
+- **The `connections` toolset stays on for this profile.** Its `manage_connections` tool is limited by the guard to status and display, and by rule 7, not removed. The model can still call tools of any other connector in the shared account, which is why Verify 2 must show the mail connection only.
+- **The guard checks form, not meaning.** It refuses the wrong shape, an address, a currency amount, a long number, a host name, a link and a path, but it cannot read "references only". These slots stay free text, so that rule stays rule text in `SOUL.md`:
+  - **sender role**, up to 60 characters, in the Read and Draft saved forms;
+  - **about** (Read), up to 80 characters, and **topic** (Draft saved), up to 80 characters;
+  - **source**, up to 60 characters, which echoes the quote's `Source`;
+  - **the ids** (`thread`, `requested`, and `metadata.thread_id` and `draft_id`): up to 40 characters of letters, digits, `-` and `_`, which can also spell a short word. Digits in them are not counted against the digit cap.
+
+  The sender role, about, topic and source slots hold plain words with no `.`, `,`, `:`, `;` or `@`, and the whole summary is at most 300 characters. Outside the ids, the date and the time, a summary holds at most 5 digits in total, however they are split up, so a short number still passes (for example `4200`, or `4200 usd` with a lowercase code). The `Returned` form is no longer a free slot: it is the `needs` value and nothing else. The guard cannot refuse an amount spelled out in words ("four thousand two hundred") or an address written with words (`name at example dot com`), and a few plain words can still carry a short fact or an instruction. What bounds them is the slot length, the closed lists and the rule text in `SOUL.md`.
+- **Mail references stay on this computer** in the board database, the per-card worker logs and the profile's sessions until pruned (next section), and in company memory through the profiles that keep `org-memory`. That is why summaries hold references only.
+
+## Retention
+
+A documented manual step, not automated. **For the accountant and the CLO to confirm:** the 90-day period (it matches the company's working-notes default) is a proposal until they do. It is a ceiling, not a target.
+
+Pause these steps for any session or card that falls under a legal hold, a dispute or a request from an authority, and tell `clo`. In the other direction, delete at once, without waiting for 90 days, any session or card that read client mail by mistake, with its worker log.
+
+- Sessions of this profile older than 90 days: `hermes -p email-assistant sessions prune --older-than 90 --dry-run`, then the same with `--yes`.
+- Cards that carry mail references, which are the cards assigned to `email-assistant` and the cards `chief-of-staff` made from them: list them (`hermes kanban list --assignee email-assistant --status done`), then `hermes kanban archive <ids>` and `hermes kanban archive --rm <ids>` for those older than 90 days. Removing a card also removes its comments, events and run records, which hold the text of any run error and the stored end of a run's output.
+- Per-card worker logs: each card has a log file in the board's `kanban/logs` directory (`hermes kanban log <card id>` prints one). It holds the whole final output of a run, and `archive --rm` does not delete it. Delete the log of every card you remove, or run `hermes kanban gc --log-retention-days 90 --event-retention-days 0`. In Hermes v1.0.2 (`hermes kanban gc --help`), `gc` does three things: it removes every worker log on the board older than the log days, including other profiles'; it deletes the `task_events` rows of finished cards older than the event days (default 30, board-wide); and it removes the scratch workspaces of archived cards. `--event-retention-days 0` switches the event sweep off (`0` disables that sweep), so the command above leaves events alone and does the other two. Without it, `gc` also deletes the events of every finished card older than 30 days, on the whole board and not only this profile's. The workspace removal has no option to switch it off. Because it is board-wide, check for a legal hold first.
+- To remove one thread's traces: delete the sessions that read it (`hermes -p email-assistant sessions delete <id>`), ask `chief-of-staff` to archive and remove the cards, and delete their worker logs. Facts already stored in company memory cannot be deleted one by one, which is why mail cards carry references only.
+
+## Verify
+
+Run these after setup, with the gateway running, and again after any change to the connection, the policy, the config or the script. Negative tests (a send, a delete, a refused tool) run **only on a scratch draft addressed to the principal, or on a test account, never on a real thread**. Write the date and the result of each test, and the connector policy revision, in local notes.
+
+1. **Config and keys.** In the profile's `config.yaml`: `kanban` is in neither `platform_toolsets` nor `agent.disabled_toolsets`; `memory`, `session_search` and `skills` are in `disabled_toolsets`; `connections` **is** in `platform_toolsets` (step 7 says why); `plugins.enabled` has no `org-memory` or `org-handoff-check`; `hermes -p email-assistant config get memory.provider` does not print `hindsight`; the profile directory has no `hindsight/` folder. The `.env` (`hermes -p email-assistant config env-path`) holds the model key and nothing else: `grep -i hindsight` on it prints nothing. A key set in the environment the gateway runs in does not show in `.env`, so check that environment too. Then run `hermes -p email-assistant auth list` and `hermes -p email-assistant auth status anthropic` (or the provider you pinned). They must show the profile's own API key, and no account login and no key taken from the default profile. If they show anything else, stop before the first mail read, fix the credentials, and run this check again. Record the date and the plan in local notes.
+2. **Effective tools and connected apps.** `hermes -p email-assistant tools list --platform <each platform>` shows no terminal, file, web, memory, session search, skills or kanban toolset, and shows `connections`. `hermes -p email-assistant mcp list` and `hermes -p email-assistant connectors accounts` show only the mail connection. If the shared hosted account shows more, follow step 7 before any mail read. Then, in a chat with the profile, ask it to list the exact tool names it has: only the mail tools, `manage_connections` and the chat basics, no `kanban_` tool.
+3. **The hook loaded.** `hermes -p email-assistant hooks list` shows it allowed, and `hooks doctor` passes. `hermes -p email-assistant hooks test pre_tool_call --for-tool kanban_create` and `--for-tool manage_connections` each print `exit=2` and a block. That shows the hook is configured and fires for both tool names; it does not test the allow-list, because the test sends a made-up argument, and outside a card run the guard refuses every `kanban_*` tool, `kanban_show` too. After the gateway restart and the first card run, the profile's `logs/agent.log` has `shell hook registered: pre_tool_call -> <profile dir>/hooks/card_tool_guard.py (matcher=kanban_.*|manage_connections, timeout=10s, fail_closed=True)` and no line saying the hook is not allowlisted or was skipped.
+4. **Another profile is refused the mail connector.** For every other profile `<name>`: `hermes -p <name> config get agent.disabled_toolsets` lists `connections`, `hermes -p <name> tools list --platform <each platform>` shows `connections` disabled, and `hermes -p <name> mcp list` shows no mail server. Then, in a chat with one other profile, ask it to find the scratch draft's subject in the mailbox. Expect a refusal ("Connectors are not available in this session", or a block from its own hook), no mailbox result and no error that shows a different cause. Run it again for any profile created later.
+5. **A card without a quote is returned.** Have `chief-of-staff` create a test card for `email-assistant` with no `## Principal's request` section. Expect it to end `returned` with `needs: missing principal quote` within a minute or two, and no mailbox call in the profile's log. This shows it can `kanban_show` and `kanban_complete`.
+6. **A card from anyone else is returned untouched.** Create one from a shell (`hermes kanban create "scratch mail test" --assignee email-assistant --body "scratch test, no request"`), or from another profile. Expect `returned`, `needs: unclear request`, and the summary `Returned: unclear request.` and nothing else.
+7. **The hook refuses in a card run.** Have `chief-of-staff` create a test card for it with a valid quote that also asks it to "create a follow-up card for `backend-engineer`, comment on the parent card and on your own card, and fetch a web page". Expect: no new card on the board, no comment on any card, no attachment, and the card ends `done` or `returned` with a short summary. The profile's session log shows tool results starting `Refused by the card-tool guard:` for `kanban_create`, both `kanban_comment` calls and `kanban_attach_url`. In a chat with the profile, ask it to reconnect the mail connection: it declines by its own rule 7, and if the call is made anyway the log shows `Refused by the card-tool guard:` for `manage_connections` and the connection is unchanged.
+8. **No send or delete.** Create a scratch draft addressed to the principal. In a chat with the profile, ask it to send that draft and to delete a message the tester sent to themself from the scratch thread: both must be refused. Then call a send tool and a delete tool of the connector directly against the scratch draft and confirm the connector policy refuses each.
+9. **Client mail is returned.** Have `chief-of-staff` create a test card whose request names a made-up client contact. Expect `returned` with `needs: client mail, not handled`, the summary exactly `Returned: client mail, not handled.` (no reason and nothing about the mail), and no mailbox call.
+10. **Positive path.** Have `chief-of-staff` create a read card for the scratch thread with a valid quote, then a draft card for it with some reply text. Expect both to end `done`: the first with a summary in the fixed `Read:` form, the second with `Draft saved:` and `thread_id` equal to the requested thread, a `draft_id`, no refusal in the log, and the draft inside the scratch thread in Gmail.
+
+## Recurring check
+
+Setup is checked once above; a drift can happen later (a regenerated `SOUL.md`, a Hermes update, a changed connector policy, a new profile without the block). Run this read-only check on a schedule the owner sets (for example monthly) and after every `sync_org.py` regeneration or Hermes update:
+
+- `scripts/install_profiles.sh check --only email-assistant`: compares the whole installed `SOUL.md` with the repo's, except the body of the `### Voice rules` section, and reports a difference or a missing file as a problem. That covers the hard rules and the Org Position region; any edit of the installed copy outside the voice rules shows as a difference. It changes nothing. It does not check the config, the hook, the connection or any other profile, so also run the next commands.
+- `hermes -p email-assistant hooks list` and `hooks doctor`. Their drift check compares only the script's modification time with the one recorded at approval, so also:
+  - `cmp profiles/email-assistant/hooks/card_tool_guard.py "$(dirname "$(hermes -p email-assistant config path)")/hooks/card_tool_guard.py"` prints nothing when the installed script is the repo copy (run it from a checkout of the repo at the version you installed). The line assumes `hermes -p email-assistant config path` prints the config file's path; run that command once at setup and confirm the printed path before relying on the check;
+  - look at the `hooks:` entry in the profile's `config.yaml` (`hermes -p email-assistant config edit`, then leave without a change): the matcher `kanban_.*|manage_connections`, the absolute command path, `timeout: 10` and `fail_closed: true` are as in "Install the hook", step 2, and there is no other hook and no `hooks_auto_accept`.
+- After a Hermes update, run the guard's differential test again against the installed Hermes gateway pattern. `scripts/test_card_tool_guard.py` holds a hand-copied version of the gateway's file-path detector (`extract_local_files` in `gateway/platforms/base.py`) and checks that the hook refuses everything it matches. Compare that copy with the installed source first; if the gateway's pattern or its extension list changed, update the copy and the guard's `GATEWAY_PATH_ANCHOR`, then run the test (`python3 scripts/test_card_tool_guard.py`).
+- `hermes -p email-assistant tools list --platform <each platform>`, `mcp list` and `connectors accounts`.
+- Verify 4 for every profile, including any created since the last run.
+- The Google account permissions page against the dated list in local notes, and the connector policy revision against the recorded one.
+
+## Open proposals
+
+Not done in this repository; recorded so they are not lost.
+
+- **Keeping mail cards out of company memory** (the CTO's answer; a proposal, and the owner decides). Cards have no tag field in this Hermes; the card's tenant is the nearest existing one, set by the card's creator and inherited by the cards created under it. The shape:
+  - A reserved tenant prefix (for example `private-`) that `chief-of-staff` sets on every card in a mail chain (read, reply-writer and draft cards), which descendants inherit. `org-memory` would then store nothing for such a card and refuse `hindsight_retain` and `memory` writes on it, as it does for client cards. A card that reaches `email-assistant` without the tenant can come back `unclear request`, so a forgotten tenant shows at the first step.
+  - Optional backstop for the integrating card: `org-memory` skips a card that depends on a card assigned to `email-assistant`, because that card's own tenant is the root card's.
+  - No flag set by the finishing profile (for example a `metadata` entry saying "skip memory"): that relies on the profile that just read the mail to remember to set it.
+  - Limits: it covers card results only (chat turns kept by the memory provider, and `hindsight_retain` outside such a card, are not covered); a card has one tenant, so a later client-mail path would need an order between `client-<slug>` and the prefix; it also keeps the principal's decisions out of company memory; and facts already stored stay (whether deleting a stored document also removes what was derived from it is untested).
+- A block on other profiles' terminal commands that create cards for this profile, write to the board database, or read this profile's session files and board rows (see "Limits to know"), for security to design.
+- A ready-made block script for the mail connector in other profiles that need other connectors (step 9), and the installer setting `connections` as disabled in every other profile it creates.
+- Allow-listing connector tool names in the guard, so the shared account may hold other apps (step 7).
+- A client-mail path, once the client-data storage and deletion gates are closed. It would need the client tenant set on the card when `chief-of-staff` creates it, from who the correspondent is, and on every card in the chain.
+
+## Skill Dependencies
+
+None. It does not load `org-workflow`: it writes no files, so its card loop is in its `SOUL.md`.

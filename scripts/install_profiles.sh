@@ -16,6 +16,12 @@
 #             setup; exit 1 on a difference.
 #   list      Print each profile name and whether it is installed.
 #
+# A profile with `install: manual` in its profile.yaml is set up by hand (its
+# README says how): every command prints a "manual: not managed" line for it
+# and changes nothing in it; check compares its installed SOUL.md with the
+# repo's, except the body of the "Voice rules" section (the owner fills that in
+# on the instance). Any other `install` value stops the script.
+#
 # Options:
 #   --only "a b c"        Limit the command to these profiles.
 #   --model-from NAME     Copy model settings from this existing profile
@@ -138,8 +144,68 @@ profile_dir() {
 
 profile_dir default >/dev/null || die "'$HERMES -p default config path' failed; is Hermes set up for this user?"
 
+# A profile whose profile.yaml has `install: manual` (top level) is set up by hand (its README
+# says how), because the defaults this script applies would weaken it: it would be created with
+# every toolset, and org-setup would give it shared memory and the pyramid handoff check. This
+# script never creates, updates or configures it; list, install, update, org-setup and check
+# print a "manual: not managed" line for it, and check compares its installed SOUL.md with the
+# repo's outside the "Voice rules" section (read only).
+#
+# install_mode NAME prints "default" (no install key), "manual", or "invalid: <why>". It reads
+# the key the way YAML does for the forms people write: quotes, spaces, a trailing comment and
+# CRLF line endings. Any other value, a second install line, a key that looks like a misspelling
+# of `install` (Install, instal, installation, ...) or a missing profile.yaml is invalid, and the
+# script refuses to run (it fails closed) rather than install the profile with every default.
+# scripts/validate_profiles.py applies the same rule in CI.
+install_mode() {
+  [ -f "$SRC/profiles/$1/profile.yaml" ] || { echo "invalid: no profile.yaml"; return 0; }
+  awk -v sq="'" '
+    function unquote(s,   c) {
+      c = substr(s, 1, 1)
+      if (length(s) >= 2 && (c == "\"" || c == sq) && substr(s, length(s), 1) == c) return substr(s, 2, length(s) - 2)
+      return s
+    }
+    { sub(/\r$/, "") }
+    /^[^ \t#-]/ {
+      line = $0
+      key = line
+      sub(/[ \t]*:.*$/, "", key)
+      key = unquote(key)
+      if (tolower(key) !~ /^inst[a-z0-9_]*$/) next
+      count++
+      if (key != "install" || index(line, ":") == 0) { bad = line; next }
+      value = substr(line, index(line, ":") + 1)
+      sub(/[ \t]+#.*$/, "", value)
+      gsub(/^[ \t]+|[ \t]+$/, "", value)
+      if (unquote(value) == "manual") manual = 1; else bad = line
+    }
+    END {
+      if (count > 1) print "invalid: more than one install line"
+      else if (bad != "") print "invalid: " bad
+      else if (manual) print "manual"
+      else print "default"
+    }' "$SRC/profiles/$1/profile.yaml"
+}
+
+is_manual() { [ "$(install_mode "$1")" = manual ]; }
+
+for dir in "$SRC"/profiles/*/; do
+  name=$(basename "$dir")
+  mode=$(install_mode "$name")
+  case "$mode" in
+    default|manual) ;;
+    *) die "profiles/$name/profile.yaml: install must be 'manual' or left out (${mode#invalid: }); nothing was changed" ;;
+  esac
+done
+
 for name in $only; do
   [ -d "$SRC/profiles/$name" ] || die "no such profile in this repo: $name"
+  if is_manual "$name"; then
+    case "$command" in
+      list|check) ;;
+      *) die "$name is installed by hand (install: manual); see profiles/$name/README.md" ;;
+    esac
+  fi
 done
 
 selected() {
@@ -148,8 +214,45 @@ selected() {
     if [ -n "$only" ]; then
       case " $only " in *" $name "*) ;; *) continue ;; esac
     fi
+    is_manual "$name" && continue
     echo "$name"
   done
+}
+
+# The install: manual profiles in the selection.
+manual_selected() {
+  for dir in "$SRC"/profiles/*/; do
+    name=$(basename "$dir")
+    if [ -n "$only" ]; then
+      case " $only " in *" $name "*) ;; *) continue ;; esac
+    fi
+    is_manual "$name" && echo "$name"
+  done
+}
+
+print_manual() {  # what the owner does by hand
+  for name in $(manual_selected); do
+    echo "manual: not managed  $name ($1 by hand: profiles/$name/README.md)"
+  done
+}
+
+# The generated org-position region of a SOUL.md, markers included; empty when there is none.
+org_region() {
+  sed -n '/^<!-- BEGIN GENERATED: org-position -->$/,/^<!-- END GENERATED: org-position -->$/p' "$1" 2>/dev/null
+}
+
+# A SOUL.md without the body of its "Voice rules" section: the heading line stays, the lines
+# under it are dropped up to the next heading of level 1 to 3 or the generated org-position
+# region. The owner writes the principal's voice rules there in the installed copy only, so
+# check compares everything else.
+outside_voice_rules() {
+  awk '
+    { line = $0; sub(/\r$/, "", line) }
+    skip && (line ~ /^##?#?[ \t]/ || line ~ /^<!-- BEGIN GENERATED: org-position -->$/) { skip = 0 }
+    skip { next }
+    { print }
+    line ~ /^##?#?[ \t]+Voice rules[ \t]*$/ { skip = 1 }
+  ' "$1" 2>/dev/null
 }
 
 # Model settings to give each new profile, one "key value" pair per line.
@@ -213,6 +316,10 @@ do_list() {
   for name in $(selected); do
     if dest=$(profile_dir "$name"); then echo "installed      $name  $dest"; else echo "not installed  $name"; fi
   done
+  for name in $(manual_selected); do
+    if dest=$(profile_dir "$name"); then where="installed  $dest"; else where="not installed"; fi
+    echo "manual: not managed  $name  $where (set up by hand: profiles/$name/README.md)"
+  done
 }
 
 do_install() {
@@ -259,6 +366,7 @@ do_install() {
     fi
   done
   echo "install finished: $installed installed, $skipped skipped, $failed failed"
+  print_manual "install it"
   [ "$failed" -eq 0 ]
 }
 
@@ -278,6 +386,29 @@ do_update() {
     echo "updated: $name"; updated=$((updated + 1))
   done
   echo "update finished: $updated updated, $missing not installed"
+  print_manual "update its SOUL.md"
+}
+
+# Read-only check of a hand-installed profile: is its installed SOUL.md the repo's, apart from
+# the body of the "Voice rules" section (outside_voice_rules)? Prints each problem; returns 1 if
+# there is any. The Org Position region is compared too, as part of everything else.
+check_manual() {  # name
+  echo "manual: not managed  $1 (installed by hand; checking its SOUL.md outside the Voice rules section)"
+  if ! dest=$(profile_dir "$1"); then
+    echo "  not installed: $1 (not counted as a problem)"; return 0
+  fi
+  repo_soul="$SRC/profiles/$1/SOUL.md"
+  if [ ! -f "$repo_soul" ]; then
+    echo "  no SOUL.md in this repo to compare for $1 (its drafts are not installed yet)"; return 1
+  fi
+  if [ -z "$(org_region "$repo_soul")" ]; then
+    echo "  the repo's SOUL.md for $1 has no generated org-position region (run scripts/sync_org.py)"; return 1
+  fi
+  if [ ! -f "$dest/SOUL.md" ] || [ "$(outside_voice_rules "$repo_soul")" != "$(outside_voice_rules "$dest/SOUL.md")" ]; then
+    echo "  SOUL.md differs from the repo outside the Voice rules section, or is missing: $1 (copy it again and add the voice rules: profiles/$1/README.md)"
+    return 1
+  fi
+  echo "  SOUL.md matches the repo outside the Voice rules section: $1"
 }
 
 do_check() {
@@ -301,6 +432,9 @@ do_check() {
     if ! "$HERMES" -p "$name" config get model.default </dev/null >/dev/null 2>&1; then
       echo "no model set: $name"; problems=$((problems + 1))
     fi
+  done
+  for name in $(manual_selected); do
+    check_manual "$name" || problems=$((problems + 1))
   done
   echo "check finished: $checked profiles checked, $problems problems"
   [ "$problems" -eq 0 ]
@@ -489,6 +623,7 @@ do_org_setup() {
   fi
 
   echo "  the gateway runs the Kanban dispatcher: cards are only worked while it runs (hermes gateway status)"
+  [ "$command" = org-setup ] && print_manual "set it up"
   echo "org setup finished: $errors errors"
   [ "$errors" -eq 0 ]
 }

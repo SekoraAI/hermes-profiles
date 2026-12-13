@@ -102,4 +102,4 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Revenue
 - **Reports to:** `cro`
-- **Works with:** `customer-success-manager`, `cmo`, `product-manager`, `clo`, `cfo`, `researcher`
+- **Works with:** `customer-success-manager`, `cmo`, `product-manager`, `clo`, `cfo`, `researcher`, `chief-of-staff`
