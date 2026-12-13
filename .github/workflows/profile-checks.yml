@@ -3,17 +3,18 @@ on:
   push:
     branches: [main]
   pull_request:
-    # This filter does not match LICENSE, CONTRIBUTING.md or INSTALL.md, so a PR that
-    # touches only those never starts this workflow. That is harmless while `validate` is
-    # not a required check; remove the filter before making it one, or such a PR waits for
-    # ever (skills/github-pr-review/references/ruleset-guide.md).
+    # This filter covers every top-level *.md file, because the validator checks their links
+    # and anchors. It still does not match LICENSE, so a PR that touches only LICENSE never
+    # starts this workflow. That is harmless while `validate` is not a required check; remove
+    # the filter before making it one, or such a PR waits for ever
+    # (skills/github-pr-review/references/ruleset-guide.md).
     paths:
       - 'profiles/**'
       - 'skills/**'
       - 'scripts/**'
       - 'plugins/**'
       - 'ORG-CHART.yaml'
-      - 'README.md'
+      - '*.md'
       - '.github/workflows/profile-checks.yml'
 
 permissions:
@@ -22,6 +23,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

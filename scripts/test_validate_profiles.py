@@ -34,6 +34,157 @@ CLEAN = "# Title\n\nFinished content.\n"
 
 
 @unittest.skipIf(yaml is None, "PyYAML not installed")
+class RootMarkdownTest(unittest.TestCase):
+    """check_root_markdown: links and anchors in top-level *.md, README.md's Where to start table."""
+
+    README = ("# Hermes profiles\n\nSee [install](INSTALL.md#update), [the roster](#roster), [chart](ORG-CHART.yaml),\n"
+              "[profiles](profiles/) and [the web](https://example.com/x.md#nope) or <mailto:a@b.c>.\n\n"
+              "## Roster\n\n## Where to start\n\n| You want to… | Start with |\n|---|---|\n"
+              "| Ship it | alpha → beta |\n| Ask around | gamma (or alpha first) |\n\n## Install\n")
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="validate-root-md-test-"))
+        for name in ("alpha", "beta"):
+            (self.root / "profiles" / name).mkdir(parents=True)
+        self.write("README.md", self.README)
+        self.write("INSTALL.md", "# Install\n\n## Update\n\nBack to [the README](README.md#where-to-start).\n")
+        self.write("ORG-CHART.yaml", "schema_version: 1\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def errors(self) -> list[str]:
+        return validate_profiles.check_root_markdown(self.root)
+
+    def test_clean_tree_passes(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_missing_link_target_fails(self):
+        self.write("CONTRIBUTING.md", "# Contributing\n\nRead [the guide](docs/guide.md).\n")
+        self.assertEqual(self.errors(), [
+            "CONTRIBUTING.md:3: link 'docs/guide.md': 'docs/guide.md' does not exist in the repository",
+        ])
+
+    def test_wrong_case_target_fails(self):
+        self.write("CONTRIBUTING.md", "# Contributing\n\nRead [install](install.md).\n")
+        self.assertEqual(self.errors(), [
+            "CONTRIBUTING.md:3: link 'install.md': 'install.md' does not exist in the repository",
+        ])
+
+    def test_broken_anchor_in_same_file_fails(self):
+        self.write("CONTRIBUTING.md", "# Contributing\n\n## Checks\n\nSee [checks](#checks) and [x](#check).\n")
+        self.assertEqual(self.errors(), [
+            "CONTRIBUTING.md:5: link '#check': no heading with anchor '#check' in CONTRIBUTING.md",
+        ])
+
+    def test_broken_anchor_in_other_file_fails(self):
+        self.write("AGENTS.md", "# Agents\n\nSee [update](INSTALL.md#updates).\n")
+        self.assertEqual(self.errors(), [
+            "AGENTS.md:3: link 'INSTALL.md#updates': no heading with anchor '#updates' in INSTALL.md",
+        ])
+
+    def test_github_slugs_and_duplicates(self):
+        self.write("AGENTS.md", "# Agents\n\n## The `install` key: what's new?\n\n## Notes\n\n## Notes\n\n"
+                                "[a](#the-install-key-whats-new) [b](#notes) [c](#notes-1) [d](#notes-2)\n")
+        self.assertEqual(self.errors(), ["AGENTS.md:9: link '#notes-2': no heading with anchor '#notes-2' in AGENTS.md"])
+
+    def test_links_in_fenced_blocks_and_inline_code_are_ignored(self):
+        self.write("AGENTS.md", "# Agents\n\n```md\n[x](missing.md)\n[y](#nowhere)\n```\n\n~~~\n[z](gone/)\n~~~\n\n"
+                                "Write `[x](missing.md)` like this; ``[y](#nowhere)`` too.\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_directory_links_pass_when_the_directory_exists(self):
+        self.write("AGENTS.md", "# Agents\n\n[ok](profiles/alpha/) [ok too](profiles) [bad](profiles/zeta/)\n")
+        self.assertEqual(self.errors(), [
+            "AGENTS.md:3: link 'profiles/zeta/': 'profiles/zeta/' does not exist in the repository",
+        ])
+
+    def test_link_outside_the_repository_fails(self):
+        self.write("AGENTS.md", "# Agents\n\n[up](../README.md)\n")
+        self.assertEqual(self.errors(), ["AGENTS.md:3: link '../README.md': '../README.md' does not exist in the repository"])
+
+    def test_reference_definitions_are_checked(self):
+        self.write("AGENTS.md", "# Agents\n\nSee [the guide][g].\n\n[g]: docs/guide.md\n")
+        self.assertEqual(self.errors(), ["AGENTS.md:5: link 'docs/guide.md': 'docs/guide.md' does not exist in the repository"])
+
+    def test_footnote_definitions_and_query_strings_are_not_false_alarms(self):
+        self.write("AGENTS.md", "# Agents\n\nSee [install](INSTALL.md?plain=1#update).[^1]\n\n[^1]: a footnote, not a file\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_decoded_targets_cannot_start_a_new_log_line(self):
+        # %0A decodes to a line break; echoed raw, the next CI log line would be an Actions command.
+        self.write("AGENTS.md", "# Agents\n\n[x](a%0A::error::x) [y](#b%0A::add-mask::z) [z](" + "c" * 300 + ".md)\n")
+        errors = self.errors()
+        self.assertEqual(len(errors), 3)
+        self.assertIn("link 'a\\n::error::x': 'a\\n::error::x' does not exist", errors[0])
+        self.assertIn("no heading with anchor '#b\\n::add-mask::z'", errors[1])
+        self.assertIn("'" + "c" * 120 + "...'", errors[2])
+        self.assertLess(len(errors[2]), 400)
+        (self.root / "skills").mkdir()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("::error::x", result.stderr)
+        self.assertFalse([l for l in (result.stdout + result.stderr).splitlines() if l.startswith("::")])
+
+    def test_over_long_lines_are_reported_not_scanned(self):
+        long_line = "](" * 10000  # quadratic for the link regex if it were scanned
+        self.write("AGENTS.md", "# Agents\n\n" + long_line + "\n\n[ok](INSTALL.md)\n")
+        self.assertEqual(self.errors(), [
+            f"AGENTS.md:3: line is {len(long_line)} characters long; links are not checked on lines "
+            f"over {validate_profiles.MAX_LINE} characters, wrap it",
+        ])
+
+    def test_where_to_start_row_with_unknown_profile_fails(self):
+        self.write("README.md", self.README.replace("| Ask around | gamma (or alpha first) |", "| Ask around | gamma |"))
+        self.assertEqual(self.errors(), [
+            "README.md:13: `Where to start` row 'Ask around' names no existing profile under profiles/ "
+            "(Start with: 'gamma')",
+        ])
+
+    def test_where_to_start_row_with_an_existing_profile_passes(self):
+        # "gamma" does not exist, but the row also names alpha: at least one is enough.
+        self.assertIn("gamma (or alpha first)", self.README)
+        self.assertEqual(self.errors(), [])
+
+    def test_where_to_start_row_with_backticked_names_passes(self):
+        # The cell is read raw, as sync_org.py reads it, so inline code does not hide the names.
+        self.write("README.md", self.README.replace("| Ask around | gamma (or alpha first) |",
+                                                    "| Ask around | `gamma` → `beta` |"))
+        self.assertEqual(self.errors(), [])
+
+    def test_where_to_start_table_missing_fails(self):
+        self.write("README.md", self.README.replace("## Where to start", "## Elsewhere"))
+        self.assertEqual(self.errors(), [
+            "INSTALL.md:5: link 'README.md#where-to-start': no heading with anchor '#where-to-start' in README.md",
+            "README.md: no `## Where to start` table rows found",
+        ])
+
+    def test_cli_reports_a_broken_link(self):
+        self.write("CONTRIBUTING.md", "# Contributing\n\nRead [the guide](docs/guide.md).\n")
+        (self.root / "skills").mkdir()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("- CONTRIBUTING.md:3: link 'docs/guide.md': 'docs/guide.md' does not exist in the repository",
+                      result.stderr)
+
+    # Deliberate: the one test that reads the real repository. It repeats the CI validator step, so a
+    # README edit that breaks a link fails here too; that keeps a local test run honest without CI.
+    def test_real_repository_passes(self):
+        self.assertEqual(validate_profiles.check_root_markdown(SCRIPTS.parent), [])
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
 class UnfinishedDraftsTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="validate-profiles-test-"))

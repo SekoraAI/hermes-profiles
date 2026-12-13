@@ -29,10 +29,12 @@ dismissal and is otherwise a no-op.
 With --docs-only (roles security and cto only) it posts no review: it requires the PR's
 base to be the repository's default branch, reads the changed files of exactly
 <base sha>...<sha> from GitHub itself, and only when every changed file (added, modified
-or deleted) is one of the top-level paths README.md, LICENSE, CONTRIBUTING.md or
-INSTALL.md (exact match, no rename or copy) does it post a success check run with the
-summary "not required: docs-only". The flag only asks for the fast path; the helper
-decides, and refuses with nothing posted otherwise.
+or deleted) is one of the top-level paths LICENSE, CONTRIBUTING.md or INSTALL.md (exact
+match, no rename or copy) does it post a success check run with the summary "not
+required: docs-only". README.md is deliberately not on that list: it holds the generated
+org chart and the prose every profile's Org Position points to, so a PR that touches it
+always gets a real review. The flag only asks for the fast path; the helper decides, and
+refuses with nothing posted otherwise.
 
 Nothing about Kanban goes to GitHub: no card id, no pyramid path. The check-run summary
 is only the verdict, the reviewed sha and the review URL.
@@ -107,7 +109,8 @@ DEFAULT_API = "https://api.github.com"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 PROG = "github-pr-review"
 # The docs-only fast path: exact top-level paths, case-sensitive. Never the reviewer.
-DOCS_ONLY_PATHS = frozenset(("README.md", "LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
+# README.md is left out on purpose: it carries the generated org chart and agent-facing prose.
+DOCS_ONLY_PATHS = frozenset(("LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
 DOCS_ONLY_ROLES = ("security", "cto")
 DOCS_ONLY_SUMMARY = "not required: docs-only"
 FILES_MAX = 3000  # GitHub lists at most 3000 files of a PR; at that size the list may be cut
@@ -187,8 +190,8 @@ def parse_args(argv):
                       help="post only the check run for this App's review already on the sha")
     mode.add_argument("--docs-only", action="store_true",
                       help="security/cto only: post a success check without a review if the helper "
-                           "verifies that every changed file is a top-level README.md, LICENSE, "
-                           "CONTRIBUTING.md or INSTALL.md")
+                           "verifies that every changed file is a top-level LICENSE, "
+                           "CONTRIBUTING.md or INSTALL.md (README.md always needs a review)")
     p.add_argument("--repo", required=True, help="OWNER/REPO")
     p.add_argument("--pr", required=True, type=int, help="pull request number")
     p.add_argument("--sha", required=True, help="the full 40-hex head sha that was reviewed")
