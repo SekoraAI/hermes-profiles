@@ -83,6 +83,7 @@ Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles r
 - **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can do, assign the rest as cards to the profiles below, wait for their results, combine them and report back. Work none of them can do goes back to `cto`.
 - **Direct reports:**
   - `n8n-engineer`: n8n workflow engineer, git-only: builds and changes n8n workflows by editing workflow JSON and repository files on branches and opening merge requests, and never connects to a live n8n instance (no REST API, MCP server, credentials or webhooks), so it reports what stays untested.
+  - `n8n-operator`: n8n workflow operator, live and draft-only: works on the n8n instance through the public REST API (/api/v1) only, with no instance MCP server and no n8n CLI, creating and changing workflows as inactive drafts and reading executions; it never activates a workflow and holds no repository write token.
 - **May assign cards to:** your direct reports above, and dotted-line peers `security-engineer` (secrets, exposure; sends high-risk automation review requests), `clo` (licensing, client work)
 
 <!-- END GENERATED: org-position -->

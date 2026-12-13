@@ -52,7 +52,7 @@ flowchart TD
     coo --> G_coo["Operations & Assurance<br/><small>2 profiles</small>"]
     cpo --> G_cpo["Product<br/><small>2 profiles</small>"]
     cro --> G_cro["Revenue<br/><small>2 profiles</small>"]
-    cto --> G_cto["Technology<br/><small>19 profiles in 7 teams</small>"]
+    cto --> G_cto["Technology<br/><small>20 profiles in 7 teams</small>"]
 
     orchestrator -.->|routes to any specialist| G_chief_of_staff
     orchestrator -.-> G_chro
@@ -72,7 +72,7 @@ flowchart TD
     class G_chief_of_staff,G_chro,G_cmo,G_coo,G_cpo,G_cro,G_cto group
 ```
 
-**46 profiles** across 10 divisions. CFO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+**47 profiles** across 10 divisions. CFO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 <!-- END GENERATED: overview -->
 
@@ -135,6 +135,7 @@ flowchart LR
         subgraph T_cto_Automation["Automation"]
             automation_manager["automation-manager ★"]
             n8n_engineer["n8n-engineer"]
+            n8n_operator["n8n-operator"]
         end
         subgraph T_cto_Data___ML["Data & ML"]
             data_architect["data-architect ★"]
@@ -194,6 +195,7 @@ flowchart LR
     technical_architect --> implementation_planner
     cto --> automation_manager
     automation_manager --> n8n_engineer
+    automation_manager --> n8n_operator
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -393,6 +395,7 @@ flowchart TD
     subgraph T_Automation["Automation"]
         automation_manager["automation-manager ★<br/><small>automation standards, intake, review</small>"]
         n8n_engineer["n8n-engineer<br/><small>n8n workflows, git-only</small>"]
+        n8n_operator["n8n-operator<br/><small>n8n workflows, live REST API, draft-only</small>"]
     end
     subgraph T_Data___ML["Data & ML"]
         data_architect["data-architect ★"]
@@ -422,6 +425,7 @@ flowchart TD
 
     cto --> automation_manager
     automation_manager --> n8n_engineer
+    automation_manager --> n8n_operator
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -443,6 +447,7 @@ flowchart TD
     data_architect -.->|data constraints| technical_architect
     data_scientist -.->|models to productionize| ml_engineer
     implementation_planner -.->|milestone plan| spec_driven_development
+    n8n_operator -.->|live checks of git-built workflows| n8n_engineer
     platform_engineer -.-> site_reliability_engineer
     qa_engineer -.->|test strategy| backend_engineer
     qa_engineer -.->|test strategy| frontend_engineer
@@ -592,7 +597,8 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
 | automation-manager | Technology · Automation (lead) | CTO | security-engineer (secrets, exposure), clo (licensing, client work) |
-| n8n-engineer | Technology · Automation | automation-manager |  |
+| n8n-engineer | Technology · Automation | automation-manager | n8n-operator |
+| n8n-operator | Technology · Automation | automation-manager | n8n-engineer |
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
 | data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
 | data-scientist | Technology · Data & ML | data-architect | cpo, cfo, product-manager, ml-engineer, customer-success-manager |

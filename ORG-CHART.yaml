@@ -25,7 +25,7 @@ principal:
   id: principal
   description: The human who runs Hermes; the CEO profile reports to them.
 counts:
-  profiles: 46
+  profiles: 47
   divisions: 10
   executives: 8
 entry_points:
@@ -131,6 +131,7 @@ divisions:
     members:
     - automation-manager
     - n8n-engineer
+    - n8n-operator
   - name: Data & ML
     lead: data-architect
     members:
@@ -276,6 +277,7 @@ profiles:
     - implementation-planner
     - automation-manager
     - n8n-engineer
+    - n8n-operator
     - data-architect
     - data-engineer
     - data-scientist
@@ -1020,6 +1022,7 @@ profiles:
     - principal
     direct_reports:
     - n8n-engineer
+    - n8n-operator
     works_with:
     - profile: security-engineer
       note: secrets, exposure
@@ -1029,6 +1032,7 @@ profiles:
       note: licensing, client work
     may_assign_to:
     - n8n-engineer
+    - n8n-operator
     - security-engineer
     - clo
   n8n-engineer:
@@ -1044,6 +1048,28 @@ profiles:
     - cto
     - ceo
     - principal
+    works_with:
+    - profile: n8n-operator
+      handoffs:
+      - receives: live checks of git-built workflows
+  n8n-operator:
+    description: 'n8n workflow operator, live and draft-only: works on the n8n instance through the public
+      REST API (/api/v1) only, with no instance MCP server and no n8n CLI, creating and changing workflows
+      as inactive drafts and reading executions; it never activates a workflow and holds no repository
+      write token.'
+    role: specialist
+    division: Technology
+    team: Automation
+    reports_to: automation-manager
+    escalation_path:
+    - automation-manager
+    - cto
+    - ceo
+    - principal
+    works_with:
+    - profile: n8n-engineer
+      handoffs:
+      - sends: live checks of git-built workflows
   data-architect:
     description: Data architect — data modeling, pipeline architecture, storage strategy, schema design,
       governance, and platform evaluation. Produces artifact-pyramid output with tradeoff analysis.

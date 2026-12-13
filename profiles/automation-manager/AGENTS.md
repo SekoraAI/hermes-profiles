@@ -49,5 +49,5 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Technology · Automation (lead)
 - **Reports to:** `cto`
-- **Direct reports:** `n8n-engineer`
+- **Direct reports:** `n8n-engineer`, `n8n-operator`
 - **Works with:** `security-engineer` (secrets, exposure), `clo` (licensing, client work)
