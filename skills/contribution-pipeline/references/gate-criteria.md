@@ -132,7 +132,7 @@ Every gate must be falsifiable — there must exist a concrete condition that ca
 **Criterion:** PR is open, template is filled, CI passes, SLA is disclosed.
 
 **Passes when:**
-- PR is created (not draft — unless flagged for security review)
+- PR is created as a draft (the `org-workflow` rule: `artifacts.md`, "Code changes") and converted to ready only when CI is green and nothing is left to push or review
 - Project's PR template is used (exact headers, exact checkboxes — verified against template)
 - Conventional Commit message(s) follow project convention
 - CI is green on the PR branch

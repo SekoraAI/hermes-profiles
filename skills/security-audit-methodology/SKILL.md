@@ -44,3 +44,7 @@ Security is not a checklist — it's a posture. This methodology covers systemat
 **Understand the attacker's perspective** — The question isn't "can this be exploited?" It's "how would an attacker think about this system?" Model their incentives, constraints, and capabilities.
 
 **Fix the class, not the instance** — One SQL injection means you need parameterized queries everywhere, not just at that one endpoint. A single XSS means review the entire rendering pipeline.
+
+## Reviewing a GitHub pull request
+
+When a review card names a pull request (`pr_url` and `head_sha` in the card), load the `github-pr-review` skill. It covers reviewing exactly that sha in a detached worktree, posting the verdict on the PR as a formal review plus the `agent-review/security` check run, what to do when the head moves, and what a public review body may contain. Full findings go in your pyramid; the public review body states the verdict and the fix needed, without exploit detail for anything still open.

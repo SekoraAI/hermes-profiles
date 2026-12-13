@@ -1,0 +1,85 @@
+# Incident Response: A Secret Reaches a Commit, a Merge Request or a Card
+
+The principle: **the fix for an exposed secret is rotation. Removing it from history is hygiene.** Rotate first, clean up second, and do not let cleaning delay rotating. Written for agents; contains no values.
+
+## 0. First five minutes (anyone who finds it)
+
+1. **Stop.** Do not push, do not open or update a merge request, do not run a tool in a mode that prints values, do not paste the value anywhere, and do not "just check" with the issuer.
+2. **Record only this**: file, JSON pointer or line, what kind of secret, which credential or system it belongs to, which commit (SHA), whether the commit left the machine. No value, no prefix, no suffix.
+3. **Return the card** to the manager. A specialist that finds it does nothing else.
+4. **Manager, same turn**: complete its own card with a summary starting `SECURITY INCIDENT: <kind> in <system>`, and open a card for `security-engineer` with the record from step 2. The manager may not assign cards to `cto`: the summary of its own card reaches whoever sent the work (normally the CTO). The manager has no human channel (only the CEO has one), so the CEO relays to Sean. Do not wait for the review to finish.
+5. **Time targets** (set by Sean; suggestions): Sean told within 15 minutes of detection in working hours; high-scope credentials (GitLab tokens, cloud keys, an n8n API key, anything that writes or moves money) rotated within the hour; the rest the same working day.
+
+## 1. Classify
+
+| Class | Where the value is | Exposed to |
+|---|---|---|
+| **A** | Local commit or staged, never pushed | This Mac: every Hermes profile (one macOS user), local backups |
+| **B** | Pushed branch, open merge request, its description or comments, a CI log | Everyone with access to the project, the host itself, e-mail notifications, runners, anything that clones |
+| **C** | Merged to the default branch | As B, plus every clone and every deploy that follows |
+| **D** | A card, comment, pyramid, memory, chat message, shared-drive file | Everything that reads that store: the company memory is recalled by every profile; a shared-drive file is visible to all members and keeps version history |
+| **E** | Any of the above and it is a client's credential or client data | The client's rules and contract apply (section 5) |
+
+A secret that was displayed in a tool result (for example by `git diff` or a search) is also class D: it sits in that profile's session database and may be written into the finished-card text.
+
+## 2. Rotation (all classes except an unpushed commit that never appeared anywhere else)
+
+| Step | Who | Detail |
+|---|---|---|
+| 1. Revoke or disable at the issuer | **Sean** (or the system's owner; for a client, the client through Sean) | Revoke first, then issue a replacement. Do not wait for the replacement if the old one has broad scope |
+| 2. Issue the replacement | The owner | The new value goes straight into the target system's credential store or the profile's `.env` by the person who owns it (`read -s`, never through chat, a card or an agent). **Replace** the `GITLAB_TOKEN=` line; do not append a second one (the helper reads the first) |
+| 3. Check the exposure window | `security-engineer`, with the owner | From the commit time to the revocation: what the issuer's logs show for that key. Result: "used only by us" or "unexplained use", with times |
+| 4. Replace in the work | The specialist, on a new card | Only if the credential name or id changed; work references credentials by name or id |
+| 5. Record | `security-engineer` | A short incident note: what, when, class, who rotated, window, follow-ups. No value |
+
+If the credential is a profile's own `GITLAB_TOKEN`: revoke it in the service account's access tokens, review the project's recent pushes, branches and merge requests made with it, issue a new one with the same scopes and an expiry, replace the `.env` line, repeat the verification in the profile's README.
+
+## 3. Cleaning, by class
+
+**A. Committed locally, not pushed.** After recording the finding, drop the unpushed commits (`git reset` to the parent), delete the file or value, expire the reflog and run `git gc --prune=now` in that clone. The report is the evidence; the commit is not. Then check class D (where else the value went). If the value appeared nowhere else and the clone is not synced, rotation is optional; ask `security-engineer` when in doubt, and rotate if the credential came from a real system and was displayed in tool output.
+
+**B. Pushed to a branch or a merge request.**
+- Rotate. Always.
+- Close the merge request (do not merge) and delete the branch. The commit stays reachable through the merge request refs and its SHA until the host garbage-collects, and the MR's diff versions keep it.
+- Do **not** force-push a cleaned history over the same branch and carry on: old versions and the SHA remain. Start a new branch from the default branch and a new merge request with the cleaned change.
+- Delete (do not edit) comments that contain the value; replace a description and treat the older version as exposed. E-mail notifications already carried it.
+- A CI log that printed it: Sean deletes the job log or pipeline.
+- Optional hygiene by Sean: the host's blob-removal maintenance, or a request to the host's support. Never a substitute for rotation. UNVERIFIED which refs it removes: check the current host UI.
+
+**C. Merged to the default branch.** Rotate and follow B. A history rewrite of the default branch is **Sean's decision**. Policy: rewrite only when the value cannot be rotated, or personal or client data that must be erased is in the history (with `clo` consulted). Otherwise leave history alone, remove the value in a follow-up commit and rely on rotation. A rewrite needs the branch unprotected temporarily, a force push, every clone deleted and re-cloned and open merge requests rebased, and it does not remove forks, mirrors, caches or other clones. Also find out what the merge triggered: if an instance imported the workflow with the value, the instance is another place to rotate.
+
+**D. Card, comment, pyramid, memory, shared-drive file, chat.**
+
+| Where | Do |
+|---|---|
+| Kanban card or comment | Rotate. Ask the CEO or the operator to remove or redact the text (the specialist cannot edit the board) |
+| Pyramid or any file in the shared work directory | Replace the file with a redacted one **and delete the old versions** in the drive's version history; tell Sean the file location |
+| Memory | Ask the CEO or the operator who administers memory to delete the item. A finished card is stored too; a card text that carried the value needs the same request. Memory is recalled by every profile |
+| Session transcript | Sits in the profile's own database. Note it in the incident record; rotation is the control |
+| Chat message | The workspace owner removes it; rotate anyway |
+
+## 4. Who is told, and what each does
+
+| Who | Told when | Does |
+|---|---|---|
+| **Sean** | Always, first, through the CEO's human channel | Revokes and reissues. Decides on history rewrite, blob removal, a client notice. He alone merges and alone holds the issuer accounts |
+| **automation-manager** | By the finder, same turn | Opens a card for `security-engineer` only (the incident reaches the CTO through the summary of its own card); puts the incident first in its report; stops reviewing that work until Sean acknowledges rotation |
+| **security-engineer** | Card from the manager | Scope and window analysis, the incident note, the scanner gap (section 6) |
+| **cto** | The `SECURITY INCIDENT` summary of the manager's completed card, when the CTO sent the work (otherwise whoever sent it passes it on) | Aware that a team standard failed; owns the follow-up on the scanner and the standards |
+| **ceo** | Via the card | Relays to Sean's human channel; handles memory and board removals |
+| **clo** | Only if personal data, client data or a client credential is involved | Decides on notification duties; for personal data the notification clock is short (often 72 hours from awareness) and the legal decision is not the team's |
+| **The client** | Only through Sean, and only for class E | Told by Sean what was exposed, what was rotated and the window. The client rotates their own credentials |
+
+## 5. Client credentials and client data (class E)
+
+- The card must carry the client's `client-<slug>` tenant. If the finding is on an ordinary card, that is a second incident (client data on a card without the tenant): treat it like a committed secret.
+- The client's credential is the client's to rotate. Sean tells the client. The details of the exposure stay on the client's card, never on an ordinary one and never in a pyramid in the shared drive.
+- Do not use the exposed credential to "see what it can do".
+
+## 6. After the incident
+
+1. **Why did the scanner and the review miss it?** `security-engineer` finds the missing rule or case and sends it to the scanner's author as a requirement, with a test built at run time.
+2. Check the other files from the same source (the same export may hold other values).
+3. If it came from the process (a real export imported as "sample data"), fix the card template or the intake item that allowed it.
+4. The manager's report keeps "incident" visible until Sean says it is closed. A merge request is never reported ready while an incident on it is open.
+5. The lesson, without the value, is stored by `security-engineer`.

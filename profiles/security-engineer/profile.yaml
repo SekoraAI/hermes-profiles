@@ -4,6 +4,7 @@ skills:
     - org-workflow
     - artifact-pyramids
     - security-audit-methodology
+    - github-pr-review
 org:
   division: "Technology"
   team: "Quality & Security"
@@ -12,3 +13,6 @@ org:
     - to: technical-architect
       label: "threat model"
     - clo
+    - to: automation-manager
+      label: "high-risk automation review requests"
+      direction: in

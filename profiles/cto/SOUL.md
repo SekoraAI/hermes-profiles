@@ -97,6 +97,7 @@ Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles r
 - **Where output goes:** the instance work directory, `$(cat "$HERMES_HOME/org-workdir")`, as `<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your first command on every card, including when you resume one, and write every file with an absolute path inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it when the card completes, and every path you hand on breaks. Complete with `metadata={"status": "done", "pyramid": "<output directory>/00-index.md"}` as its own argument; `kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and call it again.
 - **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can do, assign the rest as cards to the profiles below, wait for their results, combine them and report back. Work none of them can do goes back to `ceo`.
 - **Direct reports:**
+  - `automation-manager`: Automation team lead: owns the standards, intake, triage, review and quality gate for automation work on any platform, decides the platform, hands build work to the platform specialists as self-contained cards and reviews their merge requests against the definition of done.
   - `data-architect`: Data architect — data modeling, pipeline architecture, storage strategy, schema design, governance, and platform evaluation.
   - `oss-contributor`: Open source contributor — follows CONTRIBUTING.md-first protocol, handles cross-fork PRs, manages the release lifecycle (versioning, CHANGELOG, tagging, publishing), and follows project norms for bug reports, feature requests, and code contributions.
   - `platform-engineer`: Platform engineer — builds and operates the internal developer platform.
@@ -107,6 +108,6 @@ Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles r
   - `spec-driven-development`: Spec-Driven Development specialist — authors formal specifications, decomposes them into executable task plans, generates CLAUDE.md directives for implementation agents, verifies output against acceptance criteria, and enforces phase gates between every SDD pipeline stage.
   - `technical-architect`: Systems architect — designs service boundaries, API contracts, deployment topology, and operational infrastructure.
   - `technical-writer`: Technical writer — API documentation, README authorship, CLI help text, agent-facing docs (AGENTS.md), developer guides, and reference documentation.
-- **May assign cards to:** your direct reports above, and dotted-line peers `cfo` (receives tech investment ROI, TCO), `chief-of-staff`, `clo` (receives license / IP risk), `coo` (receives deployment ops), `cpo` (receives roadmap bets)
+- **May assign cards to:** your direct reports above, and dotted-line peers `cfo` (receives tech investment ROI, TCO), `chief-of-staff`, `chro` (receives skills, plugins, model config), `clo` (receives license / IP risk), `coo` (receives deployment ops), `cpo` (receives roadmap bets)
 
 <!-- END GENERATED: org-position -->

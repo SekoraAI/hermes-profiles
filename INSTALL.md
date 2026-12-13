@@ -20,9 +20,9 @@ On 2026-12-06 it was installed in the official Docker image, Hermes Agent v0.23.
 - The CTO wrote its combined pyramid in its scratch workspace, so only the `00-index.md` it passed in `artifacts` survived (Hermes copies those to `kanban/attachments/<card>/`). Each card now creates its output directory as its first command, writes only with absolute paths, and checks the pyramid before it reports.
 - On a second run the CTO created its child cards with its own card in `parents`, which deadlocks: Hermes turned its dependency block into `needs_input`. The manager loop now forbids that, and says how to recover, since workers cannot unlink cards.
 
-With 1.2.0 a third run (card `t_b98ec2ea`, about 9 minutes) worked: correct links between cards, and all three pyramids complete in the work directory. But the CTO linked to its children's pyramids with relative paths one directory off, and no card set `metadata.status` or `metadata.pyramid`. A fourth run showed why instructions alone were not enough with `claude-haiku-4-5`: one profile skipped the check entirely, and its nested `metadata` turned into text inside `summary` (a malformed tool call). The children also named their directories `<root>_arch` and `<root>_sec`, because the card template asked the manager for an id that does not exist until the card is created.
+With 1.2.0 a third run (about 9 minutes) worked: correct links between cards, and all three pyramids complete in the work directory. But the CTO linked to its children's pyramids with relative paths one directory off, and no card set `metadata.status` or `metadata.pyramid`. A fourth run showed why instructions alone were not enough with `claude-haiku-4-5`: one profile skipped the check entirely, and its nested `metadata` turned into text inside `summary` (a malformed tool call). The children also named their directories `<root>_arch` and `<root>_sec`, because the card template asked the manager for an id that does not exist until the card is created.
 
-1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (card `t_85f43672`, about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
+1.4.0 enforces the handoff instead of asking for it. The `org-handoff-check` plugin refuses a `kanban_complete` without flat `metadata.status` and `metadata.pyramid`, with the pyramid outside `<work dir>/<root card id>/<own card id>/`, or with broken links, and the card template tells each child to use its own card id. In a fifth run (about 13 minutes) all three cards completed with `status` and `pyramid`, directories named by card id, clean summaries and no broken links. The plugin refused technical-architect's handoff three times; it fixed the problems and its fourth call passed the check.
 
 Shared company memory was set up on 2026-12-06 and 2026-12-07 in the same Docker instance, with all 42 profiles recalling from one Hindsight bank (`org-setup --memory-bank <company bank> --memory-url ...`; `check` reported 0 problems). On a throwaway bank, a card's result was stored by the `org-memory` plugin, and a later card in another profile recalled it; the bank was then deleted. The real bank was not written to during testing. Rolling it out to 42 profiles in one run, and later in batches of 5, was followed by a host crash of the Docker Desktop VM; batches of 3 finished, and the installer can be rerun safely after a crash. A weekly review of the bank by the curator profile is not set up.
 
@@ -52,7 +52,7 @@ Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/`
 | `skills/` (every entry) | `<profile dir>/skills/` | Lists each skill for the agent, which loads one with `skill_view('<skill>')`. A category directory such as `architecture/` is copied whole. |
 | `profile.yaml` | `<profile dir>/profile.yaml` | Reads `description`, which the Kanban decomposer uses to route tasks by role. Hermes ignores the `skills:` and `org:` blocks. |
 
-Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 42 profiles this is 42 profile directories and 161 skill directories.
+Every profile bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For all 46 profiles this is 46 profile directories and 180 skill directories.
 
 `hermes profile create` adds the rest of the directory itself: an empty `.env`, the session database, and folders for memories, sessions, logs and cron jobs.
 
@@ -82,8 +82,9 @@ Optional, and not covered by this guide:
 - A gateway API key per profile, if another system (for example Paperclip) calls the profile through the gateway. Follow the deployment's own profile setup guide.
 - A memory provider and bank per profile.
 - Tool permissions, MCP servers and connectors per profile. A new profile starts with the Hermes defaults.
+- GitHub PR reviews: one GitHub App each for the `reviewer`, `security-engineer` and `cto` profiles, so they can post their reviews and `agent-review/<role>` checks on pull requests. Each App's private key and four settings go in that profile's own directory (`github-app.pem` and `.env`). Setup, permissions and the accepted risk are in the [operator guide](skills/github-pr-review/references/operator-guide.md); making the checks required is in the [ruleset guide](skills/github-pr-review/references/ruleset-guide.md). Without the Apps, a review card that names a pull request is returned with "missing credentials".
 
-Nothing in the profiles or their skills requires an environment variable.
+No profile needs an environment variable. The only per-profile settings are the optional GitHub App settings above, which the three reviewing profiles read from their own `.env` file, not from the environment.
 
 ## Before you start
 
@@ -225,8 +226,8 @@ The API key must be in Hermes' own environment as `HINDSIGHT_API_KEY`; nothing w
 | Change | Why |
 |---|---|
 | Installs the catalog `hindsight` memory provider (`hermes plugins install hindsight --yes-deps --enable`) and sets `memory.provider: hindsight` | Every turn, including Kanban card work, recalls relevant company memory. |
-| Writes `<profile dir>/hindsight/config.json`: the URL and bank, `auto_recall: true`, `recall_types: "observation,world,experience"`, `auto_retain: false`, `memory_mode: hybrid`, `retain_tags: ["profile:<name>"]` | The provider recalls only consolidated observations by default; Hindsight builds those in a later step that can lag by many minutes on a busy server, so a finished card would not be recalled until then. Raw facts are recalled at once. Chats do not flood the bank turn by turn. A profile can still store something on purpose with the `hindsight_retain` tool. `org-setup` owns this file and rewrites it on every run. |
-| Installs and enables the `org-memory` plugin | The provider never stores Kanban worker turns. When a card completes with `metadata.status: "done"`, the plugin stores one memory: title, profile, summary, write-up path and the opening of the write-up, tagged `profile:`, `card:`, `root:` and `kind:card-result`, with `document_id` `kanban-card-<id>` so a re-run card replaces its memory. |
+| Writes `<profile dir>/hindsight/config.json`: the URL and bank, `auto_recall: true`, `recall_types: "observation,world,experience"`, `auto_retain: false`, `retain_kanban: true`, `memory_mode: hybrid`, `retain_tags: ["profile:<name>"]` | One bank with tags, not a bank per profile: the profiles are one trust domain, so every profile recalls what any profile stored when it is relevant, and `profile:<name>` records whose memory it is. `retain_kanban` lets a profile save its own memories with `hindsight_retain` while working a card; without it, Kanban workers can only read. The provider recalls only consolidated observations by default; Hindsight builds those in a later step that can lag by many minutes on a busy server, so a finished card would not be recalled until then. Raw facts are recalled at once. Chats do not flood the bank turn by turn. A profile can still store something on purpose with the `hindsight_retain` tool. `org-setup` owns this file and rewrites it on every run. |
+| Installs and enables the `org-memory` plugin | The provider never stores Kanban worker turns. When a card completes with `metadata.status: "done"`, the plugin stores one memory: title, profile, summary, write-up path and the opening of the write-up, tagged `profile:`, `card:`, `root:` and `kind:card-result`, with `document_id` `kanban-card-<id>` so a re-run card replaces its memory. Client work is kept out: a card whose Kanban `tenant` is `client-<slug>` (child cards inherit it) is stored in the bank named by the tenant, tagged `client:<slug>`, so one client's memory can be deleted with its bank; while such a card runs, the plugin refuses `hindsight_retain` and built-in `memory` writes. |
 
 Before the first run, give the bank the missions in `plugins/org-memory/bank.json`, so Hindsight keeps decisions, standards and client facts and drops chatter, drafts and tests:
 
@@ -297,6 +298,27 @@ done
 ```
 
 Set `model.provider` and `model.base_url` too when the model comes from a different provider. A custom (local) endpoint is defined in the default profile's `config.yaml` under `providers:`; a named profile needs that entry in its own `config.yaml` (and the endpoint key in its `.env`, which `--with-credentials` copies) before it can use it. `org-managers.txt` is regenerated when the org changes, so run this again after an `update` that adds a manager. Record the installation's actual assignments in its own deployment docs.
+
+### The HR profiles
+
+`chro`, `talent-scout` and `performance-reviewer` review the agent workforce (`profiles/chro/README.md`). They are recommend-only, and they read other profiles' skills and configuration, so give them a minimal toolset as a recommendation: the terminal (to run `skills/agent-workforce-review/scripts/workforce_snapshot.py`), file read and write in the work directory, and Kanban. Leave out browsing, messaging, scheduling and delegation. The platform does not enforce this, and all profiles run as one operating-system user, so the toolset narrows what an honest or manipulated HR profile is likely to do; it does not stop it.
+
+`update` copies `SOUL.md` and skills, but not `profile.yaml` or `AGENTS.md`, and it never deletes a skill that the repository no longer has. A removed skill, a changed model, a plugin or MCP server outside this repository and connector accounts are applied on the instance, not by pulling the repository.
+
+**Install `talent-scout` and `performance-reviewer` with the model of `chro`.** All three HR profiles run on `claude-sonnet-5-5`. The two new profiles do not exist on an instance that was set up before they were added, and `update` does not create a profile: use `install`. A plain `install` copies the **default profile's** model, which on many instances is not `claude-sonnet-5-5`, and the manager tier command above moves only the profiles in `scripts/org-managers.txt` (`chro`, not the two reports). So copy the model from `chro`, whose model is already set:
+
+```sh
+scripts/install_profiles.sh install --only "talent-scout performance-reviewer" --model-from chro
+```
+
+Add the instance's usual `--memory-bank`, `--memory-url` and `--workdir` flags. If `chro`'s model is not `claude-sonnet-5-5` yet, or you installed with a plain `install`, set the model by hand for each of the two:
+
+```sh
+hermes -p talent-scout config set model.default claude-sonnet-5-5
+hermes -p performance-reviewer config set model.default claude-sonnet-5-5
+```
+
+Set `model.provider` and `model.base_url` too when the model comes from a different provider. Check the result with `hermes -p talent-scout config show`.
 
 ## What the installer runs
 

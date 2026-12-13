@@ -15,6 +15,7 @@ hermes --profile reviewer
 | Skill | Provides |
 |---|---|
 | `artifact-pyramids` | Progressive disclosure output format |
+| `github-pr-review` | Posting the verdict on a GitHub PR: formal review plus the `agent-review/reviewer` check run, through the profile's own GitHub App |
 
 ## Output Format
 

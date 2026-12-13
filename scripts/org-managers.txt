@@ -3,6 +3,7 @@
 ceo
 chief-of-staff
 orchestrator
+chro
 cmo
 editor
 coo
@@ -10,5 +11,6 @@ cpo
 cro
 cto
 technical-architect
+automation-manager
 data-architect
 spec-driven-development

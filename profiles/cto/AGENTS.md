@@ -75,5 +75,5 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Technology
 - **Reports to:** `ceo`
-- **Direct reports:** `data-architect`, `oss-contributor`, `platform-engineer`, `qa-engineer`, `reviewer`, `security-engineer`, `site-reliability-engineer`, `spec-driven-development`, `technical-architect`, `technical-writer`
-- **Works with:** `cfo`, `chief-of-staff`, `clo`, `coo`, `cpo`
+- **Direct reports:** `automation-manager`, `data-architect`, `oss-contributor`, `platform-engineer`, `qa-engineer`, `reviewer`, `security-engineer`, `site-reliability-engineer`, `spec-driven-development`, `technical-architect`, `technical-writer`
+- **Works with:** `cfo`, `chief-of-staff`, `chro`, `clo`, `coo`, `cpo`

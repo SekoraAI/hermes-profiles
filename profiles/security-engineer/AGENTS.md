@@ -30,4 +30,4 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Technology · Quality & Security
 - **Reports to:** `cto`
-- **Works with:** `technical-architect`, `clo`, `platform-engineer`, `reviewer`
+- **Works with:** `technical-architect`, `clo`, `automation-manager`, `platform-engineer`, `reviewer`
