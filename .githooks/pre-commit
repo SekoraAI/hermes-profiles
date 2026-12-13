@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Before each commit, bring two kinds of derived content up to date when they are stale:
-#   1. ORG-CHART.md and the AGENTS.md "Org Position" sections (scripts/sync_org.py)
+#   1. the README.md org chart and the AGENTS.md "Org Position" sections (scripts/sync_org.py)
 #   2. the skill copies in profiles/*/skills/ (scripts/sync_skill_copies.py)
 # When something was stale, the commit is stopped so the result can be reviewed and staged.
 # Enable once per clone:  git config core.hooksPath .githooks
