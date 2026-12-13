@@ -81,7 +81,7 @@ The profile produces legal artifacts as an artifact pyramid. The response to the
 
 ## Org Position
 
-Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
+Your place in the organization defined by the org chart (`README.md`) at the root of the profiles repo. Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under "Works with".
 
 - **Division:** Legal
 - **Reports to:** `ceo`

@@ -68,7 +68,7 @@ If the business never has a legal crisis, people will say "we don't really need 
 
 ## Org Position
 
-Generated from the org chart (`ORG-CHART.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
+Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named under **Mode**.
 
 - **Division:** Legal
 - **Reports to:** `ceo`

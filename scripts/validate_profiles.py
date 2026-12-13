@@ -9,7 +9,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - bundled skill copies under profiles/*/skills/ that differ from the shared pool
 - invalid shared-skill frontmatter
 - broken or absolute symlinks
-- invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
+- invalid `org:` blocks, and README.md org chart / Org Position sections that are out of date
 - the top-level `install` key: only `manual` or absent, and no misspelling of it; no `install`
   key below the top level or on an indented line; a profile with a `hooks/` folder must have
   top-level `install: manual`
