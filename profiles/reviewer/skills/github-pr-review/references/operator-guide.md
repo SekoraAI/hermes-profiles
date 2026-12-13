@@ -105,8 +105,8 @@ On a throwaway PR in the repository, as each role:
 2. `--start` twice, then the final post: still one run per role.
 3. A full post whose check call fails (for example, temporarily remove Checks write from the App), then `--check-only` with the same verdict: one review, one check.
 4. Run the dismissal first on a **throwaway draft PR**, before relying on it on real work: `--verdict changes`, then a push, then `--verdict pass` on the new sha: the old `REQUEST_CHANGES` review is dismissed with "Superseded by the passing review at <short sha>." (stderr names it, exit 0), and the PR no longer shows "changes requested" from that App. A second `--verdict pass` run dismisses nothing and prints the one "no stale CHANGES_REQUESTED review" line. Also `--verdict changes` then `--verdict pass` on the **same** sha: the earlier review is dismissed too.
-5. A docs-only PR (only `README.md`) as `security` and `cto`: success, "not required"; as `reviewer`: refused.
-6. A PR touching `README.md` and another file with `--docs-only`: refused, exit 3.
+5. A docs-only PR (only `INSTALL.md`) as `security` and `cto`: success, "not required"; as `reviewer`: refused. A PR touching only `README.md` with `--docs-only` as `security` or `cto`: refused, exit 3 (README.md always gets a real review).
+6. A PR touching `INSTALL.md` and another file with `--docs-only`: refused, exit 3.
 7. A push after the reviews: the new sha has no `agent-review/*` runs.
 
 **Verify in the smoke test:**

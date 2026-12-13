@@ -34,7 +34,7 @@ Apply it by updating the existing ruleset through the API (`gh api --method PUT 
 ## How the rule behaves
 
 - **A check belongs to a sha.** A push gives the PR a new head without any `agent-review/*` run, so the merge is blocked until three new reviews land on it.
-- **Docs-only PRs need no path conditions.** The `security` and `cto` roles post a success check "not required: docs-only" on a PR that changes only the four top-level docs, and `reviewer` always reviews, so all three checks always exist.
+- **Docs-only PRs need no path conditions.** The `security` and `cto` roles post a success check "not required: docs-only" on a PR that changes only the three top-level docs `LICENSE`, `CONTRIBUTING.md` and `INSTALL.md`, and `reviewer` always reviews, so all three checks always exist. `README.md` is deliberately excluded because it holds the generated org chart and the agent-facing prose every profile's Org Position points to, so a PR that touches it gets real security and CTO reviews.
 - **Draft first.** Reviews run on the draft PR once the build and fix work is done; the PR is marked ready only after all required reviews pass, and the owner merges. Nothing merges automatically.
 
 ## Before turning it on

@@ -759,7 +759,7 @@ class HelperTest(unittest.TestCase):
                                         "permissions": TOKEN_PERMISSIONS})
 
     def test_token_is_revoked_at_the_end_of_every_run(self):
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         cases = {
             "full post": (self.review_args("pass"), "reviewer", 0),
             "start": (self.start_args(), "reviewer", 0),
@@ -802,7 +802,7 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(check["body"]["name"], "agent-review/reviewer")
 
     def test_env_role_cannot_unlock_docs_only_for_the_reviewer(self):
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         for role in ("security", "cto"):
             with self.subTest(env_role=role):
                 p = self.run_helper("--docs-only", "--repo", REPO, "--pr", str(PR), "--sha", SHA,
@@ -1020,9 +1020,9 @@ class HelperTest(unittest.TestCase):
                 self.fake.check_runs[:] = []
                 self.fake.next_run_id = 99
                 self.write_env(role=role)
-                # Add, edit and delete of the four paths all qualify.
-                self.fake.files = [doc_file("README.md"), doc_file("LICENSE", "added"),
-                                   doc_file("CONTRIBUTING.md"), doc_file("INSTALL.md", "removed")]
+                # Add, edit and delete of the three paths all qualify.
+                self.fake.files = [doc_file("CONTRIBUTING.md"), doc_file("LICENSE", "added"),
+                                   doc_file("INSTALL.md", "removed")]
                 p = self.run_helper(*self.docs_args())
                 self.assertEqual(p.returncode, 0, p.stderr)
                 self.assertEqual(p.stdout.splitlines(), [CHECK_URL, "success"])
@@ -1052,9 +1052,49 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stdout.splitlines(), [CHECK_URL, "success"])
 
+    def test_docs_only_each_allowed_path_alone_qualifies(self):
+        for name in ("INSTALL.md", "LICENSE", "CONTRIBUTING.md"):
+            for role in ("security", "cto"):
+                with self.subTest(path=name, role=role):
+                    self.fake.requests.clear()
+                    self.fake.check_runs[:] = []
+                    self.fake.next_run_id = 99
+                    self.write_env(role=role)
+                    self.fake.files = [doc_file(name)]
+                    p = self.run_helper(*self.docs_args())
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    self.assertEqual(p.stdout.splitlines(), [CHECK_URL, "success"])
+
+    def test_docs_only_refuses_a_pr_that_changes_only_readme(self):
+        # README.md holds the generated org chart and agent-facing prose: always a real review.
+        for status in ("modified", "added", "removed"):
+            for role in ("security", "cto"):
+                with self.subTest(status=status, role=role):
+                    self.fake.requests.clear()
+                    self.fake.check_runs[:] = []
+                    self.write_env(role=role)
+                    self.fake.files = [doc_file("README.md", status)]
+                    p = self.run_helper(*self.docs_args())
+                    self.assert_refused_nothing_posted(p, 3, "not docs-only")
+                    self.assertIn("'README.md' is not one of the top-level docs-only paths", p.stderr)
+                    self.assertEqual(self.fake.find("GET", "/check-runs"), [])
+                    self.assertEqual(self.fake.find("POST", "/reviews"), [])
+
+    def test_docs_only_refuses_readme_next_to_an_allowed_path(self):
+        for files in ([doc_file("README.md"), doc_file("LICENSE")],
+                      [doc_file("LICENSE"), doc_file("README.md")]):
+            for role in ("security", "cto"):
+                with self.subTest(order=[f["filename"] for f in files], role=role):
+                    self.fake.requests.clear()
+                    self.write_env(role=role)
+                    self.fake.files = files
+                    p = self.run_helper(*self.docs_args())
+                    self.assert_refused_nothing_posted(p, 3, "not docs-only")
+                    self.assertIn("'README.md' is not one of the top-level docs-only paths", p.stderr)
+
     def test_docs_only_completes_own_start_run_in_place(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.check_runs[:] = [make_run(55, name="agent-review/security")]
         p = self.run_helper(*self.docs_args())
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -1066,7 +1106,7 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_rerun_posts_nothing_new(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         p = self.run_helper(*self.docs_args())
         self.assertEqual(p.returncode, 0, p.stderr)
         p = self.run_helper(*self.docs_args())
@@ -1076,14 +1116,14 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refused_for_reviewer_before_any_request(self):
         self.write_env(role="reviewer")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, "not available to the reviewer role")
         self.assertEqual(self.fake.requests, [])
 
     def test_docs_only_refuses_base_other_than_default_branch(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         for base, default in (("release", "main"), ("main", "trunk"), ("", "main")):
             with self.subTest(base=base, default=default):
                 self.fake.requests.clear()
@@ -1094,23 +1134,25 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_uses_the_comparison_not_the_pr_file_list(self):
         self.write_env(role="security")
-        self.fake.pr_files = [doc_file("README.md")]  # a stale PR-level list
-        self.fake.files = [doc_file("README.md"), doc_file("src/app.py")]
+        self.fake.pr_files = [doc_file("INSTALL.md")]  # a stale PR-level list
+        self.fake.files = [doc_file("INSTALL.md"), doc_file("src/app.py")]
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, "'src/app.py' is not one of the top-level docs-only paths")
         self.assertEqual(self.fake.find("GET", "/files"), [])
 
     def test_docs_only_refuses_non_docs_files(self):
         cases = {
-            "one extra file": [doc_file("README.md"), doc_file("scripts/tool.py")],
+            "one extra file": [doc_file("INSTALL.md"), doc_file("scripts/tool.py")],
             "nested README": [doc_file("docs/README.md")],
-            "nested LICENSE": [doc_file("README.md"), doc_file("sub/LICENSE")],
-            "lower case": [doc_file("readme.md")],
-            "suffix": [doc_file("README.md.bak")],
-            "prefix": [doc_file("OLD_README.md")],
-            "leading slash": [doc_file("/README.md")],
-            "dot segment": [doc_file("./README.md")],
-            "trailing space": [doc_file("README.md ")],
+            "nested INSTALL": [doc_file("docs/INSTALL.md")],
+            "nested LICENSE": [doc_file("INSTALL.md"), doc_file("sub/LICENSE")],
+            "lower case": [doc_file("install.md")],
+            "suffix": [doc_file("INSTALL.md.bak")],
+            "prefix": [doc_file("OLD_INSTALL.md")],
+            "leading slash": [doc_file("/INSTALL.md")],
+            "dot segment": [doc_file("./INSTALL.md")],
+            "trailing space": [doc_file("INSTALL.md ")],
+            "README.md": [doc_file("README.md")],
         }
         for label, files in cases.items():
             for role in ("security", "cto"):
@@ -1125,19 +1167,25 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_renames_and_copies(self):
         cases = {
+            "renamed from a code path to INSTALL.md": doc_file("INSTALL.md", "renamed", "setup.py"),
+            "renamed from INSTALL.md to another path": doc_file("docs/intro.md", "renamed", "INSTALL.md"),
+            "renamed between allowed paths": doc_file("INSTALL.md", "renamed", "CONTRIBUTING.md"),
+            "copied to INSTALL.md": doc_file("INSTALL.md", "copied", "LICENSE"),
+            "previous_filename without a rename status": doc_file("INSTALL.md", "modified", "run.sh"),
+            "renamed from README.md to INSTALL.md": doc_file("INSTALL.md", "renamed", "README.md"),
+            "renamed from INSTALL.md to README.md": doc_file("README.md", "renamed", "INSTALL.md"),
             "renamed from a code path to README.md": doc_file("README.md", "renamed", "setup.py"),
             "renamed from README.md to another path": doc_file("docs/intro.md", "renamed", "README.md"),
-            "renamed between allowed paths": doc_file("INSTALL.md", "renamed", "README.md"),
             "copied to README.md": doc_file("README.md", "copied", "LICENSE"),
-            "previous_filename without a rename status": doc_file("README.md", "modified", "run.sh"),
         }
-        self.write_env(role="security")
         for label, f in cases.items():
-            with self.subTest(case=label):
-                self.fake.requests.clear()
-                self.fake.files = [doc_file("LICENSE"), f]
-                p = self.run_helper(*self.docs_args())
-                self.assert_refused_nothing_posted(p, 3, "renames and copies always need a review")
+            for role in ("security", "cto"):
+                with self.subTest(case=label, role=role):
+                    self.fake.requests.clear()
+                    self.write_env(role=role)
+                    self.fake.files = [doc_file("LICENSE"), f]
+                    p = self.run_helper(*self.docs_args())
+                    self.assert_refused_nothing_posted(p, 3, "renames and copies always need a review")
 
     def test_docs_only_refuses_empty_file_list(self):
         self.write_env(role="cto")
@@ -1148,10 +1196,10 @@ class HelperTest(unittest.TestCase):
     def test_docs_only_refuses_incomplete_or_ambiguous_list(self):
         self.write_env(role="security")
         cases = {
-            "fewer files than changed_files": dict(files=[doc_file("README.md")], changed=2),
-            "more files than changed_files": dict(files=[doc_file("README.md"), doc_file("LICENSE")], changed=1),
-            "no changed_files count": dict(files=[doc_file("README.md")], changed="many"),
-            "at the comparison's 300-file limit": dict(files=[doc_file("README.md")] * 300, changed=300),
+            "fewer files than changed_files": dict(files=[doc_file("INSTALL.md")], changed=2),
+            "more files than changed_files": dict(files=[doc_file("INSTALL.md"), doc_file("LICENSE")], changed=1),
+            "no changed_files count": dict(files=[doc_file("INSTALL.md")], changed="many"),
+            "at the comparison's 300-file limit": dict(files=[doc_file("INSTALL.md")] * 300, changed=300),
         }
         for label, c in cases.items():
             with self.subTest(case=label):
@@ -1163,7 +1211,7 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_at_the_3000_file_limit_before_listing(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         for changed in (3000, 3001):
             with self.subTest(changed_files=changed):
                 self.fake.requests.clear()
@@ -1180,7 +1228,7 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_when_files_cannot_be_fetched(self):
         self.write_env(role="cto")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         for suffix, needle in ((f"{BASE_SHA}...{SHA}", "listing the changed files failed: HTTP 500"),
                                (f"/repos/{REPO}", "reading the repository failed: HTTP 500")):
             with self.subTest(case=f"HTTP error on {suffix}"):
@@ -1214,7 +1262,7 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_when_head_moves_while_reading(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.head_after_compare = OTHER_SHA
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, f"head moved to {OTHER_SHA}")
@@ -1223,7 +1271,7 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_when_changed_files_changes_between_reads(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.changed_files_after_compare = 2
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, "changed while its files were read")
@@ -1231,14 +1279,14 @@ class HelperTest(unittest.TestCase):
 
     def test_docs_only_refuses_when_base_changes_between_reads(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.base_ref_after_compare = "release"
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, "changed while its files were read")
 
     def test_docs_only_refuses_when_head_already_moved(self):
         self.write_env(role="security")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.head_sha = OTHER_SHA
         p = self.run_helper(*self.docs_args())
         self.assert_refused_nothing_posted(p, 3, "head moved")
@@ -1259,14 +1307,14 @@ class HelperTest(unittest.TestCase):
     def test_docs_only_ignores_caller_environment(self):
         # No variable can assert docs-only: the helper always reads the files itself.
         self.write_env(role="security", extra="GITHUB_DOCS_ONLY=1\nDOCS_ONLY=true\n")
-        self.fake.files = [doc_file("README.md"), doc_file("Makefile")]
+        self.fake.files = [doc_file("INSTALL.md"), doc_file("Makefile")]
         p = self.run_helper(*self.docs_args(), env_extra={"GITHUB_DOCS_ONLY": "1", "DOCS_ONLY": "true",
                                                           "GITHUB_PR_FILES": "README.md"})
         self.assert_refused_nothing_posted(p, 3, "'Makefile' is not one of the top-level docs-only paths")
 
     def test_docs_only_check_failure_reports_api_error(self):
         self.write_env(role="cto")
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         self.fake.fail[("POST", "/check-runs")] = (422, "Invalid head_sha")
         p = self.run_helper(*self.docs_args())
         self.assertEqual(p.returncode, 5, p.stderr)
@@ -1572,7 +1620,7 @@ class HelperTest(unittest.TestCase):
 
     def test_start_and_docs_only_never_list_or_dismiss(self):
         self.fake.reviews[:] = [self.stale(10)]
-        self.fake.files = [doc_file("README.md")]
+        self.fake.files = [doc_file("INSTALL.md")]
         for label, args, role in (("start", self.start_args(), "reviewer"),
                                   ("docs-only", ["--docs-only", "--repo", REPO, "--pr", str(PR), "--sha", SHA],
                                    "cto")):
