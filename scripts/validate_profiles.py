@@ -362,7 +362,8 @@ def check_repo_access_limits(root: Path) -> list[str]:
                 errors.append(
                     f"{rel}: repo_access.{key}: {', '.join(above)} above the {key} ceiling for {role} "
                     f"({team}: {ceiling}); going above a ceiling needs the owner's explicit approval "
-                    "and a change to the ceiling table in scripts/validate_profiles.py"
+                    "and a change to the ceiling table in scripts/validate_profiles.py and in the instance's "
+                    "repo-access matrix"
                 )
 
         if role in REPO_ACCESS_REVIEW_ROLES and block.get("review_only") is not True:

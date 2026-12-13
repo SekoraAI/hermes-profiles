@@ -224,10 +224,12 @@ do_list() {
 #     review_only: false
 # The values come from a file in the checkout, so they are printed with printf (never echo,
 # which some shells let interpret backslashes), and only when each list holds nothing but
-# letters, commas and spaces; anything else prints the "not in the expected format" line.
+# the six class names, separated by commas; anything else prints the "not in the expected
+# format" line. A file with CRLF line ends reads the same as one with LF.
 # Information only: it never refuses a profile and never changes the exit code.
 print_repo_access() {  # profile.yaml
-  block=$(awk '/^repo_access:([[:blank:]]+#.*)?[[:blank:]]*$/ { f = 1; next } f && /^[^[:blank:]]/ { f = 0 } f' "$1" 2>/dev/null)
+  block=$(tr -d '\r' <"$1" 2>/dev/null \
+    | awk '/^repo_access:([[:blank:]]+#.*)?[[:blank:]]*$/ { f = 1; next } f && /^[^[:blank:]]/ { f = 0 } f')
   if [ -z "$block" ]; then printf '%s\n' "  repo_access: not declared"; return 0; fi
   # After the value: optional blanks, then an optional comment that starts after a blank
   # (YAML reads a `#` with no blank before it as part of the value).
@@ -249,17 +251,31 @@ print_repo_access() {  # profile.yaml
     printf '%s %s %s\n' \
       "  Repo access: this profile is declared to need write access to $ra_classes." \
       "Before it gets repo cards, the instance provisions and verifies its identity, or records that none is needed:" \
-      "one identity per profile (narrowest scope that works, normally one project; wider only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories."
+      "one identity per profile per repository (narrowest scope that works, normally one project; wider, never including a client repository, only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories."
   fi
   return 0
 }
 
-# True when a bracketed repo_access list such as `[profiles, plugins]` holds only letters,
-# commas and spaces between its brackets. LC_ALL=C keeps A-Z and a-z to ASCII letters.
+# True when a bracketed repo_access list such as `[profiles, plugins]` is empty (`[]`, or
+# only spaces) or holds only the six class names, separated by commas with optional spaces.
+# Anything else (another word, a sentence, an empty item, a tab or any other byte) is false.
 repo_access_list_ok() {  # [list]
-  ra_inner=${1#\[}
-  ra_inner=${ra_inner%\]}
-  [ -z "$(printf '%s' "$ra_inner" | LC_ALL=C tr -d 'A-Za-z, ')" ]
+  ra_rest=${1#\[}
+  ra_rest=${ra_rest%\]}
+  [ -z "$(printf '%s' "$ra_rest" | tr -d ' ')" ] && return 0
+  while :; do
+    ra_item=${ra_rest%%,*}
+    ra_item=${ra_item#"${ra_item%%[! ]*}"}
+    ra_item=${ra_item%"${ra_item##*[! ]}"}
+    case $ra_item in
+      profiles|plugins|website|workflows|infrastructure|application) ;;
+      *) return 1 ;;
+    esac
+    case $ra_rest in
+      *,*) ra_rest=${ra_rest#*,} ;;
+      *) return 0 ;;
+    esac
+  done
 }
 
 do_install() {

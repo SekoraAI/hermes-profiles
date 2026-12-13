@@ -5,11 +5,14 @@ Run from the repo root (needs PyYAML, like validate_profiles.py itself):
 
     uv run --with pyyaml python -m unittest scripts/test_validate_profiles.py
 
-Each test builds a small synthetic profiles/ tree in a temporary directory; the
-real profiles/ tree is never read or written.
+Most tests build a small synthetic profiles/ tree in a temporary directory; no test writes
+to the repo. A few tests read the repo itself, offline and relative to this script: the real
+profiles pass the repo_access limits, and the validator's ceiling table and role-to-team map
+match skills/agent-workforce-review/references/repo-access.md and the org chart.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -375,7 +378,7 @@ class RepoAccessLimitsTest(unittest.TestCase):
         self.assertEqual(self.errors(), [
             "profiles/writer/profile.yaml: repo_access.write: plugins above the write ceiling for writer "
             "(Content Studio: profiles, website); going above a ceiling needs the owner's explicit approval "
-            "and a change to the ceiling table in scripts/validate_profiles.py",
+            "and a change to the ceiling table in scripts/validate_profiles.py and in the instance's repo-access matrix",
         ])
 
     def test_read_above_ceiling_fails(self):
@@ -383,7 +386,7 @@ class RepoAccessLimitsTest(unittest.TestCase):
         self.assertEqual(self.errors(), [
             "profiles/n8n-engineer/profile.yaml: repo_access.read: infrastructure, application above the read "
             "ceiling for n8n-engineer (Automation: profiles, workflows); going above a ceiling needs the owner's "
-            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py",
+            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py and in the instance's repo-access matrix",
         ])
 
     def test_role_without_a_row_gets_no_access(self):
@@ -394,7 +397,7 @@ class RepoAccessLimitsTest(unittest.TestCase):
                 self.assertEqual(self.errors(), [
                     f"profiles/new-role/profile.yaml: repo_access.{key}: {value} above the {key} ceiling for "
                     "new-role (Executives and staff: none); going above a ceiling needs the owner's explicit "
-                    "approval and a change to the ceiling table in scripts/validate_profiles.py",
+                    "approval and a change to the ceiling table in scripts/validate_profiles.py and in the instance's repo-access matrix",
                 ])
 
     def test_review_role_with_write_fails_on_the_ceiling(self):
@@ -402,7 +405,7 @@ class RepoAccessLimitsTest(unittest.TestCase):
         self.assertEqual(self.errors(), [
             "profiles/security-engineer/profile.yaml: repo_access.write: profiles above the write ceiling for "
             "security-engineer (Quality & Security, verifier, cto: none); going above a ceiling needs the owner's "
-            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py",
+            "explicit approval and a change to the ceiling table in scripts/validate_profiles.py and in the instance's repo-access matrix",
         ])
 
     def test_review_role_with_review_only_false_fails(self):
@@ -481,6 +484,194 @@ class RepoAccessLimitsTest(unittest.TestCase):
         repo = SCRIPTS.parent
         self.assertTrue((repo / "profiles").is_dir())
         self.assertEqual(validate_profiles.check_repo_access_limits(repo), [])
+
+
+# --- Drift between the validator's tables and the documents they copy ----------------------
+#
+# The ceiling table lives twice: in scripts/validate_profiles.py and in
+# skills/agent-workforce-review/references/repo-access.md ("Team ceilings"). The role-to-team
+# map copies the org chart (the `org:` block in each profiles/<role>/profile.yaml). These
+# tests read the two files from the repo (relative to this script, offline) and fail with a
+# message that names each mismatch.
+
+CEILING_DOC = Path("skills") / "agent-workforce-review" / "references" / "repo-access.md"
+BACKTICKED = re.compile(r"`([^`]*)`")
+CLASS_TOKEN = re.compile(r"^[a-z][a-z_-]*$")
+
+
+def parse_ceiling_table(text: str) -> tuple[dict[str, tuple[frozenset, frozenset, frozenset]], list[str]]:
+    """Read the "Team ceilings" table: {row label: (write, write and read, roles named)}.
+
+    Tolerant on wording, strict on class names: every backticked single word in the Write
+    and Read columns must be one of the six classes. A cell without class names reads as
+    none ("none...", "none beyond write") or as all six ("all six classes", "the classes
+    they review"); any other cell is reported. Returns the rows and a list of problems.
+    """
+    rows: dict[str, tuple[frozenset, frozenset, frozenset]] = {}
+    problems: list[str] = []
+    lines = text.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if line.strip() == "## Team ceilings")
+    except StopIteration:
+        return rows, ["no '## Team ceilings' section"]
+    table = []
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        if line.startswith("|"):
+            table.append(line)
+    if len(table) < 3:
+        return rows, ["no ceiling table under '## Team ceilings'"]
+
+    def classes(cell: str, label: str, column: str) -> frozenset:
+        found = set()
+        for token in BACKTICKED.findall(cell):
+            if not CLASS_TOKEN.match(token):
+                continue  # e.g. `review_only: true`
+            if token not in validate_profiles.REPO_CLASSES:
+                problems.append(f"{label}: {column}: {token!r} is not one of the six classes")
+            else:
+                found.add(token)
+        if found:
+            return frozenset(found)
+        lowered = cell.strip().lower()
+        if "all six classes" in lowered or "the classes they review" in lowered:
+            return frozenset(validate_profiles.REPO_CLASSES)
+        if lowered.startswith("none"):
+            return frozenset()
+        problems.append(f"{label}: {column}: cannot read {cell.strip()!r}")
+        return frozenset()
+
+    for line in table[2:]:  # skip the header and the |---| line
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 3:
+            problems.append(f"row {line!r}: expected 3 columns, found {len(cells)}")
+            continue
+        raw_label, write_cell, read_cell = cells
+        named = frozenset(t for t in BACKTICKED.findall(raw_label) if CLASS_TOKEN.match(t))
+        label = re.sub(r"\s*\([^)]*\)\s*$", "", raw_label).replace("`", "").strip()
+        write = classes(write_cell, label, "Write")
+        read = classes(read_cell, label, "Read")
+        rows[label] = (write, write | read, named)
+    return rows, problems
+
+
+def ceiling_mismatches(rows: dict[str, tuple[frozenset, frozenset, frozenset]]) -> list[str]:
+    """Compare the document's rows with REPO_ACCESS_TEAM_CEILINGS, team by team, class by class."""
+    out: list[str] = []
+    code = validate_profiles.REPO_ACCESS_TEAM_CEILINGS
+    for team in sorted(set(code) - set(rows)):
+        out.append(f"{team}: in scripts/validate_profiles.py, missing from {CEILING_DOC}")
+    for team in sorted(set(rows) - set(code)):
+        out.append(f"{team}: in {CEILING_DOC}, missing from scripts/validate_profiles.py")
+    for team in sorted(set(code) & set(rows)):
+        code_write, code_read = code[team]
+        doc_write, doc_read, _ = rows[team]
+        for column, in_code, in_doc in (("write", code_write, doc_write),
+                                        ("read (write included)", code_write | code_read, doc_read)):
+            for cls in validate_profiles.REPO_CLASSES:
+                if (cls in in_code) != (cls in in_doc):
+                    where = "scripts/validate_profiles.py" if cls in in_code else str(CEILING_DOC)
+                    out.append(f"{team}: {column} ceiling: {cls!r} only in {where}")
+    return out
+
+
+def role_team_mismatches(role_teams: dict[str, str], org_of: dict[str, dict],
+                         rows: dict[str, tuple[frozenset, frozenset, frozenset]]) -> list[str]:
+    """Check each role's ceiling row in REPO_ACCESS_ROLE_TEAMS against the org chart.
+
+    A row label is one team ("Delivery"), several ("Architecture & Planning, Data & ML") or
+    teams plus roles ("Quality & Security, verifier, cto"). A role fits its row when its
+    `org.team` is one of the label's parts, or when the document names the role in that row
+    (`brand-designer` under Marketing).
+    """
+    out: list[str] = []
+    for role, row in sorted(role_teams.items()):
+        org = org_of.get(role)
+        if org is None:
+            out.append(f"{role}: in REPO_ACCESS_ROLE_TEAMS but has no org: block (no such profile?)")
+            continue
+        parts = {p.strip() for p in row.split(",")}
+        team = org.get("team")
+        named = rows.get(row, (frozenset(), frozenset(), frozenset()))[2]
+        if team in parts or role in parts or role in named:
+            continue
+        out.append(
+            f"{role}: REPO_ACCESS_ROLE_TEAMS puts it in {row!r}, but its org chart team is "
+            f"{team!r} (division {org.get('division')!r})"
+        )
+    return out
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class RepoAccessDriftTest(unittest.TestCase):
+    """The validator's tables match repo-access.md and the org chart."""
+
+    def setUp(self):
+        self.repo = SCRIPTS.parent
+        self.doc = (self.repo / CEILING_DOC).read_text()
+
+    def org_blocks(self) -> dict[str, dict]:
+        out = {}
+        for path in sorted((self.repo / "profiles").glob("*/profile.yaml")):
+            org = validate_profiles.load_yaml(path).get("org")
+            if isinstance(org, dict):
+                out[path.parent.name] = org
+        return out
+
+    def test_ceiling_table_parses(self):
+        rows, problems = parse_ceiling_table(self.doc)
+        self.assertEqual(problems, [], "repo-access.md ceiling table:\n" + "\n".join(problems))
+        self.assertTrue(rows)
+
+    def test_ceiling_table_matches_validator(self):
+        rows, _ = parse_ceiling_table(self.doc)
+        mismatches = ceiling_mismatches(rows)
+        self.assertEqual(mismatches, [], "ceiling tables differ:\n" + "\n".join(mismatches))
+
+    def test_role_teams_match_org_chart(self):
+        rows, _ = parse_ceiling_table(self.doc)
+        mismatches = role_team_mismatches(validate_profiles.REPO_ACCESS_ROLE_TEAMS, self.org_blocks(), rows)
+        self.assertEqual(mismatches, [], "role-to-team map differs from the org chart:\n" + "\n".join(mismatches))
+
+    def test_review_roles_sit_in_the_review_row(self):
+        for role in validate_profiles.REPO_ACCESS_REVIEW_ROLES:
+            with self.subTest(role=role):
+                self.assertIn(role, validate_profiles.REPO_ACCESS_ROLE_TEAMS, f"{role}: review role without a ceiling row")
+                row = validate_profiles.REPO_ACCESS_ROLE_TEAMS[role]
+                self.assertEqual(validate_profiles.REPO_ACCESS_TEAM_CEILINGS[row][0], frozenset(),
+                                 f"{role}: review role in a row with a write ceiling")
+
+    def test_a_changed_document_cell_is_named(self):
+        changed = self.doc.replace("| Automation | `workflows`, `profiles` |", "| Automation | `workflows` |")
+        self.assertNotEqual(changed, self.doc)
+        rows, problems = parse_ceiling_table(changed)
+        self.assertEqual(problems, [])
+        self.assertEqual(ceiling_mismatches(rows),
+                         ["Automation: write ceiling: 'profiles' only in scripts/validate_profiles.py",
+                          "Automation: read (write included) ceiling: 'profiles' only in "
+                          "scripts/validate_profiles.py"])
+
+    def test_an_unknown_class_in_the_document_is_named(self):
+        changed = self.doc.replace("| Content Studio | `profiles`, `website` |",
+                                   "| Content Studio | `profiles`, `websites` |")
+        self.assertNotEqual(changed, self.doc)
+        _, problems = parse_ceiling_table(changed)
+        self.assertIn("Content Studio: Write: 'websites' is not one of the six classes", problems)
+
+    def test_a_missing_row_is_named(self):
+        changed = "\n".join(line for line in self.doc.splitlines() if not line.startswith("| Content Studio |"))
+        rows, _ = parse_ceiling_table(changed)
+        self.assertIn(f"Content Studio: in scripts/validate_profiles.py, missing from {CEILING_DOC}",
+                      ceiling_mismatches(rows))
+
+    def test_a_role_in_the_wrong_row_is_named(self):
+        rows, _ = parse_ceiling_table(self.doc)
+        role_teams = dict(validate_profiles.REPO_ACCESS_ROLE_TEAMS, writer="Delivery")
+        self.assertEqual(role_team_mismatches(role_teams, self.org_blocks(), rows), [
+            "writer: REPO_ACCESS_ROLE_TEAMS puts it in 'Delivery', but its org chart team is "
+            "'Content Studio' (division 'Marketing & Content')",
+        ])
 
 
 if __name__ == "__main__":

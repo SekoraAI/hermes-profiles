@@ -68,7 +68,7 @@ Mark the line, in the proposal or the re-charter and again in the owner summary:
 
 State this follow-up in the proposal, in these words or equivalent:
 
-- After approval, the instance provisions **one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository**, for each repository that belongs to a class in `write`. It then verifies the identity, or records "none needed" (for example when the role will only commit locally and another profile pushes). This happens **before the profile gets cards that change a repository**.
+- After approval, the instance provisions **one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope, never including a client repository, needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository**, for each repository that belongs to a class in `write`. It then verifies the identity, or records "none needed" (for example when the role will only commit locally and another profile pushes). This happens **before the profile gets cards that change a repository**.
 - A class in `read` or a `review_only` role needs no write identity.
 - The identities live in the instance's own records, not in the profiles repository, and the profile files carry only the declaration.
 

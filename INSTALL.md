@@ -195,14 +195,14 @@ Every profile loads the `org-workflow` skill at the start of a prompt or card, a
 
 Every profile declares in its `profile.yaml` which repository classes it may need to push to (`write`) or read (`read`), and whether it is a review role (`review_only`). The six classes are `profiles`, `plugins`, `website`, `workflows`, `infrastructure` and `application`. The declaration grants nothing.
 
-Adding a profile includes a **repo-access step**: before the profile gets cards that change a repository, the instance provisions one identity for it for each declared write class, and verifies it, or records that none is needed. The rule is: one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository. The grants live in the instance's own repo-access matrix, not in this repo. The rules for the declaration are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-profile).
+Adding a profile includes a **repo-access step**: before the profile gets cards that change a repository, the instance provisions one identity for it for each repository in a declared write class, and verifies it, or records that none is needed. The rule is: one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope, never including a client repository, needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository. The grants live in the instance's own repo-access matrix, not in this repo. The rules for the declaration are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-profile).
 
 `scripts/install_profiles.sh install` and `install --dry-run` print each new profile's declaration under its `installed:` or `would install:` line. For a profile that declares write classes they add a reminder of this step. The output never changes the exit code, and the installer never refuses a profile because of its declaration. A profile with write access:
 
 ```
 would install: technical-writer
   repo_access: write [profiles, plugins], read [website, application], review_only false
-  Repo access: this profile is declared to need write access to profiles, plugins. Before it gets repo cards, the instance provisions and verifies its identity, or records that none is needed: one identity per profile (narrowest scope that works, normally one project; wider only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories.
+  Repo access: this profile is declared to need write access to profiles, plugins. Before it gets repo cards, the instance provisions and verifies its identity, or records that none is needed: one identity per profile per repository (narrowest scope that works, normally one project; wider, never including a client repository, only with the owner's explicit approval and a recorded reason), never shared with another profile, never for client repositories.
 ```
 
 A profile with `write: []` gets no reminder:

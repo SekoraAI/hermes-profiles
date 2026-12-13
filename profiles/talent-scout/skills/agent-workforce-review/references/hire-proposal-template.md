@@ -110,7 +110,7 @@ repo_access:
 - **One line per class** (each is one of the six class names), for each `write` class and each `read` class: why the role needs it, tied to the work it will do or the cards that showed the need. A class without a reason comes out.
 - **No repository needs:** state `write: []` and `read: []` explicitly, with one sentence of reason. A review role is `review_only: true` and `write: []`, with `read` listing what it reviews.
 - **Ceiling:** say "inside the ceiling for `<team>`", or that the proposal asks for more, naming the class and the reason, with the line **Asks for more than the team ceiling: needs the human principal's explicit OK.** A ceiling is not a grant.
-- **Follow-up after approval:** the instance provisions one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository, for each repository in a `write` class, and verifies it, or records "none needed", before the profile gets cards that change a repository.
+- **Follow-up after approval:** the instance provisions one identity per profile per repository, with the narrowest scope that works (normally one project; a wider scope, never including a client repository, needs the owner's explicit approval and a recorded reason), never shared with another profile, never for a client repository, for each repository in a `write` class, and verifies it, or records "none needed", before the profile gets cards that change a repository.
 - **It grants nothing.** The proposal declares needs. HR provisions nothing, verifies nothing and handles no token or key (`access-and-limits.md`).
 
 ### 11. Risk
