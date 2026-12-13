@@ -179,6 +179,119 @@ def check_unfinished_drafts(root: Path) -> list[str]:
     return errors
 
 
+def check_root_markdown(root: Path) -> list[str]:
+    """Report broken hand-written links in the top-level *.md files and README.md's entry table.
+
+    - every relative link or reference definition in a top-level `*.md` file (README.md,
+      INSTALL.md, CONTRIBUTING.md, AGENTS.md, ...) points to an existing file or directory
+      (exact case, inside the repository); a `#anchor` on a `.md` target, or alone, must match
+      a GitHub-style slug of an ATX heading (or an `id`/`name` attribute) in that file.
+      URLs with a scheme (`https:`, `mailto:` ...) are skipped, and so are fenced code blocks
+      and inline code;
+    - every row of README.md's `## Where to start` table names at least one existing profile
+      directory under profiles/ in its "Start with" cell.
+    """
+    errors: list[str] = []
+    from urllib.parse import unquote
+
+    fence_re = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+    code_re = re.compile(r"(`+)(?:(?!\1).)+?\1")
+    link_re = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)")
+    ref_re = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)")
+    heading_re = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
+    id_re = re.compile(r"""<[^>]*\b(?:id|name)\s*=\s*["']([^"']+)["']""")
+    slug_cache: dict[Path, set[str]] = {}
+
+    def prose_lines(path: Path) -> list[tuple[int, str, str]]:
+        """(line number, raw text, text with inline code blanked) outside fenced code blocks."""
+        out, fence = [], ""
+        for number, line in enumerate(path.read_text(encoding="utf-8-sig", errors="replace").splitlines(), 1):
+            m = fence_re.match(line)
+            if fence:
+                if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                        and not line.strip().lstrip(fence[0]):
+                    fence = ""
+                continue
+            if m:
+                fence = m.group(1)
+                continue
+            out.append((number, line, code_re.sub("``", line)))
+        return out
+
+    def slugs(path: Path) -> set[str]:
+        if path not in slug_cache:
+            found: set[str] = set()
+            seen: dict[str, int] = {}
+            for _, raw, line in prose_lines(path):
+                found.update(id_re.findall(line))
+                m = heading_re.match(raw)
+                if not m:
+                    continue
+                text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", m.group(2))  # links keep their text
+                text = re.sub(r"<[^>]+>", "", text).strip().lower()
+                slug = re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+                n = seen.get(slug, 0)
+                seen[slug] = n + 1
+                found.add(slug if n == 0 else f"{slug}-{n}")
+            slug_cache[path] = found
+        return slug_cache[path]
+
+    def exists_exact(rel: Path) -> bool:  # case-sensitive even on a case-insensitive disk
+        here = root
+        for part in rel.parts:
+            if part in ("", "."):
+                continue
+            if part == ".." or not here.is_dir() or part not in os.listdir(here):
+                return False
+            here = here / part
+        return True
+
+    for md in sorted(p for p in root.glob("*.md") if p.is_file()):
+        for number, _, line in prose_lines(md):
+            for target in link_re.findall(line) + ref_re.findall(line):
+                target = target[1:-1] if target.startswith("<") else target
+                if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith("//"):
+                    continue
+                file_part, _, anchor = target.partition("#")
+                file_part = unquote(file_part)
+                where = f"{md.name}:{number}: link `{target}`"
+                dest = md
+                if file_part:  # top-level files: relative and /-rooted links both start at the root
+                    rel = Path(os.path.normpath(file_part.lstrip("/")))
+                    if rel.parts[:1] == ("..",) or not exists_exact(rel):
+                        errors.append(f"{where}: {file_part} does not exist in the repository")
+                        continue
+                    dest = root / rel
+                if anchor and dest.is_file() and dest.suffix.lower() == ".md":
+                    if unquote(anchor) not in slugs(dest):
+                        errors.append(f"{where}: no heading with anchor #{anchor} in {dest.relative_to(root)}")
+
+    readme = root / "README.md"
+    profiles_dir = root / "profiles"
+    profiles = {p.name for p in profiles_dir.iterdir() if p.is_dir()} if profiles_dir.is_dir() else set()
+    if readme.is_file():
+        rows, section, column = [], False, None
+        for number, _, line in prose_lines(readme):
+            if line.startswith("## "):
+                section = line[3:].strip() == "Where to start"
+                continue
+            if not section or not line.strip().startswith("|"):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if column is None:
+                column = cells.index("Start with") if "Start with" in cells else len(cells) - 1
+            elif not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                rows.append((number, cells))
+        if not rows:
+            errors.append("README.md: no `## Where to start` table rows found")
+        for number, cells in rows:
+            cell = cells[column] if column is not None and column < len(cells) else ""
+            if not any(name in profiles for name in re.findall(r"[a-z][a-z0-9-]*", cell)):
+                errors.append(f"README.md:{number}: `Where to start` row \"{cells[0]}\" names no existing "
+                              f"profile under profiles/ (Start with: \"{cell}\")")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Repository root")
@@ -249,6 +362,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Unfinished drafts: *.draft.md files and TODO: placeholder lines in SOUL.md/AGENTS.md.
     errors.extend(check_unfinished_drafts(root))
+
+    # Hand-written top-level *.md: relative links and anchors resolve; README "Where to start" names profiles.
+    errors.extend(check_root_markdown(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():
