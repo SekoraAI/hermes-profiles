@@ -38,7 +38,7 @@ flowchart TD
     ceo --- orchestrator
 
     ceo --> cfo["CFO<br/><small>finance</small>"]
-    ceo --> chro["CHRO<br/><small>people</small>"]
+    ceo --> chro["CHRO<br/><small>agent workforce HR</small>"]
     ceo --> clo["CLO<br/><small>legal</small>"]
     ceo --> cmo["CMO<br/><small>go-to-market</small>"]
     ceo --> coo["COO<br/><small>operations</small>"]
@@ -47,13 +47,15 @@ flowchart TD
     ceo --> cto["CTO<br/><small>technology</small>"]
 
     chief_of_staff --> G_chief_of_staff["Research & Knowledge<br/><small>3 profiles</small>"]
+    chro --> G_chro["People<br/><small>2 profiles</small>"]
     cmo --> G_cmo["Marketing & Content<br/><small>5 profiles in 1 team</small>"]
     coo --> G_coo["Operations & Assurance<br/><small>2 profiles</small>"]
     cpo --> G_cpo["Product<br/><small>2 profiles</small>"]
     cro --> G_cro["Revenue<br/><small>2 profiles</small>"]
-    cto --> G_cto["Technology<br/><small>17 profiles in 6 teams</small>"]
+    cto --> G_cto["Technology<br/><small>19 profiles in 7 teams</small>"]
 
     orchestrator -.->|routes to any specialist| G_chief_of_staff
+    orchestrator -.-> G_chro
     orchestrator -.-> G_cmo
     orchestrator -.-> G_coo
     orchestrator -.-> G_cpo
@@ -67,10 +69,10 @@ flowchart TD
     class P human
     class ceo,cfo,chro,clo,cmo,coo,cpo,cro,cto exec
     class chief_of_staff,orchestrator staff
-    class G_chief_of_staff,G_cmo,G_coo,G_cpo,G_cro,G_cto group
+    class G_chief_of_staff,G_chro,G_cmo,G_coo,G_cpo,G_cro,G_cto group
 ```
 
-**42 profiles** across 10 divisions. CFO, CHRO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+**46 profiles** across 10 divisions. CFO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 <!-- END GENERATED: overview -->
 
@@ -93,7 +95,11 @@ flowchart LR
     end
     orchestrator["orchestrator"]
     cfo["CFO"]
-    chro["CHRO"]
+    subgraph D_chro["People"]
+        chro["CHRO"]
+        performance_reviewer["performance-reviewer"]
+        talent_scout["talent-scout"]
+    end
     clo["CLO"]
     subgraph D_cmo["Marketing & Content"]
         cmo["CMO"]
@@ -125,6 +131,10 @@ flowchart LR
         subgraph T_cto_Architecture___Planning["Architecture & Planning"]
             technical_architect["technical-architect ★"]
             implementation_planner["implementation-planner"]
+        end
+        subgraph T_cto_Automation["Automation"]
+            automation_manager["automation-manager ★"]
+            n8n_engineer["n8n-engineer"]
         end
         subgraph T_cto_Data___ML["Data & ML"]
             data_architect["data-architect ★"]
@@ -161,6 +171,8 @@ flowchart LR
     chief_of_staff --> wonderer
     ceo --> cfo
     ceo --> chro
+    chro --> performance_reviewer
+    chro --> talent_scout
     ceo --> clo
     ceo --> cmo
     cmo --> brand_designer
@@ -180,6 +192,8 @@ flowchart LR
     ceo --> cto
     cto --> technical_architect
     technical_architect --> implementation_planner
+    cto --> automation_manager
+    automation_manager --> n8n_engineer
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -236,6 +250,21 @@ flowchart TD
     classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
     class ceo exec
     class chief_of_staff,orchestrator staff
+```
+
+### People (CHRO)
+
+```mermaid
+flowchart TD
+    chro["CHRO"]
+    performance_reviewer["performance-reviewer<br/><small>agent performance reviews</small>"]
+    talent_scout["talent-scout<br/><small>capability gaps, hire proposals</small>"]
+
+    chro --> performance_reviewer
+    chro --> talent_scout
+
+    classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
+    class chro exec
 ```
 
 ### Marketing & Content (CMO)
@@ -361,6 +390,10 @@ flowchart TD
         technical_architect["technical-architect ★"]
         implementation_planner["implementation-planner"]
     end
+    subgraph T_Automation["Automation"]
+        automation_manager["automation-manager ★<br/><small>automation standards, intake, review</small>"]
+        n8n_engineer["n8n-engineer<br/><small>n8n workflows, git-only</small>"]
+    end
     subgraph T_Data___ML["Data & ML"]
         data_architect["data-architect ★"]
         data_engineer["data-engineer"]
@@ -387,6 +420,8 @@ flowchart TD
         security_engineer["security-engineer"]
     end
 
+    cto --> automation_manager
+    automation_manager --> n8n_engineer
     cto --> data_architect
     data_architect --> data_engineer
     data_architect --> data_scientist
@@ -414,6 +449,7 @@ flowchart TD
     reviewer -.->|review| spec_driven_development
     reviewer -.->|design-level security issues| security_engineer
     security_engineer -.->|threat model| technical_architect
+    automation_manager -.->|high-risk automation review requests| security_engineer
     technical_architect -.->|architecture pyramid| implementation_planner
     technical_architect -.-> platform_engineer
 
@@ -431,12 +467,13 @@ Solid lines are the CEO's mandates; dotted lines are the labelled handoffs the e
 flowchart LR
     ceo["CEO"] --> cfo["CFO"] & chro["CHRO"] & clo["CLO"] & cmo["CMO"] & coo["COO"] & cpo["CPO"] & cro["CRO"] & cto["CTO"]
     cfo -.->|tech investment ROI, TCO| cto
-    chro -.->|headcount, comp| cfo
-    chro -.->|capability gaps| cpo
+    cpo -.->|capability gaps| chro
+    chro -.->|model and tool cost| cfo
+    chro -.->|connector and vendor terms| clo
+    chro -.->|skills, plugins, model config| cto
     clo -.->|regulatory limits| cpo
     clo -.->|license / IP risk| cto
     clo -.->|compliance costs| cfo
-    clo -.->|employment law| chro
     cmo -.->|CAC / LTV| cfo
     cmo -.->|pipeline targets| cro
     coo -.->|deployment ops| cto
@@ -532,8 +569,10 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | researcher | Research & Knowledge | chief-of-staff | orchestrator, wonderer, writer, curator, account-executive, site-reliability-engineer |
 | wonderer | Research & Knowledge | chief-of-staff | researcher, debugger, writer, product-manager, editor |
 | cfo | Finance | CEO | cto, coo, cpo, cmo, chro, clo, product-manager, account-executive, chief-of-staff, cro, data-scientist |
-| chro | People | CEO | clo, cfo, cpo, chief-of-staff |
-| clo | Legal | CEO | cpo, cto, cfo, chro, account-executive, cro, oss-contributor (licensing), security-engineer |
+| chro | People | CEO | cpo, cfo, clo, cto, chief-of-staff |
+| performance-reviewer | People | CHRO |  |
+| talent-scout | People | CHRO |  |
+| clo | Legal | CEO | cpo, cto, cfo, account-executive, automation-manager (licensing, client work), chro, cro, oss-contributor (licensing), security-engineer |
 | cmo | Marketing & Content | CEO | cpo, cfo, cro, account-executive |
 | brand-designer | Marketing & Content | CMO | ux-designer, writer, copy-editor |
 | seo-specialist | Marketing & Content | CMO | writer, editor |
@@ -549,9 +588,11 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | cro | Revenue | CEO | cfo, cpo, coo, clo, cmo |
 | account-executive | Revenue | CRO | customer-success-manager, cmo, product-manager, clo, cfo, researcher |
 | customer-success-manager | Revenue | CRO | product-manager, coo, site-reliability-engineer, technical-writer, data-scientist, account-executive |
-| cto | Technology | CEO | cfo, chief-of-staff, clo, coo, cpo |
+| cto | Technology | CEO | cfo, chief-of-staff, chro, clo, coo, cpo |
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
+| automation-manager | Technology · Automation (lead) | CTO | security-engineer (secrets, exposure), clo (licensing, client work) |
+| n8n-engineer | Technology · Automation | automation-manager |  |
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
 | data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
 | data-scientist | Technology · Data & ML | data-architect | cpo, cfo, product-manager, ml-engineer, customer-success-manager |
@@ -566,7 +607,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | site-reliability-engineer | Technology · Platform & Reliability | CTO | technical-architect, implementation-planner, product-manager, data-architect, researcher, coo, customer-success-manager, debugger, platform-engineer |
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
-| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, platform-engineer, reviewer |
+| security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager, platform-engineer, reviewer |
 
 <!-- END GENERATED: roster -->
 

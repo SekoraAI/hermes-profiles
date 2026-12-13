@@ -67,9 +67,6 @@ entry_points:
 - when: Onboard a customer, assess account health or plan a renewal
   start_with:
   - customer-success-manager
-- when: Propose a new agent, review agents' performance, or recommend skill, model or plugin changes
-  start_with:
-  - chro
 divisions:
 - name: Office of the CEO
   head: ceo
