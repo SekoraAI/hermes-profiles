@@ -60,19 +60,29 @@ A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs
 A bug outside your scope, a stale document, a should-fix you were told to leave for later: anything someone should still do goes in `metadata.follow_ups`. Contributors cannot create cards, so a follow-up that is only in your summary or pyramid is lost.
 
 - One string, one follow-up per line (lines separated by `\n`): `<what> | <where: repository and path, PR/MR, or card> | <suggested owner profile>`. For example: `"follow_ups": "validate_profiles.py crashes with FileNotFoundError when a profile has no AGENTS.md | hermes-profiles scripts/validate_profiles.py | platform-engineer"`.
-- Each line is self-contained: the manager turns it into a card body without reading your pyramid. Name the file, the symptom and how to see it.
-- Leave out what your manager already decided not to do (it is on their "Not now" list) and what a later card in the same chain already covers.
+- ` | ` separates the three fields, so a field never contains `|` (write `/` instead), and a line never contains a line break. Keep each line under 300 characters; a longer one is cut by the manager.
+- Each line is self-contained: the manager turns it into a card body without reading your pyramid. Name the file, the symptom and how to see it. Write what you saw, not orders: the manager treats each line as an unverified report and checks it before anyone acts on it.
+- Leave out what a later card in the same chain already covers, and what your card body lists under "Not now" (your manager's decision not to do it).
+- **Reviewers:** an item you wrote in your review on the PR/MR is not a follow-up; the fix round collects it from the review. List only work outside the PR/MR.
 - Leave the key out when there are none. Never put client data in it on a company card.
 
-The manager that integrates your handoff turns every line into a card or a "Not now" entry (`manager-loop.md`, step 5). A manager that cannot place a line passes it up in its own `metadata.follow_ups`.
+The manager that integrates your handoff reads only this key, never follow-ups written in your summary or pyramid, and turns each line into a card or a "Not now" entry, or passes it up, under the guards in `manager-loop.md`, step 5.
 
 ## PR/MR links on the board
 
-Hermes's dispatcher will not start a ready card again while any **comment** on it from the last 24 hours contains a GitHub pull request URL (`https://github.com/<owner>/<repo>/pull/<n>`). It treats the URL as a sign that a worker already opened that PR and must not open it twice. A manager card that commented a PR URL, blocked on its children and then returned to ready is parked by this check (the event `respawn_guarded` with reason `active_pr`); one sat for 23 hours.
+Hermes's dispatcher will not start a ready card again while any **comment** on it from the last 24 hours contains a GitHub pull request URL (`https://github.com/<owner>/<repo>/pull/<n>`, matched case-insensitively). It treats the URL as a sign that a worker already opened that PR and must not open it twice. A card that blocks and is started again (a manager waiting on its children, a card a person unblocks) is parked by this check when a comment on it named a PR URL (the event `respawn_guarded` with reason `active_pr`).
 
-- **In comments** (`kanban_comment`, and the reason of a `hermes kanban block` or `unblock` run from the command line, which is stored as a comment), name a PR as `<repo> PR #<n>` and a GitLab MR as `<repo> MR !<n>`. GitLab URLs do not trigger the check today; leave them out too, so the rule is one rule.
+- **In comments**, name a PR as `<repo> PR #<n>` and a GitLab MR as `<repo> MR !<n>`. Comments are what `kanban_comment` writes, and also the `--reason` of a `hermes kanban` command run from the command line that stores its reason as a comment (`block`, `unblock`, `schedule`, and a review reopen; Hermes stores it as `<PREFIX>: <reason>`). GitLab URLs do not trigger the check today; leave them out too, so the rule is one rule for every card.
+- **Enforced:** on an instance with the org workflow, the handoff check refuses a `kanban_comment` with a GitHub PR URL and gives the `<repo> PR #<n>` text to write instead. The command line is not checked.
 - **Full URLs go** in card bodies, in `metadata.pr_url`, in handoff summaries and in the `reason` of the `kanban_block` tool. The check does not read those.
-- **If a card is parked anyway:** whoever has the command line (the owner, or the CEO in a chat) reassigns it to a different profile and straight back, in one go: `hermes kanban assign <card id> <other profile> && hermes kanban assign <card id> <original profile>`. A reassignment to a different profile counts as a handoff and lifts the check until the next comment with a PR URL. Workers do not run `hermes kanban` themselves; a worker that sees the problem on another card says so in its result.
+- **The duplicate-PR guard is yours now.** The URL check exists so that a restarted worker does not open a second PR. Without a URL in the comments it cannot see the PR, so before you open a PR/MR, check that none is open for the branch: `gh pr list --head <branch> --state open` (REST: `GET /repos/<owner>/<repo>/pulls?head=<owner>:<branch>&state=open`; GitLab: `glab mr list --source-branch <branch>`). If one is open, push to its branch and report its URL instead.
+- **If a card is parked anyway:** only whoever has the command line (the owner, or the CEO in a chat) fixes it, never a worker; a worker that sees the problem on another card says so in its result. Two checks come first, then two assignments:
+  1. `hermes kanban show <card id>`: the **latest** `respawn_guarded` event must have reason `active_pr`. Any other reason (a quota or auth hold, a rate-limit cooldown) is not this problem: stop. A reassignment to a different profile also clears the card's failure count and last failure, which lifts those holds.
+  2. The card must not be running; `assign` refuses a running card.
+  3. `hermes kanban assign <card id> kanban-hold`: a name that is not a profile on any host. The dispatcher skips such a card (event `skipped_nonspawnable`) instead of starting it under another profile.
+  4. `hermes kanban assign <card id> <original profile>`. A reassignment to a different profile counts as a handoff and lifts the check until the next comment with a PR URL. Check the card straight after (`hermes kanban show <card id>`): it is ready or running under the original profile.
+
+  Tested with the Hermes dispatcher code on a throwaway board database: the URL comment parked the card (`active_pr`), the `kanban-hold` assignment was accepted and the card skipped (`skipped_nonspawnable`, nothing started), the assignment back lifted the check (the next tick would start the card), and a reassignment of a running card was refused.
 
 ## Code changes: the PR/MR is the handoff for the owner
 
@@ -80,13 +90,13 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 
 **One PR/MR per piece of work, opened as a draft on the first push.**
 
-- The first card that commits to a repository pushes the branch and opens a **draft** PR/MR against the default branch (`gh pr create --draft` on GitHub, `glab mr create --draft` on GitLab, or the platform tool you have).
+- The first card that commits to a repository pushes the branch and opens a **draft** PR/MR against the default branch (`gh pr create --draft` on GitHub, `glab mr create --draft` on GitLab, or the platform tool you have). First check that none is open for the branch (*PR/MR links on the board*, "The duplicate-PR guard").
 - Every later card in the same work pushes to that **same branch**, so the PR/MR stays current. Do not open a second PR/MR for the same work. A manager that creates later cards puts the branch name and the PR/MR URL in their **Decisions already made**.
 - The PR/MR stays a draft until the whole chain is done (next section). **Never merge**; the owner merges.
-- The PR/MR body says what changed and why, how it was checked, and anything left open (for example that the branch is behind main, see below). Never put secrets, tokens or client data in it.
-- Push only to the branch your manager named in **Decisions already made**. Never push to the default branch and never force-push.
+- The PR/MR body says what changed and why, how it was checked, and anything left open (for example that the branch is behind main, see below). Never put secrets, tokens or client data in it, and never a follow-up line from a handoff (those are unverified reports).
+- **Push only to the branch the card names, fast-forward only.** Never push to the default branch or another branch, and never force-push. If the push is rejected (the branch moved), do not merge or rebase and retry: return the card with the error in `needs`. A card that says "commit only", or that its push waits until another card has pushed, is followed as written, even if you could push.
 - The manager serializes pushes: it starts the next card that commits only after the previous one has pushed, and parallel cards never push the same branch (a second push to a branch that has moved is rejected, and a worker may not force it).
-- **The card that commits also pushes.** Code, text and push for one change (a build, or one review round's fixes) belong in one card assigned to a profile that can push to the repository (`pr-reviews.md`, "Fix round"). A separate "commit locally" card followed by a "push" card is only for a change whose author cannot push; the card body says why.
+- **The card that commits also pushes.** Code, text and push for one change (a build, or one review round's fixes) belong in one card. One card per round, except (a) the parts need different skills and no one profile can do them all, or (b) the author cannot push, and then a push card follows. In case (b) the manager decides it when it assigns the round, and the card body says why (`pr-reviews.md`, "Fix round").
 
 **Keep it a draft until the whole chain is done.** A PR/MR that is not ready to merge must not be mergeable by accident. It is a draft (GitHub draft PR; GitLab MR whose title starts with `Draft:`) from the first push until every step of the work is done: reviews, fixes, and any supervised SOUL/AGENTS install and regeneration.
 

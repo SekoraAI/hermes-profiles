@@ -12,6 +12,7 @@ This intentionally checks semantic drift that plain `yaml.safe_load` misses:
 - invalid `org:` blocks, and ORG-CHART.md / Org Position sections that are out of date
 - unfinished drafts: any `*.draft.md` file under profiles/, and `TODO:` placeholder
   lines in a profile's SOUL.md or AGENTS.md
+- a `kanban_comment(` example in skills/org-workflow that contains a GitHub PR URL
 """
 from __future__ import annotations
 
@@ -179,6 +180,51 @@ def check_unfinished_drafts(root: Path) -> list[str]:
     return errors
 
 
+# The dispatcher's pattern for its 24-hour "active PR" respawn guard (a comment that matches it
+# parks the card), and the start of a kanban_comment example in the org-workflow skill.
+PR_URL = re.compile(r"https?://github\.com/[^/\s]+/[^/\s]+/pull/\d+", re.IGNORECASE)
+COMMENT_CALL = "kanban_comment("
+
+
+def _call_text(text: str, start: int, limit: int = 4000) -> str:
+    """The text of a call from its opening parenthesis to the matching closing one (or `limit` chars)."""
+    depth = 0
+    for index in range(start, min(len(text), start + limit)):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    return text[start:start + limit]
+
+
+def check_comment_examples(root: Path) -> list[str]:
+    """Report `kanban_comment(` examples in skills/org-workflow that contain a GitHub PR URL.
+
+    A worker copies these examples; a comment with a PR URL stops Hermes from starting the card
+    again for 24 hours. Examples write the PR as `<repo> PR #<n>`.
+    """
+    errors: list[str] = []
+    skill_dir = root / "skills" / "org-workflow"
+    if not skill_dir.is_dir():
+        return errors
+    for path in sorted(skill_dir.rglob("*.md")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        start = text.find(COMMENT_CALL)
+        while start != -1:
+            call = _call_text(text, start + len(COMMENT_CALL) - 1)
+            if PR_URL.search(call):
+                line = text.count("\n", 0, start) + 1
+                errors.append(
+                    f"{path.relative_to(root)}:{line}: kanban_comment example contains a GitHub PR URL; "
+                    "write `<repo> PR #<n>` instead (a comment with a PR URL parks the card for 24 hours)"
+                )
+            start = text.find(COMMENT_CALL, start + 1)
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Repository root")
@@ -249,6 +295,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Unfinished drafts: *.draft.md files and TODO: placeholder lines in SOUL.md/AGENTS.md.
     errors.extend(check_unfinished_drafts(root))
+
+    # kanban_comment examples in the org-workflow skill never carry a GitHub PR URL.
+    errors.extend(check_comment_examples(root))
 
     for link in sorted(profiles_dir.rglob("*")):
         if not link.is_symlink():

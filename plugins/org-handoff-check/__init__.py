@@ -1,7 +1,7 @@
 """org-handoff-check: refuse Kanban board calls that leave the org workflow in a state nobody can use.
 
 Runs in each profile's Kanban workers (scripts/install_profiles.sh org-setup installs it in every
-profile). It checks two board calls before they run.
+profile). It checks three board calls before they run.
 
 `kanban_complete`, against the handoff the org-workflow skill asks for:
 
@@ -15,10 +15,21 @@ profile). It checks two board calls before they run.
 `kanban_block`, for a manager that fanned out:
 
 - every card created in this run is linked as a parent of this card first, because a block without
-  open parents waits for a human instead of the children.
+  open parents waits for a human instead of the children;
+- a block after creating only follow-up cards is refused: follow-ups start after this card is done,
+  so the block would wait on nothing.
 
-Both checks skip a follow-up card: one created with this card in its own `parents`. It starts after
-this card is done, so this card cannot wait for it.
+A follow-up card is exempt from the link check only when it was marked as one when it was created:
+`parents` exactly `[this card]` and a body line `Follow-up of: <this card id>` (FOLLOW_UP_MARKER).
+The kind is stored with the id when `kanban_create` returns, so the board is not read for it. A card
+that only has this card as its parent, without the marker, is the old deadlock mistake (a child the
+manager must wait for, made to wait for the manager) and is refused. When the board cannot be read,
+this card's parents count as none (fail closed): an unmarked card is then reported as unlinked.
+
+`kanban_comment`, on any card: a body with a GitHub pull request URL is refused, because the
+dispatcher does not start a card again for 24 hours after such a comment; the message gives the
+`<repo> PR #<n>` text to write instead. This check also runs outside a Kanban worker (a chat that
+records an answer on a card).
 
 The work directory is read once, when the worker starts, so a worker that rewrites `org-workdir`
 cannot make its own handoff pass. When the work directory is missing or not writable, "done" is
@@ -28,7 +39,9 @@ On a problem it blocks the call; the block message becomes the tool result, so t
 problem and calls again. The card is not changed. After MAX_REFUSALS refusals of a `kanban_complete`
 in one worker, only status "returned" (which needs no pyramid) is accepted, so a card can always
 leave the worker, but never as a "done" with an unusable handoff. Outside a Kanban worker, or on an
-instance without `org-workdir`, it does nothing.
+instance without `org-workdir`, it checks only `kanban_comment`.
+
+Tests: `python3 -m unittest discover -s plugins/org-handoff-check` (stdlib only; the board is stubbed).
 """
 from __future__ import annotations
 
@@ -47,8 +60,13 @@ MAX_REFUSALS = 3
 LINK = re.compile(r"\]\(\s*(<[^<>\n]*>|[^)\s]+)(?:\s[^)]*)?\)")
 _refusals: dict[str, int] = {}
 _created: dict[str, list[str]] = {}   # card id -> ids of cards it created in this worker
+_follow_ups: dict[str, set[str]] = {}  # card id -> the created ids that were marked as follow-ups
 _UNSET = object()
 _work_cache: object = _UNSET
+# The line a follow-up card's body carries (org-workflow manager-loop.md, follow-up template).
+FOLLOW_UP_MARKER = "Follow-up of: {card}"
+# The dispatcher's own pattern for its 24-hour "active PR" respawn guard.
+PR_URL = re.compile(r"https?://github\.com/([^/\s]+)/([^/\s]+)/pull/(\d+)", re.IGNORECASE)
 
 
 def _read_work_dir() -> Path | None:
@@ -173,24 +191,35 @@ def _parent_ids(task_id: str, board: str = "") -> set[str] | None:
 
 
 def _waits_for(card_id: str, task_id: str, board: str = "") -> bool:
-    """True when ``card_id`` already lists ``task_id`` among its parents (a follow-up card)."""
-    ids = _parent_ids(card_id, board)
-    return bool(ids) and task_id in ids
+    """True when ``card_id`` lists ``task_id`` among its parents.
+
+    Used only to word a refusal: such a card waits for this card, so linking it would be a cycle.
+    An unreadable board counts as "no parents" here too (fail closed, as in unlinked_children).
+    """
+    ids = _parent_ids(card_id, board) or set()
+    return task_id in ids
+
+
+def _real_parents(task_id: str, board: str = "") -> set[str]:
+    """This card's parents, minus follow-ups; an unreadable board counts as no parents (fail closed)."""
+    parents = _parent_ids(task_id, board)
+    return (parents or set()) - _follow_ups.get(task_id, set())
 
 
 def unlinked_children(task_id: str, board: str = "") -> list[str]:
-    """Cards created by this worker that are not yet parents of its card ([] when unknown).
+    """Cards created by this worker that are neither parents of its card nor marked follow-ups.
 
-    A card created with this card in its ``parents`` is a follow-up: it starts after this card
-    is done, so this card cannot wait for it (that link would be a cycle) and it is not listed.
+    A follow-up is a card created with ``parents=[this card]`` and the FOLLOW_UP_MARKER line in its
+    body (classified in on_post_tool_call). Having this card as a parent alone never exempts a card:
+    that is also what a mis-parented child looks like. When the board cannot be read, this card's
+    parents count as none, so every unmarked card is listed (fail closed).
     """
     created = _created.get(task_id, [])
     if not created:
         return []
-    parents = _parent_ids(task_id, board)
-    if parents is None:
-        return []
-    return [c for c in created if c not in parents and not _waits_for(c, task_id, board)]
+    marked = _follow_ups.get(task_id, set())
+    parents = _parent_ids(task_id, board) or set()
+    return [c for c in created if c not in parents and c not in marked]
 
 
 def _block(message: str) -> dict:
@@ -198,16 +227,52 @@ def _block(message: str) -> dict:
 
 
 def check_block(args: dict, task_id: str) -> dict | None:
-    """Refuse a kanban_block that would wait on children that are not linked."""
-    unlinked = unlinked_children(task_id, str(args.get("board") or ""))
-    if not unlinked:
+    """Refuse a kanban_block that would wait on children that are not linked, or on nothing."""
+    board = str(args.get("board") or "")
+    unlinked = unlinked_children(task_id, board)
+    if unlinked:
+        wrong = [c for c in unlinked if _waits_for(c, task_id, board)]
+        fixable = [c for c in unlinked if c not in wrong]
+        parts = ["kanban_block was refused by the org-workflow check; your card is unchanged and still yours. You "
+                 f"created {', '.join(unlinked)} in this run, but your card does not wait for them yet, so a block "
+                 "would wait for a human instead. Do not create new cards for the same work."]
+        if fixable:
+            calls = "\n".join(f"  kanban_link(parent_id=\"{c}\", child_id=\"{task_id}\")" for c in fixable)
+            parts.append(f"First link each one:\n{calls}")
+        if wrong:
+            parts.append(
+                f"{', '.join(wrong)} lists your card as its parent but is not marked as a follow-up, so it "
+                "waits for you while you wait for it. That link cannot be removed: create one replacement card "
+                "for each without `parents`, link the replacement as above, and kanban_comment the wrong card's "
+                "id so a person can archive it. (A follow-up you do not wait for needs the line "
+                f"\"{FOLLOW_UP_MARKER.format(card=task_id)}\" in its body when it is created.)")
+        parts.append(f"Then call kanban_block(kind=\"dependency\", reason=\"waiting on <the ids you linked>\").")
+        return _block("\n".join(parts))
+    follow_ups = _follow_ups.get(task_id, set())
+    if follow_ups and not _real_parents(task_id, board):
+        return _block(
+            "kanban_block was refused by the org-workflow check; your card is unchanged and still yours. The only "
+            f"cards you created in this run ({', '.join(sorted(follow_ups))}) are follow-ups: they start after your "
+            "card is done, so a block would wait on nothing and ask a human instead. If you are done, call "
+            "kanban_complete; if you need a child's result first, create that child without `parents`, link it "
+            f"(kanban_link(parent_id=<its id>, child_id=\"{task_id}\")) and block on it.")
+    return None
+
+
+def check_comment(args: dict) -> dict | None:
+    """Refuse a kanban_comment whose body names a GitHub pull request by its URL."""
+    body = args.get("body")
+    if not isinstance(body, str):
         return None
-    calls = "\n".join(f"  kanban_link(parent_id=\"{c}\", child_id=\"{task_id}\")" for c in unlinked)
+    found = PR_URL.search(body)
+    if not found:
+        return None
+    _owner, repo, number = found.groups()
     return _block(
-        "kanban_block was refused by the org-workflow check; your card is unchanged and still yours. You "
-        f"created {', '.join(unlinked)} in this run, but your card does not wait for them yet, so a block "
-        "would wait for a human instead. Do not create new cards for the same work. First link each one:\n"
-        f"{calls}\nthen call kanban_block(kind=\"dependency\", reason=\"waiting on {', '.join(unlinked)}\").")
+        "kanban_comment was refused by the org-workflow check; nothing was written. The comment contains a "
+        f"GitHub pull request URL ({found.group(0)}). Hermes does not start a card again for 24 hours after a "
+        f"comment with one. Write \"{repo} PR #{number}\" instead of each PR URL and call kanban_comment again; "
+        "the full URL belongs in card bodies, metadata.pr_url, handoff summaries and kanban_block reasons.")
 
 
 def check_complete(args: dict, task_id: str, work: Path) -> dict | None:
@@ -232,10 +297,12 @@ def check_complete(args: dict, task_id: str, work: Path) -> dict | None:
 
 
 def on_pre_tool_call(tool_name: str = "", args: dict | None = None, **kwargs):
-    """Block kanban_complete / kanban_block calls that break the workflow. Never raises."""
-    if tool_name not in ("kanban_complete", "kanban_block"):
+    """Block kanban_complete / kanban_block / kanban_comment calls that break the workflow. Never raises."""
+    if tool_name not in ("kanban_complete", "kanban_block", "kanban_comment"):
         return None
     try:
+        if tool_name == "kanban_comment":
+            return check_comment(args or {})
         task_id = os.environ.get("HERMES_KANBAN_TASK", "")
         work = _work_dir()
         if not task_id or work is None:
@@ -248,8 +315,31 @@ def on_pre_tool_call(tool_name: str = "", args: dict | None = None, **kwargs):
         return None
 
 
+def _as_ids(value) -> list[str]:
+    """`parents` as the tool received it: a list of ids, or a JSON list / single id in a string."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = [value]
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
+    return []
+
+
+def is_follow_up(args: dict, task_id: str) -> bool:
+    """A kanban_create call that makes a follow-up of ``task_id``: parents exactly [task_id] and the marker line."""
+    if _as_ids(args.get("parents")) != [task_id]:
+        return False
+    body = args.get("body")
+    if not isinstance(body, str):
+        return False
+    marker = FOLLOW_UP_MARKER.format(card=task_id)
+    return any(line.strip() == marker for line in body.splitlines())
+
+
 def on_post_tool_call(tool_name: str = "", args: dict | None = None, result=None, **kwargs) -> None:
-    """Remember the cards this worker creates, so kanban_block can check they are linked. Never raises."""
+    """Remember the cards this worker creates, and which are follow-ups, for the block/done checks. Never raises."""
     if tool_name != "kanban_create":
         return
     try:
@@ -260,6 +350,8 @@ def on_post_tool_call(tool_name: str = "", args: dict | None = None, result=None
         new_id = data.get("task_id") if isinstance(data, dict) and data.get("ok") else None
         if isinstance(new_id, str) and new_id and new_id != task_id:
             _created.setdefault(task_id, []).append(new_id)
+            if is_follow_up(args or {}, task_id):
+                _follow_ups.setdefault(task_id, set()).add(new_id)
     except Exception:
         logger.debug("org-handoff-check: could not read a kanban_create result", exc_info=True)
 

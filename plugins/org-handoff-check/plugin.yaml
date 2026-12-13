@@ -4,8 +4,11 @@ description: >-
   Refuses Kanban board calls that leave the org workflow unusable: a kanban_complete whose handoff
   the next profile cannot read (metadata with status and the absolute path of a pyramid in the org
   work directory, under the card's own id, with no broken links), a "done" while the work directory
-  is missing or not writable, and a kanban_block or "done" before the cards a manager created are
-  linked to its card (follow-up cards created with the card as their parent excepted). After repeated refusals only status "returned" is accepted. Installed in every
+  is missing or not writable, a kanban_block or "done" before the cards a manager created are
+  linked to its card (a follow-up card, created with parents exactly [that card] and the line
+  "Follow-up of: <that card id>" in its body, is exempt), a kanban_block when the only cards
+  created were follow-ups, and a kanban_comment that contains a GitHub pull request URL. After
+  repeated refusals of a kanban_complete only status "returned" is accepted. Installed in every
   profile by scripts/install_profiles.sh org-setup from the hermes-profiles repo.
 provides_hooks:
   - pre_tool_call

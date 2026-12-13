@@ -179,5 +179,53 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
 
 
+COMMENT_MESSAGE = ("kanban_comment example contains a GitHub PR URL; write `<repo> PR #<n>` instead "
+                   "(a comment with a PR URL parks the card for 24 hours)")
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class CommentExamplesTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="validate-profiles-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def errors(self) -> list[str]:
+        return validate_profiles.check_comment_examples(self.root)
+
+    def test_example_with_pr_url_fails(self):
+        for url in ("https://github.com/o/r/pull/12", "HTTP://GITHUB.COM/o/r/pull/12/files"):
+            with self.subTest(url=url):
+                self.write("skills/org-workflow/references/x.md",
+                           f"# X\n\nText.\n`kanban_comment(task_id=<id>, body=\"Waiting on {url}\")`\n")
+                self.assertEqual(self.errors(), [f"skills/org-workflow/references/x.md:4: {COMMENT_MESSAGE}"])
+
+    def test_multi_line_example_with_pr_url_fails(self):
+        self.write("skills/org-workflow/SKILL.md",
+                   "```\nkanban_comment(\n    task_id=<id>,\n    body=\"see (https://github.com/o/r/pull/3)\",\n)\n```\n")
+        self.assertEqual(self.errors(), [f"skills/org-workflow/SKILL.md:2: {COMMENT_MESSAGE}"])
+
+    def test_repo_pr_number_and_urls_outside_comment_examples_pass(self):
+        self.write("skills/org-workflow/references/x.md",
+                   "`kanban_comment(task_id=<id>, body=\"Waiting on <repo> PR #<n>\")`\n"
+                   "pr_url: https://github.com/<owner>/<repo>/pull/<n>\n"
+                   "metadata.pr_url is https://github.com/o/r/pull/12 (not a comment).\n"
+                   "`kanban_comment(task_id=<id>, body=\"see https://github.com/o/r/issues/4\")`\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_other_skills_are_not_checked(self):
+        self.write("skills/other/SKILL.md", "kanban_comment(body=\"https://github.com/o/r/pull/1\")\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_real_org_workflow_skill_passes(self):
+        self.assertEqual(validate_profiles.check_comment_examples(SCRIPTS.parent), [])
+
+
 if __name__ == "__main__":
     unittest.main()
