@@ -33,6 +33,9 @@ REPO = "ExampleOrg/example-repo"
 PR = 7
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+THIRD_SHA = "c" * 40
+# What a pass on SHA writes on each stale CHANGES_REQUESTED review of its own App it dismisses.
+DISMISS_MESSAGE = "Superseded by the passing review at 0123456."
 BASE_SHA = "a" * 40
 APP_ID = "424242"
 APP_SLUG = "example-review-app"
@@ -40,6 +43,11 @@ BOT_LOGIN = APP_SLUG + "[bot]"
 INSTALLATION_ID = "777"
 TOKEN = "ghs" + "_fake-installation-token-for-tests"  # not a real token format; built so scanners do not flag it
 REVIEW_URL = f"https://github.example/{REPO}/pull/{PR}#pullrequestreview-1"
+# The id of the review the fake posts: higher than every review a test seeds, as on GitHub,
+# where a later review has a higher id. (Its URL stays REVIEW_URL.)
+POSTED_REVIEW_ID = 5000
+# The one stderr line of a pass that finds nothing to dismiss.
+NO_STALE_LINE = "github-pr-review: no stale CHANGES_REQUESTED review of this App to dismiss\n"
 OLD_REVIEW_URL = f"https://github.example/{REPO}/pull/{PR}#pullrequestreview-5"
 CHECK_URL = f"https://github.example/{REPO}/runs/99"
 OTHER_APP_ID = 515151
@@ -97,6 +105,11 @@ class FakeGitHub:
         self.default_branch = "main"
         self.app = {"id": int(APP_ID), "slug": APP_SLUG}
         self.fail = {}  # (method, path-suffix without query) -> (status, message)
+        # (method, path-suffix) -> (n, status, message): fail that request from its n-th call on
+        # (1-based), e.g. only the second listing of the reviews.
+        self.fail_from = {}
+        self.dismiss_state = None  # if set, the state a dismissal answers with (and does not apply)
+        self.review_answer_without_id = False  # answer a posted review without its id
         self.redirect = {}  # (method, path-suffix without query) -> Location
         self.truncate = set()  # (method, path-suffix): send a cut-off body
         self.check_runs = []  # what GET .../commits/<sha>/check-runs returns (it ignores the filters)
@@ -126,6 +139,10 @@ class FakeGitHub:
                                       "auth": self.headers.get("Authorization", ""), "body": body})
                 for (method, suffix), (status, message) in fake.fail.items():
                     if self.command == method and path.endswith(suffix):
+                        return self._send(status, {"message": message,
+                                                   "documentation_url": "https://docs.github.com/rest"})
+                for (method, suffix), (nth, status, message) in fake.fail_from.items():
+                    if self.command == method and path.endswith(suffix) and len(fake.find(method, suffix)) >= nth:
                         return self._send(status, {"message": message,
                                                    "documentation_url": "https://docs.github.com/rest"})
                 for (method, suffix), location in fake.redirect.items():
@@ -178,10 +195,26 @@ class FakeGitHub:
                     return self._send(200, fake.reviews[(page - 1) * per_page:page * per_page])
                 if self.command == "POST" and path == f"/repos/{REPO}/pulls/{PR}/reviews":
                     b = body or {}
-                    review = make_review(1, state=fake.EVENT_STATE.get(b.get("event")), sha=b.get("commit_id"),
-                                         url=REVIEW_URL)
+                    review = make_review(POSTED_REVIEW_ID, state=fake.EVENT_STATE.get(b.get("event")),
+                                         sha=b.get("commit_id"), url=REVIEW_URL)
                     fake.reviews.append(review)
+                    if fake.review_answer_without_id:
+                        return self._send(200, {k: v for k, v in review.items() if k != "id"})
                     return self._send(200, review)
+                if self.command == "PUT" and path.startswith(f"/repos/{REPO}/pulls/{PR}/reviews/") \
+                        and path.endswith("/dismissals"):
+                    review_id = int(path.split("/")[-2])
+                    for review in fake.reviews:
+                        if review["id"] == review_id:
+                            # GitHub dismisses only a review that changed the PR's state.
+                            if review["state"] not in ("CHANGES_REQUESTED", "APPROVED"):
+                                return self._send(422, {"message": "Can not dismiss a "
+                                                        f"{review['state'].lower()} pull request review"})
+                            if fake.dismiss_state is not None:
+                                return self._send(200, dict(review, state=fake.dismiss_state))
+                            review["state"] = "DISMISSED"
+                            return self._send(200, review)
+                    return self._send(404, {"message": "Not Found"})
                 if self.command == "GET" and path.startswith(f"/repos/{REPO}/commits/") and path.endswith("/check-runs"):
                     return self._send(200, {"total_count": len(fake.check_runs), "check_runs": fake.check_runs})
                 if self.command == "POST" and path == f"/repos/{REPO}/check-runs":
@@ -211,7 +244,7 @@ class FakeGitHub:
                 self.end_headers()
                 self.wfile.write(data)
 
-            do_GET = do_POST = do_PATCH = do_DELETE = _handle
+            do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _handle
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -340,7 +373,7 @@ class HelperTest(unittest.TestCase):
         p = self.run_helper(*self.review_args("pass"))
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
-        self.assertEqual(p.stderr, "")
+        self.assertEqual(p.stderr, NO_STALE_LINE)  # the only stderr line: nothing to dismiss
         [review] = self.fake.find("POST", f"/pulls/{PR}/reviews")
         self.assertEqual(review["body"]["event"], "COMMENT")
         self.assertEqual(review["body"]["commit_id"], SHA)
@@ -357,10 +390,11 @@ class HelperTest(unittest.TestCase):
                          f"Verdict: pass\nReviewed sha: {SHA}\nReview: {REVIEW_URL}")
         self.assertNotIn("Card:", b["output"]["summary"])
         self.assertNotIn("Pyramid:", b["output"]["summary"])
-        # Order: App (JWT), mint (JWT), PR, own runs, own reviews, review, check, revoke.
+        # Order: App (JWT), mint (JWT), PR, own runs, own reviews, review, check, the reviews
+        # again (stale CHANGES_REQUESTED to dismiss: none here, so no PUT), revoke.
         self.assertEqual(self.order(), [("GET", "app"), ("POST", "access_tokens"), ("GET", str(PR)),
                                         ("GET", "check-runs"), ("GET", "reviews"), ("POST", "reviews"),
-                                        ("POST", "check-runs"), ("DELETE", "token")])
+                                        ("POST", "check-runs"), ("GET", "reviews"), ("DELETE", "token")])
         [listing] = self.fake.find("GET", "/check-runs")
         self.assertEqual(listing["path"].split("?", 1)[0], f"/repos/{REPO}/commits/{SHA}/check-runs")
         self.assertIn("check_name=agent-review%2Freviewer", listing["path"])
@@ -599,7 +633,7 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.fake.find("POST", "/reviews"), [])
         pages = [r["path"] for r in self.fake.find("GET", "/reviews")]
-        self.assertEqual(len(pages), 2)
+        self.assertEqual(len(pages), 4)  # two pages before posting, two for the stale-review step
         self.assertIn("page=2", pages[1])
 
     def test_check_only_posts_the_check_for_an_existing_review(self):
@@ -1358,6 +1392,288 @@ class HelperTest(unittest.TestCase):
         p = self.run_helper(*self.review_args("pass"), env_extra={"GITHUB_API_URL": f"http://127.0.0.1:{port}"})
         self.fake = FakeGitHub()  # tearDown stops it again
         self.assertEqual(p.returncode, 5, p.stderr)
+
+    # -- stale CHANGES_REQUESTED reviews of this App (dismissed on a pass; exit 6) ----------
+
+    def stale(self, review_id, sha=OTHER_SHA, login=BOT_LOGIN, state="CHANGES_REQUESTED"):
+        return make_review(review_id, state, login=login, sha=sha,
+                           url=f"https://github.example/{REPO}/pull/{PR}#pullrequestreview-{review_id}")
+
+    def dismissals(self):
+        """(review id, body) of every dismissal request, in order."""
+        return [(int(r["path"].split("?", 1)[0].split("/")[-2]), r["body"])
+                for r in self.fake.find("PUT", "/dismissals")]
+
+    def state_of(self, review_id):
+        [r] = [r for r in self.fake.reviews if r["id"] == review_id]
+        return r["state"]
+
+    def test_pass_dismisses_own_stale_changes_requested_reviews(self):
+        self.fake.reviews[:] = [self.stale(10), self.stale(11, sha=THIRD_SHA)]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertEqual(self.dismissals(), [(10, {"message": DISMISS_MESSAGE, "event": "DISMISS"}),
+                                             (11, {"message": DISMISS_MESSAGE, "event": "DISMISS"})])
+        self.assertEqual((self.state_of(10), self.state_of(11), self.state_of(POSTED_REVIEW_ID)),
+                         ("DISMISSED", "DISMISSED", "COMMENTED"))
+        for rid, sha in ((10, OTHER_SHA), (11, THIRD_SHA)):
+            self.assertIn(f"dismissed this App's stale CHANGES_REQUESTED review {rid} (on {sha[:7]}): "
+                          f"https://github.example/{REPO}/pull/{PR}#pullrequestreview-{rid}", p.stderr)
+        # Dismissal comes after the review and the check, and before the token is revoked.
+        self.assertEqual(self.order()[-6:], [("POST", "reviews"), ("POST", "check-runs"), ("GET", "reviews"),
+                                             ("PUT", "dismissals"), ("PUT", "dismissals"), ("DELETE", "token")])
+        [path] = {r["path"] for r in self.fake.find("PUT", "/reviews/10/dismissals")}
+        self.assertEqual(path, f"/repos/{REPO}/pulls/{PR}/reviews/10/dismissals")
+
+    def test_pass_leaves_other_authors_and_states_alone(self):
+        others = [
+            self.stale(30, login="example-security-app[bot]"),  # another review App
+            self.stale(31, login="example-cto-app[bot]"),
+            self.stale(32, login="octocat"),  # a person
+            self.stale(33, login=APP_SLUG),  # the slug without [bot]: not the App's login
+            self.stale(34, login=APP_SLUG + "-v2[bot]"),  # same prefix, another App
+            self.stale(35, login=BOT_LOGIN.upper()),
+            self.stale(40, state="COMMENTED"),
+            self.stale(41, state="APPROVED"),
+            self.stale(42, state="DISMISSED"),
+            self.stale(43, state="PENDING"),
+        ]
+        # Own CHANGES_REQUESTED reviews older than the pass are dismissed on any sha, the
+        # current head included (a changes-then-pass on the same sha).
+        self.fake.reviews[:] = others + [self.stale(20), self.stale(44, sha=SHA)]
+        before = {r["id"]: r["state"] for r in others}
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertEqual([rid for rid, _ in self.dismissals()], [20, 44])
+        self.assertEqual({r["id"]: r["state"] for r in self.fake.reviews if r["id"] in before}, before)
+
+    def test_pass_with_nothing_stale_makes_no_dismissal(self):
+        self.fake.reviews[:] = [self.stale(30, login="example-security-app[bot]"), self.stale(40, state="COMMENTED"),
+                                self.stale(42, state="DISMISSED")]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertEqual(p.stderr, NO_STALE_LINE)
+        self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+
+    def test_dismissal_failure_exits_6_after_trying_every_review(self):
+        self.fake.reviews[:] = [self.stale(10), self.stale(11), self.stale(12)]
+        self.fake.fail[("PUT", "/reviews/11/dismissals")] = (403, "Resource not accessible by integration")
+        self.fake.fail[("PUT", "/reviews/12/dismissals")] = (422, "Validation Failed")
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10, 11, 12])
+        self.assertEqual([self.state_of(i) for i in (10, 11, 12)], ["DISMISSED", "CHANGES_REQUESTED",
+                                                                    "CHANGES_REQUESTED"])
+        self.assertIn("dismissing review 11 failed: HTTP 403: Resource not accessible by integration", p.stderr)
+        self.assertIn("dismissing review 12 failed: HTTP 422: Validation Failed", p.stderr)
+        self.assertNotIn("dismissing review 10 failed", p.stderr)
+        self.assertIn("the verdict and the check above ARE posted", p.stderr)
+        self.assertIn(f"--check-only --repo {REPO} --pr {PR} --sha {SHA} --verdict pass ", p.stderr)
+        self.assertEqual(p.stderr.count("dismissing this App's stale CHANGES_REQUESTED review(s) failed"), 1)
+        self.assertEqual(len(self.fake.find("POST", "/reviews")), 1)
+        self.assertEqual([(r["status"], r["conclusion"]) for r in self.fake.check_runs], [("completed", "success")])
+        self.assert_token_revoked_last()
+
+    def test_listing_failure_after_the_check_exits_6(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        # The first listing (before posting) works; the second (the stale reviews) fails.
+        self.fake.fail_from[("GET", "/reviews")] = (2, 502, "Server Error")
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertIn("listing the reviews to dismiss failed: HTTP 502: Server Error", p.stderr)
+        self.assertIn("no stale review was dismissed", p.stderr)
+        self.assertIn("ARE posted", p.stderr)
+        self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+        self.assertEqual(len(self.fake.find("POST", "/check-runs")), 1)
+        self.assert_token_revoked_last()
+
+    def test_dismissal_answer_that_is_not_dismissed_is_a_failure(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        self.fake.dismiss_state = "CHANGES_REQUESTED"
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.assertIn("dismissing review 10 failed: GitHub answered with state 'CHANGES_REQUESTED'", p.stderr)
+
+    def test_no_dismissal_when_review_or_check_fails(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        for method, suffix in (("POST", f"/pulls/{PR}/reviews"), ("POST", "/check-runs")):
+            with self.subTest(failing=(method, suffix)):
+                self.fake.requests.clear()
+                self.fake.check_runs[:] = []
+                self.fake.fail = {(method, suffix): (502, "Bad Gateway")}
+                p = self.run_helper(*self.review_args("pass"))
+                self.assertEqual(p.returncode, 5, p.stderr)
+                self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+                self.assertEqual(len(self.fake.find("GET", "/reviews")), 1)
+                self.assertEqual(self.state_of(10), "CHANGES_REQUESTED")
+
+    def test_rerun_after_dismissal_failure_repairs_then_does_nothing(self):
+        self.fake.reviews[:] = [self.stale(10), self.stale(11)]
+        self.fake.fail[("PUT", "/reviews/11/dismissals")] = (403, "Resource not accessible by integration")
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.fake.fail.clear()
+        # Repair: the same full command posts nothing new and dismisses only review 11.
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertIn("not posting a second one", p.stderr)
+        self.assertIn("nothing new posted", p.stderr)
+        self.assertIn("stale CHANGES_REQUESTED review 11", p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10, 11, 11])
+        self.assertEqual((self.state_of(10), self.state_of(11)), ("DISMISSED", "DISMISSED"))
+        self.assertEqual(len(self.fake.find("POST", "/reviews")), 1)
+        self.assertEqual(len(self.fake.check_runs), 1)
+        # A second re-run finds nothing to dismiss and sends no write at all.
+        self.fake.requests.clear()
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("dismissed", p.stderr)
+        self.assertIn(NO_STALE_LINE, p.stderr)
+        self.assertEqual(self.fake.writes(), [])
+
+    def test_check_only_pass_dismisses_too(self):
+        self.fake.reviews[:] = [self.stale(50, sha=SHA, state="COMMENTED"), self.stale(10)]
+        p = self.run_helper(*self.check_only_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines()[1:], [CHECK_URL, "success"])
+        self.assertEqual(self.fake.find("POST", "/reviews"), [])
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual(self.state_of(10), "DISMISSED")
+
+    def test_changes_verdict_never_dismisses(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        p = self.run_helper(*self.review_args("changes"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "failure"])
+        self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+        self.assertEqual(len(self.fake.find("GET", "/reviews")), 1)  # only the lookup before posting
+        self.assertEqual(self.state_of(10), "CHANGES_REQUESTED")
+        # --check-only with changes: no dismissal either.
+        self.fake.check_runs[:] = []
+        p = self.run_helper(*self.check_only_args("changes"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+
+    def test_approve_dismisses_and_keeps_the_approval(self):
+        self.write_env(role="security")
+        self.fake.reviews[:] = [self.stale(10)]
+        p = self.run_helper(*self.review_args("pass", extra=["--approve"]))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        [review] = self.fake.find("POST", f"/pulls/{PR}/reviews")
+        self.assertEqual(review["body"]["event"], "APPROVE")
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual((self.state_of(10), self.state_of(POSTED_REVIEW_ID)), ("DISMISSED", "APPROVED"))
+
+    def test_start_and_docs_only_never_list_or_dismiss(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        self.fake.files = [doc_file("README.md")]
+        for label, args, role in (("start", self.start_args(), "reviewer"),
+                                  ("docs-only", ["--docs-only", "--repo", REPO, "--pr", str(PR), "--sha", SHA],
+                                   "cto")):
+            with self.subTest(mode=label):
+                self.fake.requests.clear()
+                self.fake.check_runs[:] = []
+                self.write_env(role=role)
+                p = self.run_helper(*args)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(self.fake.find("GET", "/reviews"), [])
+                self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+
+    def test_own_stale_review_found_on_a_later_page(self):
+        others = [make_review(1000 + i, "CHANGES_REQUESTED", login="someone-else[bot]", sha=OTHER_SHA)
+                  for i in range(100)]
+        self.fake.reviews[:] = others + [self.stale(10)]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        listings = [r["path"] for r in self.fake.find("GET", "/reviews")]
+        self.assertEqual(len(listings), 4)  # two pages before posting, two after
+        self.assertIn("page=2", listings[3])
+
+    def test_own_changes_requested_with_a_higher_id_is_left_alone(self):
+        # 60: a later run of this App (e.g. on a newer head) requested changes after this pass.
+        self.fake.reviews[:] = [self.stale(10), self.stale(50, sha=SHA, state="COMMENTED"),
+                                self.stale(60, sha=THIRD_SHA)]
+        p = self.run_helper(*self.check_only_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual([self.state_of(i) for i in (10, 50, 60)],
+                         ["DISMISSED", "COMMENTED", "CHANGES_REQUESTED"])
+        # Full post: the new review's id is higher than every seeded one; a later own
+        # CHANGES_REQUESTED (posted after it) still stays.
+        self.fake.reviews[:] = [self.stale(10), self.stale(POSTED_REVIEW_ID + 1, sha=THIRD_SHA)]
+        self.fake.requests.clear()
+        self.fake.check_runs[:] = []
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual(self.state_of(POSTED_REVIEW_ID + 1), "CHANGES_REQUESTED")
+
+    def test_same_sha_changes_then_pass_is_dismissed(self):
+        # Changes requested on the head, then a pass on the same head: the older review goes.
+        self.fake.reviews[:] = [self.stale(10, sha=SHA), self.stale(50, sha=SHA, state="COMMENTED")]
+        p = self.run_helper(*self.check_only_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual(self.state_of(10), "DISMISSED")
+        self.assertIn(f"dismissed this App's stale CHANGES_REQUESTED review 10 (on {SHA[:7]})", p.stderr)
+
+    def test_a_review_listed_twice_is_dismissed_once(self):
+        # GitHub's pages can shift while they are read; the same review then appears twice.
+        self.fake.reviews[:] = [self.stale(10), self.stale(10), self.stale(11)]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10, 11])
+        self.assertEqual(p.stderr.count("stale CHANGES_REQUESTED review 10 "), 1)
+
+    def test_rerun_after_a_successful_dismissal_is_a_no_op(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.state_of(10), "DISMISSED")
+        for args in (self.review_args("pass"), self.check_only_args("pass")):
+            with self.subTest(args=args[0]):
+                self.fake.requests.clear()
+                p = self.run_helper(*args)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(p.stdout.splitlines()[1:], [CHECK_URL, "success"])
+                self.assertIn(NO_STALE_LINE, p.stderr)
+                self.assertEqual(self.fake.writes(), [])
+
+    def test_posted_review_without_an_id_exits_6_and_a_rerun_repairs(self):
+        self.fake.reviews[:] = [self.stale(10)]
+        self.fake.review_answer_without_id = True
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, CHECK_URL, "success"])
+        self.assertIn("did not give the passing review's id, so no stale review was dismissed", p.stderr)
+        self.assertIn("ARE posted", p.stderr)
+        self.assertEqual(self.fake.find("PUT", "/dismissals"), [])
+        # The re-run finds the passing review in the list and dismisses the stale one.
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([rid for rid, _ in self.dismissals()], [10])
+        self.assertEqual(len(self.fake.find("POST", "/reviews")), 1)
+
+    def test_dismissal_message_goes_through_the_hygiene_check(self):
+        # An OS user name that is a word of the message must refuse it, before any request.
+        # Only the guard is tested here: the message is a constant.
+        env = {"USER": "superseded", "LOGNAME": "superseded"}
+        self.fake.reviews[:] = [self.stale(50, sha=SHA, state="COMMENTED"), self.stale(10)]
+        p = self.run_helper(*self.check_only_args("pass"), env_extra=env)
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn("refused: the dismissal message contains the local user name", p.stderr)
+        self.assertEqual(p.stdout, "")
+        self.assertEqual(self.fake.requests, [])
+        # A changes verdict posts no dismissal, so the message is not checked.
+        p = self.run_helper(*self.review_args("changes"), env_extra=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
 
 
 if __name__ == "__main__":

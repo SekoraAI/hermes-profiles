@@ -37,7 +37,7 @@ This script writes:
   Hermes profile reads: its manager, reports, who it may assign Kanban cards to, and its loop in
   the org-workflow skill),
 - scripts/org-managers.txt, the profiles that assign work (read by scripts/install_profiles.sh),
-- the regions of ORG-CHART.md between `<!-- BEGIN GENERATED: name -->` and
+- the regions of README.md (the org chart) between `<!-- BEGIN GENERATED: name -->` and
   `<!-- END GENERATED: name -->` markers (overview, full, divisions, roster), and
 - ORG-CHART.yaml, the whole org for AI agents.
 
@@ -66,7 +66,7 @@ from validate_profiles import load_yaml  # noqa: E402  (rejects duplicate YAML k
 
 PRINCIPAL = "principal"
 # The chart's file names, written once: every generated text that names them uses these.
-CHART_FILE = "ORG-CHART.md"
+CHART_FILE = "README.md"
 CHART_YAML = "ORG-CHART.yaml"
 ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "assign_only",
             "works_with", "handoff", "exclude_from_routing"}

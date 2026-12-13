@@ -34,7 +34,7 @@ In the account's or organisation's settings, Developer settings, GitHub Apps, Ne
 
   | Permission | Access | Why |
   |---|---|---|
-  | Pull requests | Read and write | read the PR, list and post reviews |
+  | Pull requests | Read and write | read the PR, list and post reviews, dismiss the App's own stale "changes requested" reviews |
   | Checks | Read and write | list, create and complete the `agent-review/<role>` run |
   | Contents | Read | the docs-only path compares `<base sha>...<head sha>` |
   | Metadata | Read | mandatory; the default branch |
@@ -42,6 +42,18 @@ In the account's or organisation's settings, Developer settings, GitHub Apps, Ne
   Nothing else: no organisation or account permissions, no administration, no workflows. The helper also asks GitHub for a token with only `contents: read`, `pull_requests: write` and `checks: write`, so a wider grant would not be used; keep the grant narrow anyway. After changing permissions later, the owner must accept the new permissions on the installation, or calls fail with HTTP 403.
 
 Record each App's **App ID** (on the App's settings page). App ids are public: every check run shows its App.
+
+## Stale "changes requested" reviews
+
+GitHub shows, for each reviewer, its latest **state-changing** review (`APPROVE` or `REQUEST_CHANGES`). A `COMMENT` review does not replace an earlier `REQUEST_CHANGES`. Before this was handled, a PR whose roles requested changes on one head and passed the next head with `COMMENT` kept showing "changes requested" from those Apps, although every `agent-review/*` check was green. It did not block the merge (the review Apps have no say in the merge beyond their checks), but it misled the reader.
+
+So a passing verdict (`--verdict pass`, with or without `--approve`, also `--check-only`) now ends with one more step, after the review and the check are both posted: the helper lists the PR's reviews and dismisses every review **by its own App** (`<app slug>[bot]`) in state `CHANGES_REQUESTED` whose **review id is lower than the passing review's id**, with the message "Superseded by the passing review at <short sha>." The passing review is the one this run posted, or the App's newest review on the head that it found already there (`--check-only`, a re-run). Review ids grow with time, so this takes every older "changes requested" of the App, on any sha, including one on the same head (changes requested, then a pass on the same sha). A review of the App with a **higher** id is never dismissed: it was posted later, for example by a run on a newer head. It never touches another App's, another bot's or a person's review. Each dismissed review's id and URL goes to stderr; when there is nothing to dismiss, stderr gets one line, `github-pr-review: no stale CHANGES_REQUESTED review of this App to dismiss`, so a run shows that the step ran. `--verdict changes`, `--start` and `--docs-only` dismiss nothing. The default pass event stays `COMMENT`.
+
+**What the PR page should show afterwards** (expected from GitHub's documented behaviour, not yet observed on this repository): in the conversation, each old review is marked dismissed with that message, and the App's earlier "changes requested" no longer counts in the reviewers list or the merge box; the App's current state is its passing review (commented, or approved with `--approve`). The `agent-review/*` checks are not affected: they always belong to the sha.
+
+**Permission:** dismissing uses `PUT /repos/<owner>/<repo>/pulls/<n>/reviews/<id>/dismissals`. GitHub documents the **Pull requests: write** permission as what an App installation token needs, and the helper's token already carries `pull_requests: write`; no new permission is requested. Two settings can restrict who may dismiss reviews on a protected branch, and either one can refuse the Apps: **classic branch protection** ("Restrict who can dismiss pull request reviews") and a **ruleset's pull-request rule** ("Require a pull request before merging", the same option; set in the UI or through the REST or GraphQL API, it lists the users, teams or GitHub Apps allowed to dismiss). On this repository the default branch has no classic branch protection, and the default-branch ruleset's pull-request rule, as GitHub's branch-rules API returns it, shows no dismissal restriction, so a 403 for that reason is not expected; the first live run confirms it. If someone does configure such a dismissal allow-list, in branch protection or in a ruleset's pull-request rule, the three review Apps' dismissals are refused unless the Apps are on it. Adding them removes GitHub's own barrier: the token's `pull_requests: write` covers every review on the PR, and "only its own App's reviews" is then enforced by the helper alone, not by GitHub. The alternative is to leave them off and dismiss by hand (below). **Not yet confirmed on a live run:** the offline tests use a fake API, so the first real pass after a `REQUEST_CHANGES` is the confirmation. If GitHub refuses there, the reviewing role reports the exact error (exit 6) verbatim; record the result in the smoke-test notes below.
+
+**If the dismissal fails** (exit 6), the verdict and the check stand. Stderr lists every review id that could not be dismissed, with GitHub's HTTP status and message. Repair by re-running the same command, or `--check-only --repo OWNER/REPO --pr N --sha <sha> --verdict pass [--approve]`, as that role: it posts nothing twice and dismisses only what is still `CHANGES_REQUESTED`; once nothing is left, a re-run does nothing. A dismissal can also be done by hand on the PR page (the review's menu, "Dismiss review") by anyone with write access.
 
 ## Install on one repository
 
@@ -92,7 +104,7 @@ On a throwaway PR in the repository, as each role:
 1. `--start`, then a final `--verdict pass`: one run per role, `success`.
 2. `--start` twice, then the final post: still one run per role.
 3. A full post whose check call fails (for example, temporarily remove Checks write from the App), then `--check-only` with the same verdict: one review, one check.
-4. `--verdict changes`, then `--verdict pass` on the same sha: note what the PR shows as the App's review state, and which run the merge box uses.
+4. Run the dismissal first on a **throwaway draft PR**, before relying on it on real work: `--verdict changes`, then a push, then `--verdict pass` on the new sha: the old `REQUEST_CHANGES` review is dismissed with "Superseded by the passing review at <short sha>." (stderr names it, exit 0), and the PR no longer shows "changes requested" from that App. A second `--verdict pass` run dismisses nothing and prints the one "no stale CHANGES_REQUESTED review" line. Also `--verdict changes` then `--verdict pass` on the **same** sha: the earlier review is dismissed too.
 5. A docs-only PR (only `README.md`) as `security` and `cto`: success, "not required"; as `reviewer`: refused.
 6. A PR touching `README.md` and another file with `--docs-only`: refused, exit 3.
 7. A push after the reviews: the new sha has no `agent-review/*` runs.
@@ -100,7 +112,7 @@ On a throwaway PR in the repository, as each role:
 **Verify in the smoke test:**
 
 - **App approvals do not count toward required approvals.** With the `pull_request` rule's required approvals above 0 in a test ruleset, an `--approve` from a review App must not satisfy it. If it does, stop using `--approve` until the ruleset is adjusted.
-- Whether a later `pass` (a `COMMENT` review) clears an earlier `REQUEST_CHANGES` from the same App, or the PR keeps showing "changes requested" (item 4).
+- That a later `pass` dismisses the same App's earlier `REQUEST_CHANGES` with the token's `pull_requests: write` (item 4), so the PR stops showing "changes requested". If GitHub refuses (exit 6), note the HTTP status and message here.
 - That the App that authors PRs cannot post a check that satisfies the pinned rules.
 
 Write the date, the Hermes version and the results here when the test has been run.
@@ -122,5 +134,8 @@ Write the date, the Hermes version and the results here when the test has been r
 | 5 | `reading the App failed` / `minting the installation token failed: HTTP 401` | key does not belong to `GITHUB_APP_ID`, or the key was deleted |
 | 5 | `... HTTP 403` | a permission is missing, or new permissions were not accepted on the installation |
 | 5 | `... HTTP 404` on the token | wrong installation id, or the App is not installed on the repository |
+| 6 | `dismissing this App's stale CHANGES_REQUESTED review(s) failed: dismissing review <id> failed: HTTP <status>: <message>` | the verdict and the check are posted; a dismissal was refused (403: permission missing or not accepted, or the App is not on a dismissal allow-list in branch protection or in the ruleset's pull-request rule; 422: GitHub's validation message) or failed in transit. Re-run as that role to repair; see "Stale "changes requested" reviews" |
+| 6 | `listing the reviews to dismiss failed: ...` | the verdict and the check are posted; the review list could not be read after the post, so nothing was dismissed. Re-run to repair |
+| 6 | `GitHub's answer did not give the passing review's id ...` | the verdict and the check are posted; the answer to the posted review had no id, so the helper could not tell which reviews are older and dismissed none. Re-run to repair (the re-run finds the review in the list) |
 
 A returned or exit-5 review card goes back to its manager, who reports it to the owner rather than retrying silently.
