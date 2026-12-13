@@ -179,6 +179,10 @@ def check_unfinished_drafts(root: Path) -> list[str]:
     return errors
 
 
+MAX_LINE = 4000  # check_root_markdown: longer lines are reported, not scanned (the link regex is quadratic)
+MAX_SHOWN = 120  # check_root_markdown: longest link target echoed in an error line
+
+
 def check_root_markdown(root: Path) -> list[str]:
     """Report broken hand-written links in the top-level *.md files and README.md's entry table.
 
@@ -189,7 +193,16 @@ def check_root_markdown(root: Path) -> list[str]:
       URLs with a scheme (`https:`, `mailto:` ...) are skipped, and so are fenced code blocks
       and inline code;
     - every row of README.md's `## Where to start` table names at least one existing profile
-      directory under profiles/ in its "Start with" cell.
+      directory under profiles/ in its "Start with" cell (read from the raw cell, so a
+      backticked name counts, as in sync_org.py).
+
+    Link targets and anchors are printed through repr() and cut to MAX_SHOWN characters, so a
+    decoded `%0A` cannot start a new CI log line; a line longer than MAX_LINE characters is
+    reported instead of scanned. Footnote definitions (`[^1]: text`) are skipped and a `?query`
+    is dropped from a file link. Known false positives, all failing closed: parentheses in a
+    link path, links in HTML comments or indented code blocks (they are checked), setext
+    (underlined) headings (not anchors), and a `## Where to start ...` heading with any text
+    after it (no rows found).
     """
     errors: list[str] = []
     from urllib.parse import unquote
@@ -197,10 +210,13 @@ def check_root_markdown(root: Path) -> list[str]:
     fence_re = re.compile(r"^ {0,3}(`{3,}|~{3,})")
     code_re = re.compile(r"(`+)(?:(?!\1).)+?\1")
     link_re = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)")
-    ref_re = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)")
+    ref_re = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*(<[^>\n]*>|\S+)")  # not footnotes ([^1]: text)
     heading_re = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
     id_re = re.compile(r"""<[^>]*\b(?:id|name)\s*=\s*["']([^"']+)["']""")
     slug_cache: dict[Path, set[str]] = {}
+
+    def show(text: str) -> str:  # one safe log token: no raw line breaks, bounded length
+        return repr(text if len(text) <= MAX_SHOWN else text[:MAX_SHOWN] + "...")
 
     def prose_lines(path: Path) -> list[tuple[int, str, str]]:
         """(line number, raw text, text with inline code blanked) outside fenced code blocks."""
@@ -215,7 +231,8 @@ def check_root_markdown(root: Path) -> list[str]:
             if m:
                 fence = m.group(1)
                 continue
-            out.append((number, line, code_re.sub("``", line)))
+            # An over-long line gets no blanked copy (no regex runs on it); the link loop reports it.
+            out.append((number, line, code_re.sub("``", line) if len(line) <= MAX_LINE else ""))
         return out
 
     def slugs(path: Path) -> set[str]:
@@ -224,7 +241,7 @@ def check_root_markdown(root: Path) -> list[str]:
             seen: dict[str, int] = {}
             for _, raw, line in prose_lines(path):
                 found.update(id_re.findall(line))
-                m = heading_re.match(raw)
+                m = heading_re.match(raw) if len(raw) <= MAX_LINE else None
                 if not m:
                     continue
                 text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", m.group(2))  # links keep their text
@@ -247,31 +264,37 @@ def check_root_markdown(root: Path) -> list[str]:
         return True
 
     for md in sorted(p for p in root.glob("*.md") if p.is_file()):
-        for number, _, line in prose_lines(md):
+        for number, raw, line in prose_lines(md):
+            if len(raw) > MAX_LINE:
+                errors.append(f"{md.name}:{number}: line is {len(raw)} characters long; links are not "
+                              f"checked on lines over {MAX_LINE} characters, wrap it")
+                continue
             for target in link_re.findall(line) + ref_re.findall(line):
                 target = target[1:-1] if target.startswith("<") else target
                 if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith("//"):
                     continue
                 file_part, _, anchor = target.partition("#")
-                file_part = unquote(file_part)
-                where = f"{md.name}:{number}: link `{target}`"
+                file_part = unquote(file_part.partition("?")[0])
+                anchor = unquote(anchor)
+                where = f"{md.name}:{number}: link {show(unquote(target))}"
                 dest = md
                 if file_part:  # top-level files: relative and /-rooted links both start at the root
                     rel = Path(os.path.normpath(file_part.lstrip("/")))
                     if rel.parts[:1] == ("..",) or not exists_exact(rel):
-                        errors.append(f"{where}: {file_part} does not exist in the repository")
+                        errors.append(f"{where}: {show(file_part)} does not exist in the repository")
                         continue
                     dest = root / rel
                 if anchor and dest.is_file() and dest.suffix.lower() == ".md":
-                    if unquote(anchor) not in slugs(dest):
-                        errors.append(f"{where}: no heading with anchor #{anchor} in {dest.relative_to(root)}")
+                    if anchor not in slugs(dest):
+                        errors.append(f"{where}: no heading with anchor {show('#' + anchor)} "
+                                      f"in {dest.relative_to(root)}")
 
     readme = root / "README.md"
     profiles_dir = root / "profiles"
     profiles = {p.name for p in profiles_dir.iterdir() if p.is_dir()} if profiles_dir.is_dir() else set()
     if readme.is_file():
         rows, section, column = [], False, None
-        for number, _, line in prose_lines(readme):
+        for number, line, _ in prose_lines(readme):  # raw line: keep `backticked` names in the cells
             if line.startswith("## "):
                 section = line[3:].strip() == "Where to start"
                 continue
@@ -286,9 +309,9 @@ def check_root_markdown(root: Path) -> list[str]:
             errors.append("README.md: no `## Where to start` table rows found")
         for number, cells in rows:
             cell = cells[column] if column is not None and column < len(cells) else ""
-            if not any(name in profiles for name in re.findall(r"[a-z][a-z0-9-]*", cell)):
-                errors.append(f"README.md:{number}: `Where to start` row \"{cells[0]}\" names no existing "
-                              f"profile under profiles/ (Start with: \"{cell}\")")
+            if not any(name in profiles for name in re.findall(r"[a-z][a-z-]+", cell)):  # as sync_org.py
+                errors.append(f"README.md:{number}: `Where to start` row {show(cells[0])} names no existing "
+                              f"profile under profiles/ (Start with: {show(cell)})")
     return errors
 
 
