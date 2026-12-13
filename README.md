@@ -18,7 +18,7 @@ The profiles (`profiles/`) are Hermes-specific. The skills (`skills/`, one direc
 3. **Coordination roles are staff, not line.** The Chief of Staff and the Orchestrator support the CEO and the principal. Neither manages specialists. The Orchestrator's SOUL says it plainly: *"You are not their manager."* It routes work across every division through dotted lines.
 4. **Gates are independent of the work they check.** The verifier (binary pass/fail) reports to the COO, who owns compliance and audit trails, and not to the CTO or CMO whose output it judges. The reviewer and qa-engineer stay inside engineering as part of engineering's own quality work.
 5. **Shared services sit centrally.** Research, lateral exploration and knowledge curation serve every division, so they report to the Chief of Staff, who owns organizational sensing and institutional memory.
-6. **Divisions with many members get team leads.** The CTO org is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML.
+6. **Divisions with many members get team leads.** The CTO org is split into teams. A lead is named where a profile already acts as the upstream input for its peers: technical-architect for planning, spec-driven-development for delivery, data-architect for data and ML, and automation-manager for automation, where it sets the standards and reviews the work that platform specialists such as n8n-engineer build.
 
 ## Overview
 
@@ -528,11 +528,11 @@ On an instance set up with `scripts/install_profiles.sh` (see [INSTALL.md](INSTA
 - **Each profile knows its position.** Every `SOUL.md` ends with a generated **Org Position** section: who the profile reports to, its escalation path, its direct reports and the profiles it may assign cards to.
 - **Managers split, wait and combine.** A profile with reports (the CEO, the executives, the team leads, the chief of staff and the orchestrator) follows the manager loop of the `org-workflow` skill:
   - it does the parts only its role can do;
-  - it assigns the rest as cards to its reports or dotted-line peers;
+  - it assigns the rest as cards to its reports or dotted-line peers (except a profile with `assign_only: reports`, such as `chro`, which assigns only to its own reports);
   - it waits for their results, combines them and completes its own card.
 - **Contributors do the work.** A profile without reports does its own work and completes the card with its pyramid path. Work that is not its own goes back to the sender.
 - **Results flow back up.** Completing a card wakes the card that waits on it, all the way up to the root card. A chat that created the root card is sent the result.
-- **Unclear work goes to the CEO, then to people.** Unassigned cards go to the CEO. When no profile clearly owns the work, or the decision belongs to the principal, the CEO asks the people who run Hermes through the human channels set at install time.
+- **Unclear work goes to the CEO, then to people.** Unassigned cards go to the CEO. When no profile clearly owns the work, or the decision belongs to the principal, the CEO asks the people who run Hermes through the human channels set at install time. A gap on company work (work no profile could serve) also goes to `chro` as a hire proposal, from the CEO or from `cpo`.
 
 ```mermaid
 sequenceDiagram
@@ -626,6 +626,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | Set revenue targets, forecast or design the sales and success model | cro |
 | Qualify a deal, plan discovery or write a proposal | account-executive |
 | Onboard a customer, assess account health or plan a renewal | customer-success-manager |
+| Propose a new agent, review agents' performance, or recommend skill, model or plugin changes | chro |
 
 ## Install
 

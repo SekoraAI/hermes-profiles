@@ -63,7 +63,7 @@ POSITION_INTRO = (
 )
 # `assign_only: reports`: the peers under "Works with" are consulted, never assigned cards.
 POSITION_INTRO_ASSIGN_ONLY = (
-    "Your place in the organization defined by `ORG-CHART.md` at the root of the profiles repo. "
+    "Your place in the organization defined by the org chart (`README.md`) at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; consult the profiles under \"Works with\"; "
     "assign cards only to your direct reports."
 )
