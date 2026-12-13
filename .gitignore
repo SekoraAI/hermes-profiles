@@ -3,4 +3,7 @@
 __pycache__/
 .plans/
 .env
+.env.*
+*.pem
+*.key
 .idea/
