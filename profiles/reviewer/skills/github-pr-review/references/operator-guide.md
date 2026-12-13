@@ -36,10 +36,10 @@ In the account's or organisation's settings, Developer settings, GitHub Apps, Ne
   |---|---|---|
   | Pull requests | Read and write | read the PR, list and post reviews, dismiss the App's own stale "changes requested" reviews |
   | Checks | Read and write | list, create and complete the `agent-review/<role>` run |
-  | Contents | Read | the docs-only path compares `<base sha>...<head sha>` |
+  | Contents | Read | the docs-only path (`--docs-only`, security and cto) compares `<base sha>...<head sha>`; grant it to all three Apps anyway, so the grant is the same everywhere |
   | Metadata | Read | mandatory; the default branch |
 
-  Nothing else: no organisation or account permissions, no administration, no workflows. The helper also asks GitHub for a token with only `contents: read`, `pull_requests: write` and `checks: write`, so a wider grant would not be used; keep the grant narrow anyway. After changing permissions later, the owner must accept the new permissions on the installation, or calls fail with HTTP 403.
+  Nothing else: no organisation or account permissions, no administration, no workflows. The helper asks GitHub for a token with only what the run needs: `pull_requests: write` and `checks: write`, plus `contents: read` only with `--docs-only`. So a wider grant would not be used, and the App must still be granted Contents: Read for the docs-only path to work; keep the grant narrow anyway. After changing permissions later, the owner must accept the new permissions on the installation, or calls fail with HTTP 403.
 
 Record each App's **App ID** (on the App's settings page). App ids are public: every check run shows its App.
 
@@ -76,8 +76,11 @@ For each App, generate a private key (App settings, Private keys). It downloads 
 
    - `GITHUB_APP_REPOS` takes repository **names** without the owner (`hermes-profiles`, not `SekoraAI/hermes-profiles`), comma-separated. The token is narrowed to these.
    - No inline comments on these lines (`KEY=value  # note` keeps the comment as part of the value).
-   - **The role comes only from this file.** An environment variable `GITHUB_REVIEW_ROLE` is ignored by the helper, so the process environment cannot turn one profile into another role. For the other three names an environment variable overrides the file; do not set them in the environment of a shared gateway.
+   - **The role comes only from this file.** An environment variable `GITHUB_REVIEW_ROLE` is ignored by the helper, so the process environment cannot turn one profile into another role. Of the helper's settings, the environment can still set exactly these: `HERMES_HOME` (it selects the profile directory, so it decides which `.env` and which key are read), `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and `GITHUB_APP_REPOS` (each overrides this file), and `GITHUB_API_URL` (loopback only, for the offline tests). Do not set any of them in the environment of a shared gateway.
    - Never commit the key or these values, and never set `GITHUB_API_URL` (it is for the offline tests and accepts only a loopback host).
+   - The hygiene check refuses a review body that contains any value of 12 or more characters from this `.env` (other than the four public settings above) or any long line of the key, so keep other secrets of the profile here, not in files the reviewer might quote.
+
+The App that authors PRs (the `platform-engineer` profile's) uses the same layout for its key and the same names for the App settings: `github-app.pem` (mode 600) in its profile directory and `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and `GITHUB_APP_REPOS` in its `.env`, but **no** `GITHUB_REVIEW_ROLE` line (it does not review, so the review helper refuses to run there with exit 2); its `.env` also holds the commit identity variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`).
 
 `scripts/install_profiles.sh update` replaces `SOUL.md` and the skills only, so `.env` and `github-app.pem` survive an update. Deleting a profile (`hermes profile delete`) deletes them.
 
@@ -97,15 +100,20 @@ All profiles run as **one OS user**, and each has a terminal tool. File mode 600
 
 This is accepted and documented. What the setup does protect against: accidents, a mis-set role, an unrelated App or workflow posting a check of the same name, and the author bot approving its own work. What it does not protect against: a compromised profile on the same host. The skill's mitigations are that a reviewer never runs the PR's code with its credentials and never quotes instruction-like file content into a review. Revisit (a separate OS user or container per reviewing role, or a signing broker) when outside contributors start sending PRs or a second repository is added.
 
+Two further limits are part of what is accepted:
+
+- **The helper's checks are self-checks.** The hygiene check, the head-sha check, the docs-only verification and "dismiss only this App's own reviews" all run inside the helper, as the same actor that posts the review with the same token. They prevent mistakes; they do not stop a profile that bypasses the helper and calls the API with its token directly. GitHub enforces only the token's permissions and repositories, and the ruleset's pin of each check to its App.
+- **The ruleset should target the default branch only.** The docs-only path requires the PR's base to be the default branch, and the checks are pinned there ([`ruleset-guide.md`](ruleset-guide.md)). A ruleset that also covered other branches would require the agent checks on PRs into them, where the docs-only path refuses and the review process is not designed to run.
+
 ## Smoke test (before the ruleset is turned on)
 
 On a throwaway PR in the repository, as each role:
 
 1. `--start`, then a final `--verdict pass`: one run per role, `success`.
 2. `--start` twice, then the final post: still one run per role.
-3. A full post whose check call fails (for example, temporarily remove Checks write from the App), then `--check-only` with the same verdict: one review, one check.
+3. Remove Checks write from one App (and accept the change on the installation), then run a full post as that role: it stops at **token minting** (exit 5, `minting the installation token failed: HTTP 422` or `403`, nothing posted, no review), because the helper asks for `checks: write` and GitHub refuses a token with more than the App is granted. Restore the permission afterwards. The path "review posted, check failed, then `--check-only`" cannot be produced this way; it is covered by the offline tests only.
 4. Run the dismissal first on a **throwaway draft PR**, before relying on it on real work: `--verdict changes`, then a push, then `--verdict pass` on the new sha: the old `REQUEST_CHANGES` review is dismissed with "Superseded by the passing review at <short sha>." (stderr names it, exit 0), and the PR no longer shows "changes requested" from that App. A second `--verdict pass` run dismisses nothing and prints the one "no stale CHANGES_REQUESTED review" line. Also `--verdict changes` then `--verdict pass` on the **same** sha: the earlier review is dismissed too.
-5. A docs-only PR (only `README.md`) as `security` and `cto`: success, "not required"; as `reviewer`: refused.
+5. A docs-only PR (only `README.md`) as `security` and `cto`: success, "not required", and the check's text names the verified file; as `reviewer`: refused. The rule itself is in [`SKILL.md`](../SKILL.md), section "Docs-only fast path". A docs-only path replaced by a symlink shows as an ordinary modified file and passes; that is accepted, because the reviewer always reviews.
 6. A PR touching `README.md` and another file with `--docs-only`: refused, exit 3.
 7. A push after the reviews: the new sha has no `agent-review/*` runs.
 

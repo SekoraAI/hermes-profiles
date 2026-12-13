@@ -51,7 +51,9 @@ NO_STALE_LINE = "github-pr-review: no stale CHANGES_REQUESTED review of this App
 OLD_REVIEW_URL = f"https://github.example/{REPO}/pull/{PR}#pullrequestreview-5"
 CHECK_URL = f"https://github.example/{REPO}/runs/99"
 OTHER_APP_ID = 515151
-TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
+# What the helper asks for: contents:read only on the docs-only path (the comparison).
+TOKEN_PERMISSIONS = {"pull_requests": "write", "checks": "write"}
+DOCS_ONLY_TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
 # The OS user name and home directory the helper sees in every test (LOGNAME/USER/HOME).
 FAKE_USER = "revtester"
 FAKE_HOME = "/srv/gpr-home-q7z"
@@ -387,7 +389,7 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(b["details_url"], REVIEW_URL)
         self.assertEqual(b["output"]["title"], "reviewer: pass")
         self.assertEqual(b["output"]["summary"],
-                         f"Verdict: pass\nReviewed sha: {SHA}\nReview: {REVIEW_URL}")
+                         f"Verdict: pass\nReviewed sha: {SHA}\nBase: main\nReview: {REVIEW_URL}")
         self.assertNotIn("Card:", b["output"]["summary"])
         self.assertNotIn("Pyramid:", b["output"]["summary"])
         # Order: App (JWT), mint (JWT), PR, own runs, own reviews, review, check, the reviews
@@ -423,7 +425,7 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(check["body"]["name"], "agent-review/cto")
         self.assertEqual(check["body"]["conclusion"], "success")
         self.assertEqual(check["body"]["output"]["summary"],
-                         f"Verdict: pass (approved)\nReviewed sha: {SHA}\nReview: {REVIEW_URL}")
+                         f"Verdict: pass (approved)\nReviewed sha: {SHA}\nBase: main\nReview: {REVIEW_URL}")
 
     def test_start_posts_only_in_progress_check(self):
         p = self.run_helper(*self.start_args())
@@ -489,7 +491,7 @@ class HelperTest(unittest.TestCase):
                 self.assertEqual(b["details_url"], REVIEW_URL)
                 self.assertEqual(b["output"]["title"], "reviewer: changes requested")
                 self.assertEqual(b["output"]["summary"],
-                                 f"Verdict: changes\nReviewed sha: {SHA}\nReview: {REVIEW_URL}")
+                                 f"Verdict: changes\nReviewed sha: {SHA}\nBase: main\nReview: {REVIEW_URL}")
                 self.assertNotIn("name", b)
                 self.assertNotIn("head_sha", b)
                 self.assertEqual(self.order(), [("GET", "app"), ("POST", "access_tokens"), ("GET", str(PR)),
@@ -587,7 +589,7 @@ class HelperTest(unittest.TestCase):
         [check] = self.fake.find("POST", "/check-runs")
         self.assertEqual(check["body"]["details_url"], OLD_REVIEW_URL)
         self.assertEqual(check["body"]["output"]["summary"],
-                         f"Verdict: pass\nReviewed sha: {SHA}\nReview: {OLD_REVIEW_URL}")
+                         f"Verdict: pass\nReviewed sha: {SHA}\nBase: main\nReview: {OLD_REVIEW_URL}")
 
     def test_rerun_with_review_and_check_present_posts_nothing(self):
         self.fake.reviews[:] = [make_review(5, "CHANGES_REQUESTED")]
@@ -758,6 +760,27 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(mint["body"], {"repositories": ["example-repo", "other-repo"],
                                         "permissions": TOKEN_PERMISSIONS})
 
+    def test_token_asks_for_contents_read_only_with_docs_only(self):
+        self.fake.files = [doc_file("README.md")]
+        cases = {
+            "full post": (self.review_args("pass"), "reviewer", TOKEN_PERMISSIONS),
+            "check-only": (self.check_only_args("pass"), "reviewer", TOKEN_PERMISSIONS),
+            "start": (self.start_args(), "reviewer", TOKEN_PERMISSIONS),
+            "docs-only": (["--docs-only", "--repo", REPO, "--pr", str(PR), "--sha", SHA], "cto",
+                          DOCS_ONLY_TOKEN_PERMISSIONS),
+        }
+        for label, (args, role, permissions) in cases.items():
+            with self.subTest(mode=label):
+                self.fake.requests.clear()
+                self.fake.check_runs[:] = []
+                self.fake.reviews[:] = [make_review(5, "COMMENTED")] if label == "check-only" else []
+                self.write_env(role=role)
+                p = self.run_helper(*args)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                [mint] = self.fake.find("POST", "/access_tokens")
+                self.assertEqual(mint["body"]["permissions"], permissions)
+                self.assertEqual("contents" in mint["body"]["permissions"], label == "docs-only")
+
     def test_token_is_revoked_at_the_end_of_every_run(self):
         self.fake.files = [doc_file("README.md")]
         cases = {
@@ -836,11 +859,13 @@ class HelperTest(unittest.TestCase):
 
     def test_closed_pr_refuses_without_writes(self):
         for state in ("closed", "merged"):
-            self.fake.requests.clear()
-            self.fake.pr_state = state
-            p = self.run_helper(*self.review_args("pass"))
-            self.assertEqual(p.returncode, 3, p.stderr)
-            self.assertEqual(self.fake.writes(), [])
+            with self.subTest(state=state):
+                self.fake.requests.clear()
+                self.fake.pr_state = state
+                p = self.run_helper(*self.review_args("pass"))
+                self.assertEqual(p.returncode, 3, p.stderr)
+                self.assertIn(f"refused: PR #{PR} is not open (state: {state}); nothing posted", p.stderr)
+                self.assertEqual(self.fake.writes(), [])
 
     def test_malformed_sha_refuses_before_any_request(self):
         for bad in ("0123456", SHA[:-1], SHA + "0", "g" * 40, "HEAD", ""):
@@ -957,6 +982,7 @@ class HelperTest(unittest.TestCase):
         body = self.write_file("home.md", f"## Review\n\nSee {real}/project/file.py\n")
         p = self.run_helper(*self.review_args("pass", body=body))
         self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn("home directory", p.stderr)
         self.assertNotIn(real, p.stderr)
         self.assertEqual(self.fake.requests, [])
 
@@ -1034,7 +1060,10 @@ class HelperTest(unittest.TestCase):
                 self.assertEqual(b["head_sha"], SHA)
                 self.assertEqual((b["status"], b["conclusion"]), ("completed", "success"))
                 self.assertEqual(b["output"], {"title": f"{role}: not required",
-                                               "summary": "not required: docs-only"})
+                                               "summary": "not required: docs-only",
+                                               "text": f"Verified 4 changed files from {BASE_SHA[:7]} to "
+                                                       f"{SHA[:7]}: README.md, LICENSE, CONTRIBUTING.md, "
+                                                       "INSTALL.md"})
                 # Order: mint, PR, repository (default branch), compare base...sha, PR again,
                 # own runs, post, revoke. No App lookup and no PR-level file list.
                 self.assertEqual(self.order(), [("POST", "access_tokens"), ("GET", str(PR)),
@@ -1674,6 +1703,221 @@ class HelperTest(unittest.TestCase):
         # A changes verdict posts no dismissal, so the message is not checked.
         p = self.run_helper(*self.review_args("changes"), env_extra=env)
         self.assertEqual(p.returncode, 0, p.stderr)
+
+    # -- 1.4.0: more local-path markers (H1) ---------------------------------------------
+
+    def test_more_local_path_markers_refuse(self):
+        samples = {
+            "/Volumes/": "the disk is at /Volumes/Backup/work",
+            "/private/var/": "a temp file in /private/var/tmp/x",
+            "/var/folders/": "see /var/folders/xy/abc/T/file",
+            "/Library/CloudStorage/": "synced under /Library/CloudStorage/Drive/x",
+            "/kanban/workspaces/": "the scratch dir /kanban/workspaces/abc/x",
+            ".hermes without a slash": "the profile lives in .hermes",
+            ".hermes upper case": "under ~ in .HERMES too",
+            "Windows path": "C:\\Users\\someone\\notes.md",
+            "Windows path, forward slashes": "d:/users/someone/notes.md",
+            "Windows path, Markdown-escaped": "C:\\\\Users\\\\someone\\\\notes.md",
+        }
+        for label, text in samples.items():
+            with self.subTest(marker=label):
+                self.assert_hygiene_refused(text)
+
+    def test_path_lookalikes_are_allowed(self):
+        # /tmp/, /home/ and HERMES_HOME are named by reviews of this very helper.
+        body = self.write_file("ok.md", "## Review\n\nWrites to /tmp/x, reads /home/user/x and "
+                                        "$HERMES_HOME/.env; the hermes_home flag, a .hermes_x name, "
+                                        "https://example.com/volumes/1 and file.hermesrc are fine.\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    # -- 1.4.0: generic secret shapes (H2) -----------------------------------------------
+
+    def test_generic_secret_shapes_refuse(self):
+        # Built at run time, so a scan of this file for real secrets stays clean.
+        q = "q7z3"
+        samples = {
+            "AWS key id": "AKIA" + "Q7Z3" * 4,
+            "AWS session key id": "key ASIA" + "Q7Z3" * 4 + " here",
+            "sk- key": "sk-" + q * 6,
+            "sk- project key": "OPENAI=sk-proj-" + q * 5,
+            "JWT": "eyJ" + "hbGciOiJub25lIn0" + "." + "eyJzdWIiOiJ4In0x" + "." + "c2lnbmF0dXJlLXg",
+            "bearer token": "Authorization: Bear" + "er " + q * 6,
+            "bearer token, lower case": "bear" + "er " + q * 6,
+            "api_key=": "api_key=" + q * 5,
+            "API-KEY:": "X-API-KEY: " + q * 5,
+            "client_secret, quoted": "client_secret = '" + q * 5 + "'",
+            "password:": "password: " + q * 5,
+            "DB_PASSWORD=": "DB_PASSWORD=" + q * 5,
+        }
+        for label, text in samples.items():
+            with self.subTest(shape=label):
+                self.assert_hygiene_refused(text, check_output=False)
+
+    def test_secret_shape_near_misses_are_allowed(self):
+        q = "q7z3"
+        texts = [
+            "token = mint_token(cfg, jwt)",
+            "The password must never appear in a review, and the secret stays in the profile.",
+            "password: see the vault entry; secret: none",
+            "secret=read_secret_from_vault(path) is a call, not a value",
+            "password: ******************** (redacted)",
+            "api_key=<your key here>",
+            "the task-scheduler-configuration-file and disk-usage-report-generator jobs",
+            "AKIA" + "Q7Z3" * 3 + "Q7Z",  # 15 characters after AKIA
+            "Bearer tokens are minted per run; the header is \"Bearer \" + token.",
+            "eyJ is how a JSON web token starts",
+            "git@github.com:" + "Example/repo.git and 12345+someone@users.noreply.github.com",
+            "sk-" + q,  # too short
+        ]
+        body = self.write_file("ok.md", "## Review\n\n" + "\n\n".join(texts) + "\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    # -- 1.4.0: exact values of the profile's .env and key (H3) ----------------------------
+
+    ENV_SECRET = "throwaway-env-value-" + "q7z3"
+    ENV_QUOTED = "another-throwaway-" + "5e5e"
+
+    def write_env_with_secrets(self, role="reviewer"):
+        self.write_env(role=role, extra=f"SOME_API_TOKEN={self.ENV_SECRET}\n"
+                                        f"OTHER_KEY='{self.ENV_QUOTED}'\nSHORT_ONE=abcdefghijk\n")
+
+    def test_env_values_in_body_refuse_before_any_request(self):
+        self.write_env_with_secrets()
+        for value in (self.ENV_SECRET, self.ENV_QUOTED):
+            with self.subTest(value=value[:7]):
+                self.assert_hygiene_refused(f"the value is {value}.",
+                                            needle="refused: the review body contains a value from the "
+                                                   "profile's .env")
+
+    def test_public_and_short_env_values_are_allowed(self):
+        self.write_env_with_secrets()
+        body = self.write_file("ok.md", f"## Review\n\nApp {APP_ID}, installation {INSTALLATION_ID}, "
+                                        "repos example-repo,other-repo, role reviewer; "
+                                        "abcdefghijk is short.\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_key_text_in_body_refuses_before_any_request(self):
+        line = self.key_text.splitlines()[1]
+        self.assertGreaterEqual(len(line), 32)
+        body = self.write_file("key.md", f"## Review\n\nOops: {line}\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn("refused: the review body contains key text", p.stderr)
+        self.assertEqual(self.fake.requests, [])
+
+    def test_env_value_in_dismissal_message_refuses(self):
+        # Only the guard is tested: the message is a constant, so the value is made to fit it.
+        self.write_env(extra="NOTE_X=passing review at\n")
+        self.fake.reviews[:] = [make_review(50, "COMMENTED")]
+        p = self.run_helper(*self.check_only_args("pass"))
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn("refused: the dismissal message contains a value from the profile's .env", p.stderr)
+        self.assertEqual(self.fake.requests, [])
+
+    def test_env_scan_keeps_exit_codes_for_bad_config(self):
+        # A bad configuration with a clean body is still exit 2; a body with an .env value is
+        # refused (exit 4) before the configuration is checked, as every hygiene refusal is.
+        self.write_env(role=None, extra=f"SOME_API_TOKEN={self.ENV_SECRET}\n")
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn("GITHUB_REVIEW_ROLE is not set", p.stderr)
+        self.assertEqual(self.fake.requests, [])
+        body = self.write_file("bad.md", f"## Review\n\n{self.ENV_SECRET}\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertNotIn(self.ENV_SECRET, p.stderr)
+        self.assertEqual(self.fake.requests, [])
+        os.remove(self.key_path)
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 2, p.stderr)
+
+    # -- 1.4.0: base branch in the summary (H4) ---------------------------------------------
+
+    def test_summary_names_the_base_branch(self):
+        self.fake.base_ref = "release/2"
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        [check] = self.fake.find("POST", "/check-runs")
+        self.assertEqual(check["body"]["output"]["summary"],
+                         f"Verdict: pass\nReviewed sha: {SHA}\nBase: release/2\nReview: {REVIEW_URL}")
+
+    # -- 1.4.0: docs-only file statuses (H5) and what was verified (H6) ----------------------
+
+    def test_docs_only_refuses_other_file_statuses(self):
+        missing = doc_file("README.md")
+        del missing["status"]
+        cases = {
+            "changed (mode only)": (doc_file("README.md", "changed"), "status 'changed'"),
+            "unchanged": (doc_file("LICENSE", "unchanged"), "status 'unchanged'"),
+            "no status": (missing, "no file status"),
+            "null status": (doc_file("README.md", None), "no file status"),
+        }
+        self.write_env(role="security")
+        for label, (f, needle) in cases.items():
+            with self.subTest(case=label):
+                self.fake.requests.clear()
+                self.fake.files = [doc_file("INSTALL.md"), f]
+                p = self.run_helper(*self.docs_args())
+                self.assert_refused_nothing_posted(p, 3, "only added, modified or removed files qualify")
+                self.assertIn(needle, p.stderr)
+                self.assertEqual(self.fake.find("GET", "/check-runs"), [])
+
+    def test_docs_only_records_the_verified_files(self):
+        self.write_env(role="cto")
+        self.fake.files = [doc_file("LICENSE", "removed")]
+        p = self.run_helper(*self.docs_args())
+        self.assertEqual(p.returncode, 0, p.stderr)
+        [check] = self.fake.find("POST", "/check-runs")
+        self.assertEqual(check["body"]["output"]["summary"], "not required: docs-only")
+        self.assertEqual(check["body"]["output"]["text"],
+                         f"Verified 1 changed file from {BASE_SHA[:7]} to {SHA[:7]}: LICENSE")
+
+    # -- 1.4.0: every open run on the sha is completed (H7) ----------------------------------
+
+    def test_final_post_completes_every_open_run_on_the_sha(self):
+        self.fake.check_runs[:] = [make_run(55), make_run(56, status="queued"),
+                                   make_run(57, status="completed", conclusion="failure"),
+                                   make_run(58, sha=OTHER_SHA)]
+        p = self.run_helper(*self.review_args("pass"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [REVIEW_URL, check_url(56), "success"])
+        self.assertEqual(self.fake.find("POST", "/check-runs"), [])
+        self.assertEqual([r["path"].rsplit("/", 1)[1] for r in self.fake.find("PATCH", "/check-runs/55")
+                          + self.fake.find("PATCH", "/check-runs/56")], ["55", "56"])
+        self.assertEqual(len(self.fake.find("PATCH", "")), 2)  # 57 (completed) and 58 (other sha) untouched
+        state = {r["id"]: (r["status"], r["conclusion"]) for r in self.fake.check_runs}
+        self.assertEqual(state, {55: ("completed", "success"), 56: ("completed", "success"),
+                                 57: ("completed", "failure"), 58: ("in_progress", None)})
+
+    def test_docs_only_completes_every_open_run_on_the_sha(self):
+        self.write_env(role="security")
+        self.fake.files = [doc_file("README.md")]
+        self.fake.check_runs[:] = [make_run(55, name="agent-review/security"),
+                                   make_run(56, name="agent-review/security", status="queued"),
+                                   make_run(58, name="agent-review/security", sha=OTHER_SHA)]
+        p = self.run_helper(*self.docs_args())
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.splitlines(), [check_url(56), "success"])
+        self.assertEqual(self.fake.find("POST", "/check-runs"), [])
+        state = {r["id"]: (r["status"], r["conclusion"]) for r in self.fake.check_runs}
+        self.assertEqual(state, {55: ("completed", "success"), 56: ("completed", "success"),
+                                 58: ("in_progress", None)})
+
+    # -- 1.4.0: the user-name rule and underscores (H11) -------------------------------------
+
+    def test_user_name_joined_by_an_underscore_is_allowed(self):
+        # The rule uses \b, and '_' is a word character: <user>_x and x_<user> are one word.
+        body = self.write_file("ok.md", f"## Review\n\nThe {FAKE_USER}_x fixture and x_{FAKE_USER} are fine.\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.fake.requests.clear()
+        body = self.write_file("bad.md", f"## Review\n\nThanks, {FAKE_USER}.\n")
+        p = self.run_helper(*self.review_args("pass", body=body))
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn("local user name", p.stderr)
 
 
 if __name__ == "__main__":

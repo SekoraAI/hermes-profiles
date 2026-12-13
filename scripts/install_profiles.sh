@@ -493,6 +493,50 @@ do_org_setup() {
   [ "$errors" -eq 0 ]
 }
 
+# The value of a setting in a .env file, read as the github-pr-review helper reads it:
+# the first line wins, an "export " prefix is allowed, quotes are removed and the
+# surrounding blanks trimmed. Callers only test the value; it is never printed.
+env_value() {  # env-file name
+  sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}$2[[:space:]]*=//p" "$1" 2>/dev/null \
+    | head -n 1 | tr -d "\"'" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+# The optional GitHub review credentials of a reviewing profile (skill github-pr-review).
+# Checked only when they are present: a github-app.pem file or any GITHUB_APP_* or
+# GITHUB_REVIEW_ROLE line in the profile's .env. Names the profile and the variable,
+# never a value. Adds to $problems.
+review_credential_problems() {  # profile dir
+  case "$1" in
+    reviewer) role=reviewer ;;
+    security-engineer) role=security ;;
+    cto) role=cto ;;
+    *) return 0 ;;
+  esac
+  env_file="$2/.env"
+  key_file="$2/github-app.pem"
+  if [ ! -f "$key_file" ] && ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?(GITHUB_APP_[A-Za-z0-9_]*|GITHUB_REVIEW_ROLE)[[:space:]]*=' "$env_file" 2>/dev/null; then
+    return 0
+  fi
+  if [ ! -f "$key_file" ]; then
+    echo "org: $1 has GitHub review settings but no github-app.pem"; problems=$((problems + 1))
+  elif [ -n "$(find "$key_file" \( -perm -040 -o -perm -004 \) -print 2>/dev/null)" ]; then
+    echo "org: $1's github-app.pem is readable by group or others (chmod 600)"; problems=$((problems + 1))
+  fi
+  for var in GITHUB_APP_ID GITHUB_APP_INSTALLATION_ID; do
+    case "$(env_value "$env_file" "$var")" in
+      '') echo "org: $1 has no $var in its .env"; problems=$((problems + 1)) ;;
+      *[!0-9]*) echo "org: $1's $var is not all digits"; problems=$((problems + 1)) ;;
+    esac
+  done
+  case "$(env_value "$env_file" GITHUB_APP_REPOS)" in
+    '') echo "org: $1 has no GITHUB_APP_REPOS in its .env, or it is empty"; problems=$((problems + 1)) ;;
+    */*) echo "org: $1's GITHUB_APP_REPOS contains a '/' (repository names only, no owner)"; problems=$((problems + 1)) ;;
+    *[[:space:]]*) echo "org: $1's GITHUB_APP_REPOS contains whitespace"; problems=$((problems + 1)) ;;
+  esac
+  [ "$(env_value "$env_file" GITHUB_REVIEW_ROLE)" = "$role" ] \
+    || { echo "org: $1's GITHUB_REVIEW_ROLE is missing or not $role"; problems=$((problems + 1)); }
+}
+
 check_org() {
   problems=0
   value=$("$HERMES" config get kanban.auto_decompose </dev/null 2>/dev/null)
@@ -526,6 +570,7 @@ check_org() {
       fi
     fi
     plugin_problems "$CHECK_PLUGIN" "$name" || problems=$((problems + 1))
+    review_credential_problems "$name" "$dest"
     # Shared memory: checked when --memory-bank is given or the profile has a provider config.
     if [ -n "$memory_bank" ] || [ -f "$dest/hindsight/config.json" ]; then
       if [ -n "$memory_bank" ] && ! grep -q "\"bank_id\": \"$memory_bank\"" "$dest/hindsight/config.json" 2>/dev/null; then

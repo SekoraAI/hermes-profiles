@@ -26,16 +26,11 @@ the one line "github-pr-review: no stale CHANGES_REQUESTED review of this App to
 dismiss". A re-run dismisses only what is still CHANGES_REQUESTED, so it repairs a failed
 dismissal and is otherwise a no-op.
 
-With --docs-only (roles security and cto only) it posts no review: it requires the PR's
-base to be the repository's default branch, reads the changed files of exactly
-<base sha>...<sha> from GitHub itself, and only when every changed file (added, modified
-or deleted) is one of the top-level paths README.md, LICENSE, CONTRIBUTING.md or
-INSTALL.md (exact match, no rename or copy) does it post a success check run with the
-summary "not required: docs-only". The flag only asks for the fast path; the helper
-decides, and refuses with nothing posted otherwise.
+With --docs-only (security and cto only) it verifies the PR's changed files itself and posts
+a success check without a review; the rule is in SKILL.md, section "Docs-only fast path".
 
 Nothing about Kanban goes to GitHub: no card id, no pyramid path. The check-run summary
-is only the verdict, the reviewed sha and the review URL.
+is only the verdict, the reviewed sha, the base branch and the review URL.
 
 Usage:
   github-pr-review --repo OWNER/REPO --pr N --sha <40-hex> --verdict pass|changes [--approve]
@@ -50,13 +45,15 @@ Credentials (the calling profile's own, never another profile's):
   $HERMES_HOME/.env                      GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID,
                                          GITHUB_APP_REPOS (comma list of repo names),
                                          GITHUB_REVIEW_ROLE (reviewer | security | cto)
-  GITHUB_REVIEW_ROLE is read from .env only; an environment variable of that name is
-  ignored. For the other three names a real environment variable overrides .env.
+  The environment can still set: HERMES_HOME (the profile directory, so which .env and
+  key are read), GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID and GITHUB_APP_REPOS (a real
+  environment variable overrides .env), and GITHUB_API_URL. GITHUB_REVIEW_ROLE is read
+  from .env only; an environment variable of that name is ignored.
   GITHUB_API_URL overrides https://api.github.com for the offline tests only: it is
   accepted only for a loopback host (127.0.0.1, localhost, ::1).
-  The installation token is narrowed to GITHUB_APP_REPOS and to contents:read,
-  pull_requests:write and checks:write, and revoked when the run ends. Redirects are
-  refused.
+  The installation token is narrowed to GITHUB_APP_REPOS and to pull_requests:write and
+  checks:write (with --docs-only also contents:read, for the comparison), and revoked when
+  the run ends. Redirects are refused.
 
 Stdout: the review URL, the check-run URL and the conclusion, one per line (also for
 --check-only; --start: the check-run URL and its status; --docs-only: the check-run URL
@@ -67,8 +64,10 @@ Exit codes:
   2 usage or configuration error
   3 refused: PR not open, head moved, malformed sha; --check-only: no review of this App
     with that verdict on the sha; --docs-only: role reviewer, base not the default branch,
-    no changed files, or a changed file outside the docs-only paths
-  4 refused: review-body hygiene (secret markers, local paths, card or session ids, user name);
+    no changed files, a changed file outside the docs-only paths, or a file status other
+    than added, modified or removed
+  4 refused: review-body hygiene (secret markers and shapes, a value of the profile's .env
+    or a line of its key, local paths, card or session ids, user name, home directory);
     the same check guards the dismissal message of a pass
   5 GitHub API or network error (with --docs-only: also a changed-file list that cannot
     be read completely and unambiguously)
@@ -110,11 +109,21 @@ PROG = "github-pr-review"
 DOCS_ONLY_PATHS = frozenset(("README.md", "LICENSE", "CONTRIBUTING.md", "INSTALL.md"))
 DOCS_ONLY_ROLES = ("security", "cto")
 DOCS_ONLY_SUMMARY = "not required: docs-only"
+# The only file statuses the docs-only rule accepts. Anything else (renamed, copied,
+# changed (a mode-only change), unchanged, or no status at all) needs a review.
+DOCS_ONLY_STATUSES = frozenset(("added", "modified", "removed"))
 FILES_MAX = 3000  # GitHub lists at most 3000 files of a PR; at that size the list may be cut
 COMPARE_FILES_MAX = 300  # the compare endpoint returns at most 300 files
 REVIEW_PAGES_MAX = 30
-# What the installation token may do: read the diff (compare), post reviews, post checks.
-TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
+# What the installation token may do: post reviews and checks; with --docs-only also read
+# the diff (compare). Each mode asks only for what it uses.
+TOKEN_PERMISSIONS = {"pull_requests": "write", "checks": "write"}
+DOCS_ONLY_TOKEN_PERMISSIONS = {"contents": "read", "pull_requests": "write", "checks": "write"}
+# .env names whose values are public or not secret: the exact-value scan skips them.
+PUBLIC_ENV_NAMES = frozenset(("GITHUB_APP_ID", "GITHUB_APP_INSTALLATION_ID", "GITHUB_APP_REPOS",
+                              "GITHUB_REVIEW_ROLE"))
+ENV_VALUE_MIN = 12  # shorter .env values are not scanned for (too many false matches)
+KEY_LINE_MIN = 32  # key lines shorter than this (the last base64 line, say) are not scanned for
 # The review state GitHub reports for each review event this helper posts.
 EVENT_STATE = {"COMMENT": "COMMENTED", "APPROVE": "APPROVED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}
 # The message on a dismissed stale review of this App (public; checked by hygiene()).
@@ -122,23 +131,38 @@ DISMISS_MESSAGE = "Superseded by the passing review at {short}."
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-# Token and key markers that must never reach a public review body.
+# Token and key markers, and generic secret shapes, that must never reach a public review
+# body. Names are shown in the refusal; they name the kind, never the matched text.
+# A value of the key=value shape: no spaces, quotes, brackets, separators or '*' (so a
+# redacted '********' or a '<placeholder>' is not a value), and not a function call.
+_SECRET_VALUE = r"""[^\s"'`<>()\[\]{},;*]"""
 SECRET_PATTERNS = [
-    ("ghs_", re.compile(r"ghs_", re.IGNORECASE)),
-    ("ghp_", re.compile(r"ghp_", re.IGNORECASE)),
-    ("gho_", re.compile(r"gho_", re.IGNORECASE)),
-    ("ghu_", re.compile(r"ghu_", re.IGNORECASE)),
-    ("ghr_", re.compile(r"ghr_", re.IGNORECASE)),
-    ("github_pat_", re.compile(r"github_pat_", re.IGNORECASE)),
-    ("glpat-", re.compile(r"glpat-", re.IGNORECASE)),
-    ("-----BEGIN", re.compile(r"-----BEGIN", re.IGNORECASE)),
-    ("xox[bpa]-", re.compile(r"xox[bpa]-", re.IGNORECASE)),
+    ("'ghs_'", re.compile(r"ghs_", re.IGNORECASE)),
+    ("'ghp_'", re.compile(r"ghp_", re.IGNORECASE)),
+    ("'gho_'", re.compile(r"gho_", re.IGNORECASE)),
+    ("'ghu_'", re.compile(r"ghu_", re.IGNORECASE)),
+    ("'ghr_'", re.compile(r"ghr_", re.IGNORECASE)),
+    ("'github_pat_'", re.compile(r"github_pat_", re.IGNORECASE)),
+    ("'glpat-'", re.compile(r"glpat-", re.IGNORECASE)),
+    ("'-----BEGIN'", re.compile(r"-----BEGIN", re.IGNORECASE)),
+    ("'xox[bpa]-'", re.compile(r"xox[bpa]-", re.IGNORECASE)),
     # Case-sensitive on purpose: the macOS home prefix. A lower-case /users/ is a common
     # URL path (the GitHub API has one) and is not refused.
-    ("/Users/", re.compile(r"/Users/")),
+    ("'/Users/'", re.compile(r"/Users/")),
+    # Generic shapes. Case-sensitive where the real format is.
+    ("an AWS access key id", re.compile(r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])")),
+    # Not inside a longer word (task-..., disk-...).
+    ("an 'sk-' API key", re.compile(r"(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}")),
+    ("a JSON web token", re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
+    ("a bearer token", re.compile(r"(?<![A-Za-z0-9])bearer\s+[A-Za-z0-9._~+/=-]{20,}", re.IGNORECASE)),
+    ("a secret assignment (api_key, secret or password with a value)",
+     re.compile(r"(?<![A-Za-z0-9])(?:api[_-]key|secret|password)\s*[=:]\s*[\"']?"
+                + _SECRET_VALUE + r"{16,}(?!" + _SECRET_VALUE + r"|\()", re.IGNORECASE)),
 ]
 # Markers of the private side (Kanban, the work directory, this machine) that must never
 # reach a public review body. The user name and the home path are checked in hygiene().
+# /tmp/, /home/ and HERMES_HOME are not refused: reviews of this helper name them, and the
+# real home path and user name are refused on their own.
 LOCAL_PATTERNS = [
     # No word boundary: pr_t_<hex>, card_t_<hex> and longer ids are caught too.
     ("a Kanban card id", re.compile(r"t_[0-9a-f]{8,}", re.IGNORECASE)),
@@ -146,9 +170,17 @@ LOCAL_PATTERNS = [
     ("a session id", re.compile(r"(?<![0-9])[0-9]{8}_[0-9]{6}_[0-9a-f]{4,}", re.IGNORECASE)),
     ("'org-workdir'", re.compile(r"org-workdir", re.IGNORECASE)),
     ("'Google Drive'", re.compile(r"Google Drive", re.IGNORECASE)),
-    ("'.hermes/'", re.compile(r"\.hermes/", re.IGNORECASE)),
+    # As a word: .hermes, .hermes/ and ~/.hermes, but not .hermes_x or .hermesx.
+    ("'.hermes'", re.compile(r"\.hermes\b", re.IGNORECASE)),
     ("'~/'", re.compile(r"~/")),
     ("'.localdomain'", re.compile(r"\.localdomain", re.IGNORECASE)),
+    ("a local path ('/Volumes/')", re.compile(r"/Volumes/")),
+    ("a local path ('/private/var/')", re.compile(r"/private/var/")),
+    ("a local path ('/var/folders/')", re.compile(r"/var/folders/")),
+    ("a local path ('/Library/CloudStorage/')", re.compile(r"/Library/CloudStorage/", re.IGNORECASE)),
+    ("a local path ('/kanban/workspaces/')", re.compile(r"/kanban/workspaces/", re.IGNORECASE)),
+    # C:\Users\, c:/users/, and a Markdown-escaped C:\\Users\\.
+    ("a Windows user path", re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]+Users[\\/]", re.IGNORECASE)),
 ]
 # A Markdown backslash escape before ASCII punctuation (t\_abc renders as t_abc).
 MD_ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
@@ -277,17 +309,28 @@ def normalised(text):
     return unicodedata.normalize("NFKC", t)
 
 
-def hygiene(text, what):
-    """Exit 4 when text carries a secret marker, a local path, a card or session id, or the
-    user name, in the raw text or in its normalised and case-folded form.
+def hygiene(text, what, secrets=()):
+    """Exit 4 when text carries a secret marker or shape, one of the given secret values (a
+    value of the profile's .env, a line of its key), a local path, a card or session id, the
+    user name or the home directory, in the raw text or in its normalised and case-folded
+    form.
 
-    Messages name the kind of match, never the matched text.
+    secrets is a list of (kind, value) pairs from profile_secrets(). Messages name the kind
+    of match, never the matched text.
     """
     norm = normalised(text)
     variants = (text, norm, norm.casefold())
+    # The home directory first: it usually holds the user name and starts with /Users/ or
+    # /home/<user>, and the most specific message is the useful one.
+    for home in home_dirs():
+        if any(home in v for v in (text, norm)) or home.casefold() in norm.casefold():
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
+    for kind, value in secrets:
+        if value in text or value in norm:
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains {kind} (the PR is public)")
     for name, rx in SECRET_PATTERNS:
         if any(rx.search(v) for v in variants):
-            raise Fail(EXIT_HYGIENE, f"refused: {what} contains '{name}' (the PR is public)")
+            raise Fail(EXIT_HYGIENE, f"refused: {what} contains {name} (the PR is public)")
     for name, rx in LOCAL_PATTERNS:
         if any(rx.search(v) for v in variants):
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains {name} (the PR is public; "
@@ -296,9 +339,35 @@ def hygiene(text, what):
         rx = re.compile(r"\b" + re.escape(user) + r"\b", re.IGNORECASE)
         if any(rx.search(v) for v in variants):
             raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local user name (the PR is public)")
-    for home in home_dirs():
-        if any(home in v for v in (text, norm)) or home.casefold() in norm.casefold():
-            raise Fail(EXIT_HYGIENE, f"refused: {what} contains the local home directory path (the PR is public)")
+
+
+def profile_secrets():
+    """(kind, value) pairs the hygiene check refuses verbatim: every value of 12 or more
+    characters in $HERMES_HOME/.env except the public App settings, and every line of 32
+    or more characters of $HERMES_HOME/github-app.pem except its BEGIN/END lines.
+
+    Read before the configuration is checked, so that a refused body is refused before any
+    request whatever the configuration says. Nothing is read without HERMES_HOME, and a key
+    that cannot be read adds nothing (load_config() then reports it, exit 2). The values
+    are never printed.
+    """
+    home = os.environ.get("HERMES_HOME", "")
+    if not home:
+        return []
+    found = []
+    for name, value in read_dotenv(os.path.join(home, ".env")).items():
+        if name not in PUBLIC_ENV_NAMES and len(value) >= ENV_VALUE_MIN:
+            found.append(("a value from the profile's .env", value))
+    try:
+        with open(os.path.join(home, "github-app.pem"), encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        s = line.strip()
+        if len(s) >= KEY_LINE_MIN and not s.startswith("-----"):
+            found.append(("key text", s))
+    return found
 
 
 def read_body(path):
@@ -444,10 +513,10 @@ def app_bot_login(cfg, jwt):
     return slug + "[bot]"
 
 
-def mint_token(cfg, jwt):
+def mint_token(cfg, jwt, permissions):
     res = api(cfg, "POST", f"/app/installations/{cfg['installation_id']}/access_tokens", jwt,
               "minting the installation token",
-              {"repositories": cfg["repos"], "permissions": TOKEN_PERMISSIONS})
+              {"repositories": cfg["repos"], "permissions": permissions})
     token = res.get("token") if isinstance(res, dict) else None
     if not token:
         raise Fail(EXIT_API, "minting the installation token failed: no token in the response")
@@ -470,7 +539,8 @@ def check_pr(cfg, token, repo, pr, sha):
     state = res.get("state")
     head = str((res.get("head") or {}).get("sha", ""))
     if state != "open":
-        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is {state or 'in an unknown state'}, not open; nothing posted")
+        shown = state if isinstance(state, str) and state else "unknown"
+        raise Fail(EXIT_REFUSED, f"refused: PR #{pr} is not open (state: {shown}); nothing posted")
     if head.lower() != sha:
         raise Fail(EXIT_REFUSED, f"refused: PR #{pr} head moved to {head}; re-review that sha instead; nothing posted")
     return res
@@ -533,6 +603,10 @@ def docs_only_refusal(files):
         if status in ("renamed", "copied") or previous is not None:
             return (f"{shown(name)} was {'copied' if status == 'copied' else 'renamed'} from "
                     f"{shown(previous)}; renames and copies always need a review")
+        if status not in DOCS_ONLY_STATUSES:
+            what = f"status {shown(status)}" if isinstance(status, str) and status else "no file status"
+            return (f"{shown(name)} has {what}; only added, modified or removed files qualify, "
+                    "anything else always needs a review")
         if name not in DOCS_ONLY_PATHS:
             return f"{shown(name)} is not one of the top-level docs-only paths"
     return None
@@ -553,9 +627,14 @@ def own_runs(cfg, token, repo, sha, check_name):
     return sorted(mine, key=lambda r: r["id"])
 
 
+def open_runs_of(runs):
+    """The queued or in_progress runs (--start runs), oldest first."""
+    return [r for r in runs if r.get("status") in ("in_progress", "queued")]
+
+
 def find_open_run(runs):
     """The newest queued or in_progress run (the --start run), or None."""
-    open_runs = [r for r in runs if r.get("status") in ("in_progress", "queued")]
+    open_runs = open_runs_of(runs)
     return open_runs[-1] if open_runs else None
 
 
@@ -649,13 +728,18 @@ def field(obj, key):
 
 
 def post_check(cfg, token, repo, sha, check_name, runs, final, reuse_completed):
-    """Complete an own open run in place, else (unless reuse_completed finds the same
-    conclusion already posted) create one. Returns (check URL, posted?)."""
-    open_run = find_open_run(runs)
-    if open_run is not None:
-        check = api(cfg, "PATCH", f"/repos/{repo}/check-runs/{open_run['id']}", token,
-                    "completing the in-progress check run", final)
-        return field(check, "html_url"), True
+    """Complete every own open run on the sha in place (oldest first; the URL returned is
+    the newest one's), else (unless reuse_completed finds the same conclusion already
+    posted) create one. Returns (check URL, posted?). Runs on other shas and completed runs
+    are not touched."""
+    open_runs = open_runs_of(runs)
+    if open_runs:
+        url = ""
+        for open_run in open_runs:
+            check = api(cfg, "PATCH", f"/repos/{repo}/check-runs/{open_run['id']}", token,
+                        "completing the in-progress check run", final)
+            url = field(check, "html_url")
+        return url, True
     if reuse_completed:
         done = [r for r in runs if r.get("status") == "completed"]
         if done and done[-1].get("conclusion") == final["conclusion"]:
@@ -670,15 +754,20 @@ def run(argv):
     sha = a.sha.lower()
     check_sha(sha)
 
+    # The profile's own secrets are read first, so the body and the dismissal message can be
+    # checked against them before the configuration is checked and before any request: a
+    # refused body still sends nothing (exit 4), and a bad configuration still exits 2.
+    secrets = profile_secrets()
     body = None
     if not (a.start or a.docs_only or a.check_only):
         body = read_body(a.body_file)
-        hygiene(body, "the review body")
+        hygiene(body, "the review body", secrets)
     dismiss_message = None
     if a.verdict == "pass" and not (a.start or a.docs_only):
         # Checked before any request, like the body: the message is public too.
         dismiss_message = DISMISS_MESSAGE.format(short=sha[:7])
-        hygiene(dismiss_message, "the dismissal message")
+        hygiene(dismiss_message, "the dismissal message", secrets)
+    del secrets
 
     cfg = load_config(a.repo)
     role = cfg["role"]
@@ -690,7 +779,8 @@ def run(argv):
     jwt = make_jwt(cfg["app_id"], cfg["key"])
     needs_reviews = not (a.start or a.docs_only)
     bot_login = app_bot_login(cfg, jwt) if needs_reviews else None
-    token = mint_token(cfg, jwt)
+    # contents:read only where it is used: the docs-only comparison.
+    token = mint_token(cfg, jwt, DOCS_ONLY_TOKEN_PERMISSIONS if a.docs_only else TOKEN_PERMISSIONS)
     del jwt
     try:
         pr = check_pr(cfg, token, a.repo, a.pr, sha)
@@ -698,7 +788,7 @@ def run(argv):
             return post_docs_only(cfg, token, a, sha, role, check_name, pr)
         if a.start:
             return post_start(cfg, token, a, sha, role, check_name)
-        return post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message)
+        return post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message, pr)
     finally:
         revoke_token(cfg, token)
 
@@ -725,7 +815,7 @@ def post_start(cfg, token, a, sha, role, check_name):
     return EXIT_OK
 
 
-def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message):
+def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_message, pr):
     """The full post (review, then check), or with --check-only the check alone; then, for a
     pass, the dismissal of this App's stale CHANGES_REQUESTED reviews (exit 6 if it fails)."""
     event = "REQUEST_CHANGES" if a.verdict == "changes" else ("APPROVE" if a.approve else "COMMENT")
@@ -759,6 +849,9 @@ def post_verdict(cfg, token, a, sha, role, check_name, body, bot_login, dismiss_
     summary = "\n".join([
         f"Verdict: {a.verdict}" + (" (approved)" if a.approve else ""),
         f"Reviewed sha: {sha}",
+        # The base branch of the PR object read above (check_pr), so a reader sees what the
+        # reviewed head was meant to merge into.
+        f"Base: {pr_base(pr)[0] or 'unknown'}",
         f"Review: {review_url}",
     ])
     final = {
@@ -806,12 +899,16 @@ def post_docs_only(cfg, token, a, sha, role, check_name, pr):
     again = check_pr(cfg, token, a.repo, a.pr, sha)
     if pr_base(again)[0] != base_ref or again.get("changed_files") != pr.get("changed_files"):
         raise Fail(EXIT_REFUSED, f"refused: PR #{a.pr} changed while its files were read; nothing posted")
-    # One run per role and sha: complete an own --start run in place, else create one.
+    # Complete every own open (--start) run on the sha in place, else create one.
     runs = own_runs(cfg, token, a.repo, sha, check_name)
+    names = [f["filename"] for f in files]
+    count = f"{len(names)} changed file" + ("" if len(names) == 1 else "s")
     final = {
         "status": "completed",
         "conclusion": "success",
-        "output": {"title": f"{role}: not required", "summary": DOCS_ONLY_SUMMARY},
+        "output": {"title": f"{role}: not required", "summary": DOCS_ONLY_SUMMARY,
+                   # What was verified. The names are all docs-only paths by now.
+                   "text": f"Verified {count} from {base_sha[:7]} to {sha[:7]}: " + ", ".join(names)},
     }
     # A re-run finds its own success already there and posts nothing new.
     check_url, _ = post_check(cfg, token, a.repo, sha, check_name, runs, final, reuse_completed=True)

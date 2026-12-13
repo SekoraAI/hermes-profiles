@@ -34,7 +34,8 @@ Apply it by updating the existing ruleset through the API (`gh api --method PUT 
 ## How the rule behaves
 
 - **A check belongs to a sha.** A push gives the PR a new head without any `agent-review/*` run, so the merge is blocked until three new reviews land on it.
-- **Docs-only PRs need no path conditions.** The `security` and `cto` roles post a success check "not required: docs-only" on a PR that changes only the four top-level docs, and `reviewer` always reviews, so all three checks always exist.
+- **Docs-only PRs need no path conditions.** The `security` and `cto` roles post a success check "not required: docs-only" on a PR that changes only the four top-level docs, and `reviewer` always reviews, so all three checks always exist. The full rule is in [`SKILL.md`](../SKILL.md), section "Docs-only fast path".
+- **Default branch only.** Target the ruleset with these checks at the default branch only: the docs-only path refuses any other base, and the reviews are not designed for PRs into other branches.
 - **Draft first.** Reviews run on the draft PR once the build and fix work is done; the PR is marked ready only after all required reviews pass, and the owner merges. Nothing merges automatically.
 
 ## Before turning it on
