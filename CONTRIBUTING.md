@@ -21,16 +21,11 @@ git config core.hooksPath .githooks
 Run these from the repo root before you commit. The Profile Checks workflow (`.github/workflows/profile-checks.yml`) runs the same checks.
 
 ```sh
-# 1. Profile metadata, skill wiring, org blocks, stale generated output, and skill copies
+# Profile metadata, skill wiring, org blocks, stale generated output, and skill copies
 uv run --with pyyaml python scripts/validate_profiles.py
-
-# 2. README trees list every profile and every top-level skill entry
-ls profiles | wc -l; grep -cE "├── [a-z].*/.*←|└── [a-z].*/.*←" README.md
-ls skills   | wc -l; grep -cE "^│   [├└]── [a-z]" README.md
 ```
 
-- Check 1 must end with `Profile validation passed`.
-- In check 2, the two numbers in each pair must be equal.
+It must end with `Profile validation passed`.
 
 ## What a profile contains
 
@@ -121,37 +116,30 @@ Rules:
    uv run --with pyyaml python scripts/sync_org.py
    ```
 
-   This rewrites the generated regions of `ORG-CHART.md` and the `## Org Position` section of every affected `AGENTS.md`, including those of profiles the new one works with. Commit all of the files it changes.
+   This rewrites the generated regions of the root `README.md` (the org chart, including its roster) and the `## Org Position` section of every affected `AGENTS.md`, including those of profiles the new one works with. Commit all of the files it changes.
 
-6. Add the profile to the `profiles/` tree in the root `README.md`. The line needs the directory name with a trailing `/` and a `←` description, or check 2 does not count it:
+6. If the profile changes a design principle, a main workflow or the where-to-start table in the root `README.md`, update those sections by hand. They are not generated.
 
-   ```
-       ├── your-profile/                 ← One-line description
-   ```
-
-7. If the profile changes a design principle, a main workflow or the where-to-start table in `ORG-CHART.md`, update those sections by hand. They are not generated.
-
-8. Run the [checks](#checks).
+7. Run the [checks](#checks).
 
 ## Change a profile
 
 - Edits to `SOUL.md`, `README.md` and the hand-written part of `AGENTS.md` need no regeneration.
 - After any change to an `org:` block, run `scripts/sync_org.py` and commit the regenerated files.
 - When you add or remove a skill in `profile.yaml`, add or remove its copy in the profile's `skills/` directory in the same change.
-- When you remove a profile, delete its directory, remove its line from the README tree, remove references to it from other profiles' `org:` blocks, and run `scripts/sync_org.py`.
+- When you remove a profile, delete its directory, remove references to it from other profiles' `org:` blocks, and run `scripts/sync_org.py`.
 
 ## Add or change a skill
 
 1. Create or edit the skill in `skills/<skill-name>/`. `SKILL.md` needs YAML frontmatter with a non-empty `name` and a `description` of at most 1024 characters, followed by a body.
-2. For a new top-level entry in `skills/`, add a line to the `skills/` tree in the root `README.md`. Nested skills inside a category directory are not counted.
-3. Copy the skill into each profile that newly declares it (`cp -R skills/<skill-name> profiles/<profile>/skills/`), and refresh the existing copies with `python3 scripts/sync_skill_copies.py` (see [How skills are shared](#how-skills-are-shared)).
-4. Run the [checks](#checks).
+2. Copy the skill into each profile that newly declares it (`cp -R skills/<skill-name> profiles/<profile>/skills/`), and refresh the existing copies with `python3 scripts/sync_skill_copies.py` (see [How skills are shared](#how-skills-are-shared)).
+3. Run the [checks](#checks).
 
 ## Generated content
 
 Do not edit these by hand. The next run of `scripts/sync_org.py` overwrites them.
 
-- The regions of `ORG-CHART.md` between `<!-- BEGIN GENERATED: ... -->` and `<!-- END GENERATED: ... -->` markers.
+- The regions of the root `README.md` between `<!-- BEGIN GENERATED: ... -->` and `<!-- END GENERATED: ... -->` markers.
 - The `## Org Position` section at the end of each profile's `AGENTS.md`.
 
 To change them, edit the `org:` block in the relevant `profile.yaml` and rerun the script. With the pre-commit hook enabled, a commit with stale output is stopped and the files are regenerated; review the changes, stage them and commit again.
@@ -182,12 +170,12 @@ Skills:
   gh pr create --base main
   ```
 
-- Profile Checks runs on pull requests that touch `profiles/`, `skills/`, `scripts/`, `ORG-CHART.md`, `README.md` or the workflow file, and on every push to `main`. It must pass before the merge.
+- Profile Checks runs on pull requests that touch `profiles/`, `skills/`, `scripts/`, `plugins/`, `README.md`, `ORG-CHART.yaml` or the workflow file, and on every push to `main`. It must pass before the merge.
 - To propose a profile without building it, open an issue with the **New profile** template.
 
 ## Out of scope
 
-Installing a profile into a running Hermes deployment and configuring its gateway keys are covered by that deployment's own setup docs. For local use, see "Using a Profile" in `README.md`.
+Installing a profile into a running Hermes deployment and configuring its gateway keys are covered by that deployment's own setup docs. For local use, see "Install" in `README.md` and [INSTALL.md](INSTALL.md).
 
 ## License
 
