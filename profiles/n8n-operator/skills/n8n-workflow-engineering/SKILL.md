@@ -1,7 +1,7 @@
 ---
 name: n8n-workflow-engineering
 description: "Use when building, changing or reviewing n8n workflows, in one of two roles: git-only (the n8n-engineer edits workflow JSON and repository files on a branch and opens a merge request, never connecting to a live n8n instance) or draft-only live API (the n8n-operator reads workflows and executions and creates or updates drafts through the public REST API, never publishing). Covers the workflow JSON format and diff noise, node types and versions, expressions and the data model, flow logic and error handling, the Code node, AI and MCP nodes in JSON, credentials and the no-secrets pre-commit check, export/import and source control, hosting and version context, licensing for client work, the live-access boundary and the live API runbook, and the n8n review points for a merge request."
-version: 1.3.0
+version: 1.4.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -89,9 +89,9 @@ Rules 1 to 8 are the git-only method. The `n8n-operator` follows 2, 5 and 8 and 
 
 - `references/`: the files above.
 - `scripts/check_workflow_json.py`: the pre-commit scanner (stdlib Python 3.9+, usage `check_workflow_json.py <file-or-dir>... [--allow-file SPEC]` or `--staged`, exit 0 clean, 1 findings, 2 internal error or unexaminable input; never prints a secret value). Specified by Appendix A of `references/credentials-and-secrets.md`; `--list-rules` prints the rule table.
-- `scripts/test_check_workflow_json.py`: its unittest suite (stdlib; run `python3 test_check_workflow_json.py`).
+- `scripts/test_check_workflow_json.py`: its unittest suite (stdlib; run `python3 -W error::DeprecationWarning test_check_workflow_json.py`).
 - `scripts/draft_inventory.py`: the draft inventory (stdlib Python 3.9+, no network, writes nothing). Usage `draft_inventory.py DRAFT.json [--before PUBLISHED.json] [--json | --compare INVENTORY.json]`; exit 0 nothing to review, 1 items to review (normal for a real draft), 2 bad input or blocked output (no inventory); `--compare` exits 0 on a match, 1 on a mismatch, 2 on bad input. The operator makes it; the manager regenerates it.
-- `scripts/test_draft_inventory.py`: its unittest suite (stdlib; run `python3 -m unittest test_draft_inventory` in the scripts directory).
+- `scripts/test_draft_inventory.py`: its unittest suite (stdlib; run `python3 -W error::DeprecationWarning -m unittest test_draft_inventory` in the scripts directory).
 - `templates/pre-commit`: git hook template that runs the scanner on staged files.
 
 ## What this skill is not

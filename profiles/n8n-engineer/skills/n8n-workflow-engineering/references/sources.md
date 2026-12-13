@@ -58,7 +58,7 @@ Because the build review left the expression and data-transformation pages unrea
 | The list of `ai_*` connection types (docs LangChain Code page lists 12; source master differs) and the sub-node to type mapping | `ai-and-mcp-nodes.md` |
 | Type string format of community nodes; behaviour on import with a missing package | `community-nodes.md` |
 | Whether expressions must be single-line (JMESPath page versus the expressions page) | `data-model-and-expressions.md` |
-| Which JSON keys an editor download contains; `workflow.json` contents inside a package; key names of settings and node settings | `workflow-json-format.md` |
+| Which JSON keys an editor download contains; `workflow.json` contents inside a package; key names of the workflow settings field and node settings | `workflow-json-format.md` |
 | How `versionId` is treated on import | `workflow-json-format.md` |
 | Whether Environments Classic layout beyond `workflows/<id>.json` | `cli-export-import-and-source-control.md` |
 | Whether the CLI import fires instance external hooks | `hosting-context.md` |
