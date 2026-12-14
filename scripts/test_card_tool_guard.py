@@ -207,8 +207,9 @@ class AllowedCallsTest(GuardCase):
         self.assertIn('exactly \\"Returned: unclear request.\\"', r.stdout)
 
     def test_other_tools_are_not_touched(self):
-        # The hook is configured with matcher kanban_.*|manage_connections; any other tool passes.
-        self.assertAllowed(payload("connectors__gmail__create_draft", {"to": "x"}))
+        # The hook is configured with matcher kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe;
+        # any other tool passes. Connector tools are an allow-list now (ConnectorDirectTest).
+        self.assertAllowed(payload("tool_search", {"queries": ["gmail fetch emails"]}))
         self.assertAllowed(payload("read_file", {"path": "/etc/hosts"}, own=""))
 
 
@@ -694,7 +695,316 @@ class FileTest(unittest.TestCase):
         self.assertTrue(HOOK.stat().st_mode & 0o111, "the hook must be executable: Hermes runs the path directly")
 
     def test_docstring_names_the_matcher(self):
-        self.assertIn('matcher: "kanban_.*|manage_connections"', HOOK.read_text())
+        self.assertIn(f'matcher: "{MATCHER}"', HOOK.read_text())
+
+
+# --- connector tools ------------------------------------------------------------------------------
+README = HOOK.parent.parent / "README.md"
+MATCHER = "kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe"
+# Written out here, not read from the module, so a change to the allow-list shows in this file too.
+ALLOWED_CONNECTOR = (
+    "connectors__gmail__FETCH_EMAILS",
+    "connectors__gmail__FETCH_MESSAGE_BY_MESSAGE_ID",
+    "connectors__gmail__FETCH_MESSAGE_BY_THREAD_ID",
+    "connectors__gmail__GET_DRAFT",
+    "connectors__gmail__LIST_DRAFTS",
+    "connectors__gmail__LIST_HISTORY",
+    "connectors__gmail__LIST_THREADS",
+    "connectors__gmail__GET_PROFILE",
+    "connectors__gmail__CREATE_EMAIL_DRAFT",
+)
+FETCH = "connectors__gmail__FETCH_EMAILS"
+DRAFT_TOOL = "connectors__gmail__CREATE_EMAIL_DRAFT"
+DRAFT_ARGS = {"recipient_email": "principal@example.com", "subject": "Re: budget", "body": "Thanks.",
+              "thread_id": THREAD}
+# Every other Gmail tool in the vendor's published list, and a few names that are not on it.
+REFUSED_GMAIL = tuple("connectors__gmail__" + t for t in (
+    "SEND_EMAIL", "SEND_DRAFT", "REPLY_TO_THREAD", "FORWARD_MESSAGE", "DELETE_MESSAGE", "DELETE_DRAFT",
+    "DELETE_THREAD", "BATCH_DELETE_MESSAGES", "BATCH_MODIFY_MESSAGES", "MOVE_TO_TRASH", "MOVE_THREAD_TO_TRASH",
+    "UNTRASH_MESSAGE", "UNTRASH_THREAD", "CREATE_LABEL", "DELETE_LABEL", "UPDATE_LABEL", "PATCH_LABEL",
+    "ADD_LABEL_TO_EMAIL", "REMOVE_LABEL", "MODIFY_THREAD_LABELS", "LIST_LABELS", "GET_LABEL", "CREATE_FILTER",
+    "DELETE_FILTER", "LIST_FILTERS", "GET_FILTER", "UPDATE_DRAFT", "IMPORT_MESSAGE", "INSERT_MESSAGE",
+    "GET_ATTACHMENT", "GET_CONTACTS", "GET_PEOPLE", "SEARCH_PEOPLE", "LIST_MESSAGES", "LIST_SEND_AS",
+    "UPDATE_SEND_AS", "PATCH_SEND_AS", "SETTINGS_SEND_AS_GET", "LIST_FORWARDING_ADDRESSES", "GET_AUTO_FORWARDING",
+    "GET_VACATION_SETTINGS", "UPDATE_VACATION_SETTINGS", "UPDATE_IMAP_SETTINGS", "UPDATE_POP_SETTINGS",
+    "SETTINGS_GET_IMAP", "SETTINGS_GET_POP", "UPDATE_LANGUAGE_SETTINGS", "GET_LANGUAGE_SETTINGS",
+    "UPDATE_USER_ATTRIBUTES_VALUES", "LIST_CSE_IDENTITIES", "LIST_CSE_KEYPAIRS", "LIST_SMIME_INFO",
+    "STOP_WATCH", "CREATE_PROMPT_POST", "PROXY_EXECUTE", "FETCH_PROFILE",
+    "GMAIL_SEND_EMAIL", "GMAIL_FETCH_EMAILS",  # the vendor slug with its prefix also resolves in Hermes
+))
+OTHER_APPS = (
+    "connectors__notion__SEARCH_PAGES", "connectors__notion__CREATE_PAGE", "connectors__notion__UPDATE_PAGE",
+    "connectors__notion__ADD_PAGE_CONTENT", "connectors__notion__QUERY_DATABASE",
+    "connectors__notion__DELETE_BLOCK", "connectors__notion__FETCH_DATA",
+    "connectors__slack__SEND_MESSAGE", "connectors__slack__SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL",
+    "connectors__slack__LIST_ALL_CHANNELS", "connectors__slack__SEARCH_MESSAGES",
+    "connectors__slack__UPLOAD_FILE", "connectors__slack__FETCH_CONVERSATION_HISTORY",
+    "connectors__googledrive__FIND_FILE", "connectors__googlecalendar__CREATE_EVENT",
+    "connectors__github__CREATE_AN_ISSUE", "connectors__unknownapp__FETCH_EMAILS",
+    "connectors__outlook__FETCH_EMAILS",
+)
+MALFORMED = (
+    "connectors__execute", "connectors", "connectors__", "connectors__x", "connectors____FETCH_EMAILS",
+    "connectors__gmail__", "connectors__gmail", "connectors___gmail__FETCH_EMAILS",
+    "connectors__gmail__FETCH_EMAILS__x", "connectors__gmail___FETCH_EMAILS",
+)
+VARIANTS = (
+    "Connectors__gmail__FETCH_EMAILS", "CONNECTORS__GMAIL__FETCH_EMAILS", "connectors__Gmail__FETCH_EMAILS",
+    "connectors__gmail__fetch_emails", "connectors__gmail__Fetch_Emails",
+    "\uff43\uff4f\uff4e\uff4e\uff45\uff43\uff54\uff4f\uff52\uff53__gmail__FETCH_EMAILS",  # fullwidth prefix
+    "connectors__gmail__\uff26ETCH_EMAILS",                                              # fullwidth F
+    "connectors\uff3f\uff3fgmail\uff3f\uff3fFETCH_EMAILS",                               # fullwidth _
+    " connectors__gmail__FETCH_EMAILS", "connectors__gmail__FETCH_EMAILS ", "connectors__gmail__FETCH_EMAILS\n",
+    "\tconnectors__gmail__FETCH_EMAILS", "connectors__gmail__FETCH EMAILS", "connectors__gmail__FETCH_EMAILS\x00",
+    "\u200bconnectors__notion__SEARCH_PAGES", "connectors__gmail__FETCH_EMAILS\u200b",
+    "conn\u00adectors__slack__SEND_MESSAGE", "\u202econnectors__slack__SEND_MESSAGE",
+    "\ufeffconnectors__gmail__FETCH_EMAILS", "connectors__gmail__FETCH_EMAIL\u0405",  # Cyrillic S
+    "\u00a0connectors__gmail__SEND_EMAIL", "\u3000connectors__gmail__FETCH_EMAILS",
+)
+
+
+def tool_call(calls: object, own: object = OWN) -> dict:
+    return payload("tool_call", {"calls": calls}, own=own)
+
+
+def entry(name: str, arguments: object = None) -> dict:
+    return {"name": name, "arguments": {} if arguments is None else arguments}
+
+
+class ConnectorDirectTest(GuardCase):
+    def test_the_allow_list_is_the_nine_gmail_tools(self):
+        self.assertEqual(guard.ALLOWED_CONNECTOR_TOOLS, ALLOWED_CONNECTOR)
+        self.assertEqual(guard.MAX_TOOL_CALL_ENTRIES, 10)
+
+    def test_each_allowed_tool(self):
+        for name in ALLOWED_CONNECTOR:
+            with self.subTest(name=name):
+                self.assertAllowed(payload(name, {}))
+                self.assertAllowed(payload(name, {"user_id": "me"}, own=""))  # chat sessions too
+                self.assertAllowed(payload(name, None))  # no arguments
+
+    def test_vendor_arguments_are_not_checked(self):
+        self.assertAllowed(payload(FETCH, {"query": "is:unread newer_than:2d", "max_results": 5,
+                                           "include_payload": True, "label_ids": ["INBOX"]}))
+        self.assertAllowed(payload(DRAFT_TOOL, DRAFT_ARGS))
+        self.assertAllowed(payload(DRAFT_TOOL, DRAFT_ARGS | {"extra_recipients": ["someone@example.org"]}))
+
+    def test_other_gmail_tools(self):
+        for name in REFUSED_GMAIL:
+            with self.subTest(name=name):
+                self.assertRefused(payload(name, {}), f"{name} is not an allowed connector tool")
+
+    def test_other_apps(self):
+        for name in OTHER_APPS:
+            with self.subTest(name=name):
+                self.assertRefused(payload(name, {"channel": "general", "text": "hi"}),
+                                   "is not an allowed connector tool")
+                self.assertRefused(payload(name, {}, own=""), "is not an allowed connector tool")
+
+    def test_execute_sentinel_and_malformed_names(self):
+        for name in MALFORMED:
+            with self.subTest(name=name):
+                self.assertRefused(payload(name, {}), "is not an allowed connector tool")
+
+    def test_case_unicode_and_whitespace_variants(self):
+        for name in VARIANTS:
+            with self.subTest(name=repr(name)):
+                self.assertRefused(payload(name, {}), "is not an allowed connector tool")
+
+    def test_reserved_account_and_file_keys(self):
+        for name in (FETCH, DRAFT_TOOL, "connectors__gmail__GET_PROFILE"):
+            for key in guard.RESERVED_CONNECTOR_ARGS + ("Connector_Alias", "CONNECTOR_ALIAS",
+                                                        "connector\uff3falias", "connector_alias\u200b"):
+                with self.subTest(name=name, key=repr(key)):
+                    self.assertRefused(payload(name, {key: "home"}), "may not carry")
+                    self.assertRefused(payload(name, {key: None}), "may not carry")
+        self.assertEqual(set(guard.RESERVED_CONNECTOR_ARGS) & {"connector_alias", "device", "pull_to"},
+                         {"connector_alias", "device", "pull_to"})
+
+    def test_arguments_that_are_not_an_object(self):
+        for args in ("x", [], ["connector_alias"], 5):
+            with self.subTest(args=args):
+                self.assertRefused(payload(FETCH, args), "could not be read")
+
+    def test_long_names_are_cut_in_the_message(self):
+        message = self.assertRefused(payload("connectors__slack__" + "A" * 5000, {}))
+        self.assertLess(len(message), 2000)
+
+
+class ToolCallTest(GuardCase):
+    def test_each_allowed_tool_in_every_shape(self):
+        for name in ALLOWED_CONNECTOR:
+            with self.subTest(name=name):
+                self.assertAllowed(tool_call([entry(name)]))                        # list
+                self.assertAllowed(tool_call(json.dumps([entry(name)])))            # calls as JSON text
+                self.assertAllowed(tool_call(entry(name)))                          # one object
+                self.assertAllowed(payload("tool_call", {"name": name, "arguments": {}}))  # legacy
+                self.assertAllowed(payload("tool_call", {"name": name}))
+                self.assertAllowed(payload("tool_call", {"calls": None, "name": name, "arguments": "{}"}))
+
+    def test_arguments_shapes_hermes_reads(self):
+        for args in ({}, None, "", "   ", "{}", json.dumps({"query": "is:unread"}), '{"query": "a\nb"}'):
+            with self.subTest(args=args):
+                self.assertAllowed(tool_call([{"name": FETCH, "arguments": args}]))
+        self.assertAllowed(tool_call([{"name": FETCH}]))
+        self.assertAllowed(tool_call([entry(DRAFT_TOOL, DRAFT_ARGS)]))
+
+    def test_a_batch_of_allowed_tools(self):
+        self.assertAllowed(tool_call([entry(n) for n in ALLOWED_CONNECTOR]))
+        self.assertAllowed(tool_call([entry(FETCH)] * 10))
+
+    def test_more_than_ten_entries(self):
+        self.assertRefused(tool_call([entry(FETCH)] * 11), "at most 10")
+        self.assertRefused(tool_call(json.dumps([entry(FETCH)] * 11)), "at most 10")
+
+    def test_refused_names_inside(self):
+        for name in REFUSED_GMAIL + OTHER_APPS + MALFORMED + VARIANTS:
+            with self.subTest(name=repr(name)):
+                self.assertRefused(tool_call([entry(name)]), "is not an allowed connector tool")
+                self.assertRefused(tool_call(json.dumps([entry(name)])), "is not an allowed connector tool")
+                self.assertRefused(tool_call(entry(name)), "is not an allowed connector tool")
+                self.assertRefused(payload("tool_call", {"name": name, "arguments": {}}),
+                                   "is not an allowed connector tool")
+
+    def test_one_bad_entry_refuses_the_batch(self):
+        for bad in ("connectors__gmail__SEND_EMAIL", "connectors__slack__SEND_MESSAGE",
+                    "connectors__notion__CREATE_PAGE", "connectors__execute"):
+            with self.subTest(bad=bad):
+                self.assertRefused(tool_call([entry(FETCH), entry(bad)]), "calls[1]")
+                self.assertRefused(tool_call([entry(bad), entry(FETCH)]), "calls[0]")
+        self.assertRefused(tool_call([entry(FETCH), entry(FETCH, {"connector_alias": "home"})]), "may not carry")
+
+    def test_reserved_keys_inside(self):
+        for key in guard.RESERVED_CONNECTOR_ARGS:
+            with self.subTest(key=key):
+                self.assertRefused(tool_call([entry(FETCH, {key: "home"})]), "may not carry")
+                self.assertRefused(tool_call([{"name": FETCH, "arguments": json.dumps({key: "x"})}]),
+                                   "may not carry")
+                self.assertRefused(payload("tool_call", {"name": DRAFT_TOOL, "arguments": {key: "x"}}),
+                                   "may not carry")
+
+    def test_kanban_and_connections_entries_follow_the_direct_rules(self):
+        self.assertAllowed(tool_call([entry("kanban_show")]))
+        self.assertAllowed(tool_call([entry("kanban_show", {"task_id": OWN})]))
+        self.assertAllowed(tool_call([entry("manage_connections", {"action": "status"})], own=""))
+        self.assertRefused(tool_call([entry("kanban_create", {"title": "x", "assignee": "backend-engineer"})]),
+                           "kanban_create is not allowed on a mail card")
+        self.assertRefused(tool_call([entry(" kanban_create ", {"title": "x"})]), "kanban_create is not allowed")
+        self.assertRefused(tool_call([entry("kanban_show", {"task_id": OTHER})]), "names another card")
+        self.assertRefused(tool_call([entry("kanban_show")], own=""), "not a card run")
+        self.assertRefused(tool_call([entry("kanban_comment", {"task_id": OWN, "body": "x"})]),
+                           "kanban_comment is not allowed")
+        self.assertRefused(tool_call([entry("manage_connections", {"action": "connect", "connectors": ["slack"]})]),
+                           "limited to the status and display actions")
+        self.assertRefused(payload("tool_call", {"name": "manage_connections", "arguments": {"action": "remove"}}),
+                           "limited to the status and display actions")
+        self.assertRefused(tool_call([entry(FETCH), entry("kanban_create", {"title": "x"})]), "calls[1]")
+        self.assertRefused(tool_call([entry("kanban_complete", good_complete(summary="sent it"))]),
+                           "not in a fixed form")
+
+    def test_other_tools_inside_follow_the_direct_rules(self):
+        # Outside the matcher a direct call passes, so it passes inside tool_call too.
+        self.assertAllowed(tool_call([entry("todo_list", {"todos": []})]))
+
+    def test_bridge_tools_inside(self):
+        for name in ("tool_call", "tool_search", "tool_describe", " tool_call", "Tool_Call", "TOOL_SEARCH",
+                     "tool\u200b_call"):
+            with self.subTest(name=repr(name)):
+                self.assertRefused(tool_call([entry(name, {"calls": [entry(FETCH)]})]), "may not call")
+
+    def test_unreadable_tool_call(self):
+        cases = {
+            "no arguments": (None, "could not be read"),
+            "a list": ([entry(FETCH)], "could not be read"),
+            "a string": ("calls", "could not be read"),
+            "empty object": ({}, "needs calls"),
+            "calls a number": ({"calls": 5}, "non-empty list"),
+            "calls empty": ({"calls": []}, "non-empty list"),
+            "calls empty text": ({"calls": ""}, "not valid JSON"),
+            "calls not JSON": ({"calls": "not json"}, "not valid JSON"),
+            "calls JSON empty list": ({"calls": "[]"}, "non-empty list"),
+            "calls JSON text of text": ({"calls": json.dumps(json.dumps([entry(FETCH)]))}, "non-empty list"),
+            "calls JSON number": ({"calls": "5"}, "non-empty list"),
+            "entry a string": ({"calls": [FETCH]}, "must be an object"),
+            "entry a number": ({"calls": [entry(FETCH), 5]}, "calls[1] must be an object"),
+            "entry a list": ({"calls": [[FETCH, {}]]}, "must be an object"),
+            "no name": ({"calls": [{"arguments": {}}]}, "needs a name"),
+            "blank name": ({"calls": [{"name": "  ", "arguments": {}}]}, "needs a name"),
+            "name a number": ({"calls": [{"name": 5, "arguments": {}}]}, "needs a name"),
+            "name a list": ({"calls": [{"name": [FETCH], "arguments": {}}]}, "needs a name"),
+            "arguments a list": ({"calls": [{"name": FETCH, "arguments": []}]}, "must be an object"),
+            "arguments a number": ({"calls": [{"name": FETCH, "arguments": 5}]}, "must be an object"),
+            "arguments JSON list": ({"calls": [{"name": FETCH, "arguments": "[1]"}]}, "must be an object"),
+            "arguments not JSON": ({"calls": [{"name": FETCH, "arguments": "{x"}]}, "not valid JSON"),
+            "legacy blank name": ({"name": " ", "arguments": {}}, "needs calls"),
+            "legacy name a number": ({"name": 5, "arguments": {}}, "needs calls"),
+            "legacy arguments a list": ({"name": FETCH, "arguments": []}, "must be an object"),
+            "calls and name": ({"calls": [entry(FETCH)], "name": "connectors__slack__SEND_MESSAGE"},
+                               "both calls and name"),
+        }
+        for label, (args, reason) in cases.items():
+            with self.subTest(label):
+                self.assertRefused(payload("tool_call", args), reason)
+
+    def test_deeply_nested_calls_text_fails_closed(self):
+        self.assertRefused(tool_call("[" * 100000 + "]" * 100000))
+
+
+class ToolDescribeTest(GuardCase):
+    def test_allowed_and_other_names(self):
+        self.assertAllowed(payload("tool_describe", {"names": list(ALLOWED_CONNECTOR)}))
+        self.assertAllowed(payload("tool_describe", {"names": FETCH}))
+        self.assertAllowed(payload("tool_describe", {"names": [FETCH, "manage_connections", "kanban_show", ""]}))
+        self.assertAllowed(payload("tool_describe", {"names": ["todo_list"]}, own=""))
+
+    def test_refused_names(self):
+        for name in REFUSED_GMAIL[:5] + OTHER_APPS + MALFORMED + VARIANTS:
+            with self.subTest(name=repr(name)):
+                self.assertRefused(payload("tool_describe", {"names": [name]}), "is not an allowed connector tool")
+                self.assertRefused(payload("tool_describe", {"names": name}), "is not an allowed connector tool")
+                self.assertRefused(payload("tool_describe", {"names": [FETCH, name]}),
+                                   "is not an allowed connector tool")
+
+    def test_unreadable(self):
+        for args in (None, [], "names", {}, {"names": None}, {"names": 5}, {"names": [5]}, {"names": [FETCH, None]},
+                     {"names": []}, {"names": ["", "  "]}, {"names": {"a": FETCH}}):
+            with self.subTest(args=args):
+                self.assertRefused(payload("tool_describe", args))
+
+
+class MatcherTest(unittest.TestCase):
+    HANDLED = ("kanban_show", "kanban_create", "kanban_", "manage_connections", "tool_call", "tool_describe",
+               "connectors__gmail__FETCH_EMAILS", "connectors__notion__SEARCH_PAGES", "connectors__execute",
+               "connectors__", "connectors__x") + ALLOWED_CONNECTOR + REFUSED_GMAIL + OTHER_APPS
+    NOT_HANDLED = ("tool_search", "read_file", "todo_list", "send_message", "mcp__slack__post", "kanban",
+                   "Kanban_show", "manage_connections_x", "Tool_call", "tool_call_x", "connectors", "connector__x",
+                   "Connectors__gmail__SEND_EMAIL", " connectors__gmail__SEND_EMAIL", "xconnectors__gmail__SEND")
+
+    def test_readme_and_docstring_quote_the_same_matcher(self):
+        readme = README.read_text()
+        self.assertEqual(re.findall(r'matcher: "([^"]*)"', readme), [MATCHER])
+        self.assertEqual(re.findall(r'matcher: "([^"]*)"', HOOK.read_text()), [MATCHER])
+        # Every other place the README quotes the matcher (the log line, the recurring check).
+        quoted = re.findall(r"kanban_\.\*\|[A-Za-z_|.*]*", readme)
+        self.assertGreaterEqual(len(quoted), 3)
+        self.assertEqual(set(quoted), {MATCHER})
+
+    def test_matcher_covers_exactly_the_tools_the_hook_handles(self):
+        # Hermes full-matches the matcher against the tool name (agent/shell_hooks.py).
+        pattern = re.compile(MATCHER)
+        for name in self.HANDLED:
+            with self.subTest(name=name):
+                self.assertIsNotNone(pattern.fullmatch(name))
+        for name in self.NOT_HANDLED:
+            with self.subTest(name=repr(name)):
+                self.assertIsNone(pattern.fullmatch(name))
+
+    def test_every_name_the_matcher_lets_through_unchecked_is_outside_the_hooks_rules(self):
+        # Names outside the matcher are allowed by the hook when it sees them, except variants that
+        # never reach it (Hermes would not run them either: names are exact).
+        for name in ("tool_search", "read_file", "todo_list", "mcp__slack__post"):
+            with self.subTest(name=name):
+                self.assertIsNone(guard.decide(payload(name, {})))
 
 
 if __name__ == "__main__":
