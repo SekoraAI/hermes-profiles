@@ -2,6 +2,16 @@
 
 Changes to the standards, newest first. Exceptions to these standards that the CTO grants are written here, next to the version they apply to, with date and reason.
 
+## 1.4.3 (runbook fixes from the first live run of the post-install checks)
+
+Nothing is relaxed; the stop rule becomes stricter in one place and clearer in another. The engineer stays git-only; the key is the six scopes. No script and no test changed.
+
+- **Check 13 body (README step 4 and the runbook; the stop rule is still one byte-identical line).** `b13.json` changed only `description`, a workflow-level field that is not versioned on n8n 2.49.7, so the `PUT` made no new version, never reached the publish gate and answered 200 with the live version untouched (seen twice live). The body now moves the No Op node by 20 px, so it changes the version's nodes, and a guard line prints `b13 changes the nodes: yes` before the `PUT`. The stop rule lists check 13's 403 only when `T` is published (`activeVersionId` not null, read in the same run) and the guard printed yes. A 200 on 13 from a body that changes no node, or from an unpublished `T`, is "fix the body or the object and re-run", not "delete the key"; a 2xx on a node-changing body of a published `T` still deletes the key.
+- **The `PUT` merges the workflow settings field; it does not replace it.** Seen live on check 15: a key that `T` did not have (`timezone`) was added and stayed after the revert body left it out. Check 15's revert wording now says a key that was absent cannot be removed by omission, so it stays until the workflow is deleted. The rule "leaving a settings key out never removes it" is added to the runbook's "The boundary hole", to the Known hole paragraph of `live-draft-flow.md` and to the profile README. The operator's SOUL rule is a separate patch file for the CEO to install.
+- **README step 1** now passes `--workdir "<the instance work directory>"` and says why: without it the installer writes its default `<Hermes home>/org-work` into the new profile's `org-workdir`.
+
+Exceptions granted: none.
+
 ## 1.4.2 (text-only round: the nice-to-have items still open after the full-head reviews of the `n8n-operator` pull request)
 
 Nothing is relaxed; the stop rule becomes stricter in two places and clearer in the rest. The engineer stays git-only; the key is the six scopes. No script and no test changed.
