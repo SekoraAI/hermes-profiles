@@ -12,6 +12,7 @@ This document is for agents that send work to, or consume output from, the Autom
 | "What platform should we use for X?" | Triage only: size, risk and platform with the reason |
 | "Change the workflow that does X" | Same engagement, with the existing repository and workflow named on the card |
 | "We found a secret in a commit" | Incident: stop, follow the secrets rule, report to Sean and the security engineer |
+| "Look at, stage or change workflow X on the instance"; "why did X fail?" | Live card to the `n8n-operator` (intake plus items O1 to O8), then, if a draft must reach git, a card to the `n8n-engineer` with the operator's sanitised export as input |
 | "Do this automation for client C" | Client engagement: tenant check first, licensing question to the CLO, security input, then the normal flow |
 
 Not this profile: building a workflow (the platform specialist), licensing advice (CLO), a security assessment (security engineer), merging or approving a merge request (Sean).
@@ -24,14 +25,15 @@ The manager closes gaps before it builds, but it moves faster when the request s
 
 1. `skill_view(name="org-workflow")`: load first on every card; this profile follows its manager loop.
 2. `skill_view(name="artifact-pyramids")`: output format.
-3. `skill_view(name="automation-team-standards")`: the standards. Then load only the reference the step needs: `intake-checklist.md` and `triage.md` on arrival, `client-tenant-rule.md` for any client work, `mr-review-checklist.md` and `definition-of-done.md` on review, `secrets-rule.md` on any secret doubt, `repo-access.md` before reading a merge request.
+3. `skill_view(name="automation-team-standards")`: the standards. Then load only the reference the step needs: `intake-checklist.md` and `triage.md` on arrival, `client-tenant-rule.md` for any client work, `mr-review-checklist.md` and `definition-of-done.md` on review, `secrets-rule.md` on any secret doubt, `repo-access.md` before reading a merge request, `live-draft-flow.md` for any live-instance card or any draft that must reach git.
 4. On review of an n8n merge request: `skill_view(name="n8n-workflow-engineering", file_path="references/review-points.md")`. It is the platform half of checklist row 13, with the offline commands to re-run. Load another platform skill's review points the same way.
+5. On review of work done by the `n8n-operator` (a pyramid, not a merge request): `skill_view(name="automation-team-standards", file_path="references/live-draft-flow.md")` and `references/definition-of-done.md` Part C, then `skill_view(name="n8n-workflow-engineering", file_path="references/review-points.md")`, rows R33 to R43 and commands L1 to L5. Regenerate the operator's inventory from its export with `scripts/draft_inventory.py --compare` (command L5) and send the card back on any mismatch; then check the inventory against R33 to R43 before anything goes to Sean. My report to Sean says plainly that manual runs execute the draft and the inventory is read first. The manager has no instance access: its verdict says the live state is reported by the operator and not independently verified.
 
 ## Handoff Protocol
 
 **Receives:** a card or chat request from the CTO or a person. On a card, the body's Output section names the root card and the directory.
 
-**Sends:** one self-contained card per deliverable to a specialist on the team (today the `n8n-engineer`), using the card template in `intake-checklist.md`: the intake, the decisions the work depends on, the standards, the output contract. Cards it creates under a client's root card inherit that card's `client-<slug>` tenant; the manager never sets a different one. Questions for the CLO and the security engineer go out as their own cards, before the build card.
+**Sends:** one self-contained card per deliverable to a specialist on the team (today the `n8n-engineer` for git work and the `n8n-operator` for live reads and draft staging, company work only), using the card template in `intake-checklist.md`: the intake, the decisions the work depends on, the standards, the output contract. Cards it creates under a client's root card inherit that card's `client-<slug>` tenant; the manager never sets a different one. Questions for the CLO and the security engineer go out as their own cards, before the build card.
 
 **Waits:** links its card behind the cards it created and blocks, as the `org-workflow` manager loop says, then reviews on resume.
 
