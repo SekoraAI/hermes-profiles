@@ -1,15 +1,15 @@
 # Hermes Profiles — Agent Guide
 
-This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. It is content-only; the only code is the scripts in `scripts/` and a few skills' `scripts/` directories, plus one small Hermes plugin in `plugins/`. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`.
+This repository packages specialist Hermes Agent profiles (role identities and skill dependencies) and a shared pool of reusable Markdown/YAML skills. Executable code lives in `scripts/`, skill-specific scripts, three Hermes plugins and the email assistant’s hook. `origin` is the Sekora AI fork (`github.com/SekoraAI/hermes-profiles`) of `magnus919/hermes-profiles`.
 
 ## Repository Structure
 
 ```
 hermes-profiles/
 ├── skills/                          ← Shared skill pool (canonical files), one directory per skill or category
-├── profiles/                        ← One directory per profile, each with bundled skill copies
+├── profiles/                        ← One directory per profile, usually with bundled skill copies
 ├── plugins/org-human-channels/      ← Hermes plugin installed by org-setup: subscribes human chats to the CEO's cards
-├── plugins/org-handoff-check/       ← Hermes plugin installed in every profile by org-setup: refuses unusable kanban_complete handoffs and a kanban_block before created cards are linked
+├── plugins/org-handoff-check/       ← Hermes plugin installed in managed profiles by org-setup: refuses unusable kanban_complete handoffs and a kanban_block before created cards are linked
 ├── plugins/org-memory/              ← Hermes plugin installed by org-setup --memory-bank: one company-memory entry per finished card; bank.json holds the recommended bank missions
 ├── scripts/
 │   ├── validate_profiles.py         ← Profile and skill validator
@@ -31,17 +31,34 @@ For the current list, run `ls profiles` and `ls skills`, or read the roster in `
 
 ## Setup and Local Checks
 
-No root build or separate repo-wide test/lint runner. From the repo root, use `uv` to run the Python validator with PyYAML (no project venv). Run the checks from `.github/workflows/profile-checks.yml` locally before pushing (GitHub Actions is enabled on the fork and runs them on pushes to `main` and on pull requests):
+Run these checks from the repository root before pushing. They mirror [Profile Checks](.github/workflows/profile-checks.yml). Use `uv` for PyYAML without a project virtual environment. The installer tests use a stub Hermes command.
 
 ```sh
 uv run --with pyyaml python scripts/validate_profiles.py
+uv run --with pyyaml python scripts/sync_org.py --check
+python3 scripts/sync_skill_copies.py --check
+shellcheck -s sh scripts/install_profiles.sh
+shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
+python3 -m py_compile plugins/*/__init__.py profiles/email-assistant/hooks/card_tool_guard.py
+python3 -m json.tool plugins/org-memory/bank.json >/dev/null
+python3 skills/n8n-workflow-engineering/scripts/test_check_workflow_json.py
+python3 -m unittest discover -s skills/agent-workforce-review/scripts
+python3 -m unittest discover -s skills/github-pr-review/scripts
+uv run --with pyyaml python scripts/test_sync_org.py
+uv run --with pyyaml python scripts/test_validate_profiles.py
+uv run --with pyyaml python scripts/test_install_profiles.py
+python3 scripts/test_card_tool_guard.py
 ```
 
-To install profiles into a Hermes instance, native or in a container, run `scripts/install_profiles.sh` as described in `INSTALL.md`. Gateway keys, memory and tool permissions are covered by each deployment's own setup docs.
+The validator checks root Markdown links and anchors, profile files, duplicate YAML keys, installation settings, skill declarations and copies, symlinks and generated org content. Resolve any `*.draft.md` files under `profiles/` and any `TODO:` placeholder lines in profile identities or agent guides before merging.
 
-`scripts/install_profiles.sh` must stay generic: POSIX `sh`, no dependency beyond the `hermes` command, and no paths, hosts, models or names of any one installation. It asks Hermes where a profile lives (`hermes -p <name> config path`) instead of assuming a directory. Check it with `shellcheck -s sh scripts/install_profiles.sh`. The plugins in `plugins/` (`org-human-channels`, `org-handoff-check`, `org-memory`) must also stay generic; check them with `python3 -m py_compile plugins/*/__init__.py`. To test it without touching your own Hermes, set `HERMES_HOME` to an empty directory outside `~/.hermes`; a `HERMES_HOME` inside `~/.hermes` is treated as the real home, and the profiles land there.
+## Installation and Hooks
 
-The validator rejects: duplicate YAML keys; a profile missing any of `SOUL.md`, `profile.yaml`, `README.md`, `AGENTS.md` or `CLAUDE.md`; `skills` in `profile.yaml` that are not a mapping of `required`/`recommended` string lists; declared skills missing from the shared `skills/` pool or not reachable from the profile's own `skills/` dir; `SKILL.md` without frontmatter `name`/`description` (description ≤ 1024 chars) or without a body; absolute or broken symlinks under `profiles/`; a bundled skill copy that differs from the shared pool; and a missing or invalid `org:` block in `profile.yaml`, or a README.md org chart / Org Position section that is out of date; any `*.draft.md` file under `profiles/` (install it over the real file and delete it before merge); and a `TODO:` placeholder line in a profile's `SOUL.md` or `AGENTS.md`. Its tests run with `python3 scripts/test_validate_profiles.py`.
+Keep the installer and plugins independent of deployment paths, hosts, models and names. Write the installer in POSIX `sh` with only standard utilities and `hermes`. Discover paths with `hermes -p <name> config path`. For an installation test, set `HERMES_HOME` to an empty directory **outside** `~/.hermes`. Hermes treats a directory inside it as the real home.
+
+- Omit `install` for managed profiles. A profile with a `hooks/` directory requires an unindented top-level `install: manual` line in `profile.yaml`. The installer reads the raw line and the validator checks both the text and parsed YAML.
+- `install`, `update` and `org-setup` skip manual profiles and reject them with `--only`. For these profiles, `check` compares only `SOUL.md`, ignoring the owner's Voice rules body. It cannot verify hooks, configuration or connections.
+- For mailbox access changes, review [the email assistant setup and refusal tests](profiles/email-assistant/README.md) and [manual installation](INSTALL.md#profiles-installed-by-hand). Keep the hook, matcher, tests and setup instructions aligned. Preserve read and draft access only. Run the documented live checks on an authorized deployment before relying on the guard.
 
 ## How Profiles Work
 
@@ -57,27 +74,31 @@ Each profile is a directory containing:
 
 Keep `skills.required` and `skills.recommended` lists aligned with the shared pool and the profile's own `skills/` directory. Entries use the `SKILL.md` frontmatter name or a category name such as `architecture`.
 
-Profile output follows the artifact-pyramid format (`skills/artifact-pyramids`): the agent's reply is the absolute path to the pyramid's `00-index.md`, not a summary.
+By default, profiles return the absolute path to the artifact pyramid’s `00-index.md` (see `skills/artifact-pyramids`). A contributor with `org.handoff: summary` writes no pyramid and completes cards with a summary and flat metadata. The manually installed `email-assistant` uses this exception and declares empty skill lists.
 
 ## Org Chart and Org Position
 
-Each profile's place in the organization lives in the `org:` block of its `profile.yaml`: division, optional team and `lead`, `reports_to` (a profile, or `principal` for the CEO), optional `staff` and `tagline`, optional `assign_only: reports`, and `works_with` dotted lines. A `works_with` entry is a profile name, or a mapping with `to` plus an optional `label` (draws the link in that profile's chart), `note`, `direction: in` or `draw: true`. Dotted lines are two-way: declare a link on one profile and it shows on both. A manager with `assign_only: reports` may assign cards only to its direct reports and staff; its dotted-line peers are still listed under "Works with", as profiles to consult, never to assign. The full schema is in the docstring of `scripts/sync_org.py`.
+Each profile's place in the organization lives in the `org:` block of its `profile.yaml`: division, optional team and `lead`, `reports_to` (a profile, or `principal` for the CEO), optional `staff` and `tagline`, optional `assign_only: reports`, and `works_with` dotted lines. A `works_with` entry is a profile name, or a mapping with `to` plus an optional `label` (draws the link in that profile's chart), `note`, `direction: in` or `draw: true`. Dotted lines are two-way: declare a link on one profile and it shows on both. A manager with `assign_only: reports` may assign cards only to its direct reports and staff; its dotted-line peers are still listed under "Works with", as profiles to consult, never to assign. With `exclude_from_routing: true`, only the direct manager may assign the contributor work, even when another profile has `routes_to_any`. These contributors cannot be staff or have dotted lines. Only `chief-of-staff` assigns `email-assistant`, and only `automation-manager` assigns `n8n-operator`. The full schema is in the docstring of `scripts/sync_org.py`.
 
 `uv run --with pyyaml python scripts/sync_org.py` validates the blocks and regenerates:
 - the overview, full, division and executive cross-link charts and the roster in the root `README.md` (the regions between `<!-- BEGIN GENERATED -->` / `<!-- END GENERATED -->` markers),
 - `ORG-CHART.yaml`, the whole org for AI agents: usage rules, entry points (parsed from the hand-written "Where to start" table), divisions and teams, and per profile its description, role, manager, reports, escalation path and dotted lines with named handoffs,
 - the `## Org Position` section at the end of every profile's `AGENTS.md`,
-- the `org-position` region at the end of every profile's `SOUL.md` (between `<!-- BEGIN GENERATED: org-position -->` / `<!-- END GENERATED: org-position -->`). It is what an installed profile reads: manager, escalation path, direct reports, the profiles it may assign cards to (reports, staff and dotted-line peers; only reports and staff with `assign_only: reports`; any profile for `routes_to_any`), and whether it follows the manager or contributor loop, and
+- the `org-position` region at the end of every profile's `SOUL.md` (between `<!-- BEGIN GENERATED: org-position -->` / `<!-- END GENERATED: org-position -->`). It is what an installed profile reads: manager, escalation path, direct reports, the profiles it may assign cards to (reports, staff and dotted-line peers; only reports and staff with `assign_only: reports`; eligible profiles for `routes_to_any`), and whether it follows the manager or contributor loop, and
 - `scripts/org-managers.txt`, the profiles with reports, staff or `routes_to_any`, for which the installer enables the Kanban toolset.
 
-How profiles take work, hand it on and report back on an instance lives in the shared `org-workflow` skill, which every profile requires and bundles. Change that behaviour there, not in individual SOUL.md files. Instance setup for it is the installer's `org-setup` command (`INSTALL.md`, "Org workflow"), which also installs the `org-human-channels` plugin: a Kanban worker cannot subscribe chats to a card itself, so the plugin does it from the dispatcher when a profile with a `human-channels.txt` claims a card. It also installs `org-handoff-check` in every profile: it refuses a worker's `kanban_complete` until `metadata` has `status` and a `pyramid` that exists under `<work dir>/<root card id>/<card id>/` with no broken links, and a `kanban_block` (or a `done`) while cards the worker created are not linked to its card, because weaker models skip those instructions (tested with `claude-haiku-4-5`). It never lets a broken `done` through: after repeated refusals only `returned` is accepted. With `--memory-bank` and `--memory-url`, org-setup also gives every profile shared Hindsight memory: the catalog `hindsight` memory provider recalling from one company bank (per-turn storage off), and the `org-memory` plugin, which stores one memory per finished card because the provider never stores Kanban worker turns.
+Edit shared card handling in `skills/org-workflow`, then sync the bundled copies. Managed profiles require this skill. See [Org workflow](INSTALL.md#org-workflow) for deployment details.
+
+- `org-human-channels` subscribes chats from `human-channels.txt` via the dispatcher when the profile claims a card.
+- `org-handoff-check` checks completion metadata and pyramid links under `<work dir>/<root card id>/<card id>/`. Workers must link created cards before blocking or reporting done. Repeated refusals allow only a returned handoff.
+- With `--memory-bank` and `--memory-url`, managed profiles recall from a shared Hindsight bank. Per-turn storage is off. `org-memory` stores one memory per finished card.
 
 Never edit generated regions, `ORG-CHART.yaml`, `scripts/org-managers.txt` or Org Position sections by hand; the next run overwrites them. The hand-written parts of the root `README.md` (design principles, main workflows, how work flows on an instance, where to start) are not generated, so update them when a change affects them. Three things catch a forgotten run: `scripts/validate_profiles.py` fails on stale output, the `.githooks/pre-commit` hook regenerates and stops the commit (enable once per clone with `git config core.hooksPath .githooks`), and the Profile Checks workflow runs `sync_org.py --check`.
 
 ## Skill Conventions
 
 Skills in the shared pool follow progressive disclosure:
-- `SKILL.md` is a thin index with trigger conditions and loading instructions
+- `SKILL.md` has frontmatter with `name` and `description` (at most 1024 characters), followed by trigger conditions and loading instructions
 - Methodology detail lives in `references/` loaded on demand via `skill_view(name, file_path=path)`
 - Some skills also have `scripts/`, `templates/`, `assets/` or nested sub-skills (e.g. `researcher-workflow/skills/`)
 - Skills should work on a vanilla Hermes install — no dependencies on council, cashew, or agent-specific infrastructure
@@ -100,7 +121,7 @@ python3 scripts/sync_skill_copies.py --check  # only report; exit 1 if any copy 
 1. Branch from `main`
 2. Add or modify profile files
 3. If adding a new skill, place the skill directory in `skills/` first, then bundle it in each profile that declares it. After changing a skill, run `python3 scripts/sync_skill_copies.py`.
-4. Give a new profile an `org:` block in its `profile.yaml` (or edit the block when moving one), then run `uv run --with pyyaml python scripts/sync_org.py`. A new profile also requires and bundles `org-workflow` (`cp -R skills/org-workflow profiles/<name>/skills/`).
+4. Give a new profile an `org:` block in its `profile.yaml` (or edit the block when moving one), then run `uv run --with pyyaml python scripts/sync_org.py`. A new managed profile also requires and bundles `org-workflow` (`cp -R skills/org-workflow profiles/<name>/skills/`).
 5. Run the local checks above
 6. Open a PR with a clear description of what the profile does and what skills it needs
 
@@ -113,7 +134,7 @@ Before submitting a PR, run the local checks above and verify:
 - [ ] `README.md` exists — installation, quick start, skill reference
 - [ ] `AGENTS.md` exists — trigger patterns, loading order, handoff
 - [ ] `CLAUDE.md` exists — the pointer that imports `AGENTS.md` (copy it from any profile)
-- [ ] `profile.yaml` has a valid `org:` block and requires `org-workflow`, and `uv run --with pyyaml python scripts/sync_org.py --check` passes
+- [ ] `profile.yaml` has a valid `org:` block and requires `org-workflow` if managed, and `uv run --with pyyaml python scripts/sync_org.py --check` passes
 - [ ] No drift between bundled skills and the shared pool: `python3 scripts/sync_skill_copies.py --check` passes
 
 ## Related Repositories
