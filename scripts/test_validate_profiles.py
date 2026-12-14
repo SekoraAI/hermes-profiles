@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Tests for scripts/validate_profiles.py: the unfinished-draft check.
+"""Tests for scripts/validate_profiles.py: the unfinished-draft check and the `install` key
+(its value, misspellings, an `install` key below the top level, and a `hooks/` folder
+without top-level `install: manual`).
 
 Run from the repo root (needs PyYAML, like validate_profiles.py itself):
 
@@ -328,6 +330,185 @@ class UnfinishedDraftsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Profile validation failed:", result.stderr)
         self.assertIn(f"- profiles/alpha/SOUL.draft.md: {DRAFT_MESSAGE}", result.stderr)
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
+class InstallKeyTest(unittest.TestCase):
+    """The top-level `install` key: `manual` or absent; anything else, or a misspelled key, is an error."""
+
+    REL = "profiles/alpha/profile.yaml"
+
+    def errors(self, text: str) -> list[str]:
+        root = Path(tempfile.mkdtemp(prefix="validate-install-test-"))
+        try:
+            path = root / "profile.yaml"
+            path.write_text("description: x\n" + text + "skills:\n  required: []\n")
+            return validate_profiles.check_install_key(validate_profiles.load_yaml(path), self.REL)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_absent_and_manual_pass(self):
+        for text in ("", "install: manual\n", "install: \"manual\"\n", "install: 'manual'\n",
+                     "install: manual   # set up by hand\n", "install: manual\r\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.errors(text), [])
+
+    def test_other_values_fail(self):
+        for text, shown in (("install: Manual\n", "'Manual'"), ("install: 'manual '\n", "'manual '"),
+                            ("install: auto\n", "'auto'"), ("install: true\n", "True"), ("install:\n", "None"),
+                            ("install: [manual]\n", "['manual']"), ("install: {mode: manual}\n", "{'mode': 'manual'}"),
+                            ("install: manual# no space\n", "'manual# no space'")):
+            with self.subTest(text=text):
+                self.assertEqual(self.errors(text),
+                                 [f"{self.REL}: install: must be `manual` or left out (found {shown})"])
+
+    def test_misspelled_key_fails(self):
+        for key in ("Install", "instal", "installation", "INSTALL", "install_mode"):
+            with self.subTest(key=key):
+                self.assertEqual(self.errors(f"{key}: manual\n"),
+                                 [f"{self.REL}: `{key}`: unknown key; did you mean `install: manual`?"])
+
+    def test_cli_reports_a_bad_value(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-cli-"))
+        try:
+            d = root / "profiles" / "alpha"
+            d.mkdir(parents=True)
+            (d / "profile.yaml").write_text("description: x\ninstall: manaul\nskills:\n  required: []\n")
+            (root / "skills").mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(root)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"- {self.REL}: install: must be `manual` or left out (found 'manaul')", result.stderr)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    # ------------------------------------------------------------ install key below the top level
+
+    def test_nested_install_key_fails(self):
+        cases = (
+            ("skills:\n  install: manual\n  required: []\n", "skills.install"),
+            ("org:\n  division: x\n  install: manual\n", "org.install"),
+            ("org:\n  meta:\n    Install: manual\n", "org.meta.Install"),
+            ("extra:\n  - install: manual\n", "extra[0].install"),
+            ("extra:\n  installs: manual\n", "extra.installs"),
+        )
+        for text, where in cases:
+            with self.subTest(text=text):
+                root = Path(tempfile.mkdtemp(prefix="validate-install-nested-"))
+                try:
+                    path = root / "profile.yaml"
+                    path.write_text("description: x\n" + text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertIn(f"{self.REL}: `{where}`: an install key is read only at the top level; "
+                                  "write `install: manual` with no indentation",
+                                  validate_profiles.check_install_key(data, self.REL))
+                finally:
+                    shutil.rmtree(root, ignore_errors=True)
+
+    def test_nested_lookalike_values_pass(self):
+        # Words that only contain "install" as a value, or a key that does not start with it, are fine.
+        data = {"description": "install: manual is set by hand", "org": {"tagline": "install guide"},
+                "skills": {"required": ["installer"]}, "notes": {"reinstall": "x"}}
+        self.assertEqual(validate_profiles.check_install_key(data, self.REL), [])
+
+    def test_indented_install_line_fails(self):
+        cases = (
+            "description: >-\n  Some text.\n  install: manual\nskills:\n  required: []\n",
+            "description: x\nskills:\n  required: []\n  install: manual\n",
+            "description: x\nextra:\n  - install: manual\n",
+            "description: x\nextra:\n\t'install': manual\n",
+        )
+        for text in cases:
+            with self.subTest(text=text):
+                errors = validate_profiles.check_install_lines(text, self.REL)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("indented `install` line", errors[0])
+
+    def test_top_level_install_line_passes_the_line_check(self):
+        text = "description: >-\n  Installed by hand.\ninstall: manual\nskills:\n  required: []\n"
+        self.assertEqual(validate_profiles.check_install_lines(text, self.REL), [])
+
+    # ------------------------------------------------------------ hooks/ needs install: manual
+
+    def test_hooks_folder_needs_install_manual(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-hooks-"))
+        try:
+            profile = root / "alpha"
+            (profile / "hooks").mkdir(parents=True)
+            for data in ({}, {"install": "Manual"}, {"skills": {"install": "manual"}}):
+                with self.subTest(data=data):
+                    self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, self.REL),
+                                     [f"{self.REL}: the profile has a hooks/ folder, so it needs top-level "
+                                      "`install: manual` (hooks are wired and approved by hand; its README says how)"])
+            self.assertEqual(validate_profiles.check_hooks_need_manual(profile, {"install": "manual"}, self.REL), [])
+            (profile / "hooks").rmdir()
+            self.assertEqual(validate_profiles.check_hooks_need_manual(profile, {}, self.REL), [])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_hooks_need_a_raw_top_level_install_line(self):
+        # The installer reads raw top-level lines; YAML can set the parsed key without one.
+        root = Path(tempfile.mkdtemp(prefix="validate-install-raw-"))
+        try:
+            profile = root / "alpha"
+            (profile / "hooks").mkdir(parents=True)
+            path = profile / "profile.yaml"
+            # A merge key is already refused when the file is loaded (the strict loader has no merge).
+            path.write_text("base: &base\n  install: manual\n<<: *base\ndescription: x\n")
+            with self.assertRaises(ValueError):
+                validate_profiles.load_yaml(path)
+            refused = (
+                "{description: x, install: manual, skills: {required: []}}\n",         # flow style
+                "? install\n: manual\ndescription: x\n",                               # explicit key
+            )
+            for text in refused:
+                with self.subTest(text=text):
+                    path.write_text(text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertEqual(data.get("install"), "manual")  # YAML sees the key ...
+                    self.assertEqual(len(validate_profiles.check_hooks_need_manual(profile, data, self.REL, text)), 1)
+            for text in ("install: manual\n", "install: 'manual'  # by hand\r\n", "\"install\": \"manual\"\n"):
+                with self.subTest(text=text):
+                    path.write_text("description: x\n" + text)
+                    data = validate_profiles.load_yaml(path)
+                    self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, self.REL,
+                                                                              path.read_text()), [])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_cli_reports_hooks_without_manual_and_an_indented_key(self):
+        root = Path(tempfile.mkdtemp(prefix="validate-install-cli-hooks-"))
+        try:
+            d = root / "profiles" / "alpha"
+            (d / "hooks").mkdir(parents=True)
+            (d / "hooks" / "guard.py").write_text("#!/usr/bin/env python3\n")
+            (d / "profile.yaml").write_text("description: x\nskills:\n  install: manual\n  required: []\n")
+            (root / "skills").mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPTS / "validate_profiles.py"), "--root", str(root)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"- {self.REL}: the profile has a hooks/ folder, so it needs top-level `install: manual`",
+                          result.stderr)
+            self.assertIn(f"- {self.REL}: `skills.install`: an install key is read only at the top level",
+                          result.stderr)
+            self.assertIn(f"- {self.REL}:3: indented `install` line", result.stderr)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_real_email_assistant_profile_passes_the_install_checks(self):
+        repo = SCRIPTS.parent
+        profile = repo / "profiles" / "email-assistant"
+        path = profile / "profile.yaml"
+        rel = "profiles/email-assistant/profile.yaml"
+        data = validate_profiles.load_yaml(path)
+        self.assertTrue((profile / "hooks").is_dir())
+        self.assertEqual(validate_profiles.check_install_key(data, rel), [])
+        self.assertEqual(validate_profiles.check_install_lines(path.read_text(), rel), [])
+        self.assertEqual(validate_profiles.check_hooks_need_manual(profile, data, rel, path.read_text()), [])
 
 
 if __name__ == "__main__":

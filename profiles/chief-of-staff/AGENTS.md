@@ -94,5 +94,5 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Office of the CEO
 - **Reports to:** `ceo` (staff role, not a line manager)
-- **Direct reports:** `curator`, `researcher`, `wonderer`
-- **Works with:** `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`, the human principal
+- **Direct reports:** `curator`, `email-assistant`, `researcher`, `wonderer`
+- **Works with:** `cto`, `cpo`, `cfo`, `coo`, `chro`, `orchestrator`, `account-executive`, `customer-success-manager`, the human principal

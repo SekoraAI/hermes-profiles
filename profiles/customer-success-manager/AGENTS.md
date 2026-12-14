@@ -103,4 +103,4 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Revenue
 - **Reports to:** `cro`
-- **Works with:** `product-manager`, `coo`, `site-reliability-engineer`, `technical-writer`, `data-scientist`, `account-executive`
+- **Works with:** `product-manager`, `coo`, `site-reliability-engineer`, `technical-writer`, `data-scientist`, `account-executive`, `chief-of-staff`

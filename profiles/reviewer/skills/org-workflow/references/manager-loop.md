@@ -75,7 +75,7 @@ When every child is done, Hermes moves your card back to ready and starts you ag
 
 When you are started again:
 
-1. Read every handoff. Open each child's `00-index.md` and go as deep as the request needs.
+1. Read every handoff. Open each child's `00-index.md` and go as deep as the request needs. A child marked "hands back a summary, no pyramid" in your Org Position has no `00-index.md`: read its `summary` and `metadata` instead (`SKILL.md`, "A handoff is a path").
 2. Check each result against what you asked for. For a child that came back with `metadata.status: "returned"` or `"reroute"`, or with work that does not meet the request:
    - another profile in **May assign cards to** fits: create a new card, link and block again (step 4);
    - none fits: treat it as out of scope (below).

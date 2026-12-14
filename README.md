@@ -46,7 +46,7 @@ flowchart TD
     ceo --> cro["CRO<br/><small>revenue</small>"]
     ceo --> cto["CTO<br/><small>technology</small>"]
 
-    chief_of_staff --> G_chief_of_staff["Research & Knowledge<br/><small>3 profiles</small>"]
+    chief_of_staff --> G_chief_of_staff["Research & Knowledge<br/><small>4 profiles</small>"]
     chro --> G_chro["People<br/><small>2 profiles</small>"]
     cmo --> G_cmo["Marketing & Content<br/><small>5 profiles in 1 team</small>"]
     coo --> G_coo["Operations & Assurance<br/><small>2 profiles</small>"]
@@ -72,7 +72,7 @@ flowchart TD
     class G_chief_of_staff,G_chro,G_cmo,G_coo,G_cpo,G_cro,G_cto group
 ```
 
-**47 profiles** across 10 divisions. CFO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
+**48 profiles** across 10 divisions. CFO and CLO are single-person functions with no specialist teams; they mostly consult other executives (see [Executive cross-links](#executive-cross-links)).
 
 <!-- END GENERATED: overview -->
 
@@ -90,6 +90,7 @@ flowchart LR
     orchestrator["orchestrator"]
     subgraph D_chief_of_staff["Research & Knowledge"]
         curator["curator"]
+        email_assistant["email-assistant"]
         researcher["researcher"]
         wonderer["wonderer"]
     end
@@ -168,6 +169,7 @@ flowchart LR
     ceo --- chief_of_staff
     ceo --- orchestrator
     chief_of_staff --> curator
+    chief_of_staff --> email_assistant
     chief_of_staff --> researcher
     chief_of_staff --> wonderer
     ceo --> cfo
@@ -236,22 +238,31 @@ flowchart TD
     chief_of_staff["chief-of-staff"]
     orchestrator["orchestrator"]
     curator["curator<br/><small>knowledge graph, notes</small>"]
+    email_assistant["email-assistant<br/><small>mailbox: read, summarize, draft</small>"]
     researcher["researcher<br/><small>evidence, synthesis</small>"]
     wonderer["wonderer<br/><small>lateral exploration</small>"]
 
     ceo --- chief_of_staff
     ceo --- orchestrator
     chief_of_staff --> curator
+    chief_of_staff --> email_assistant
     chief_of_staff --> researcher
     chief_of_staff --> wonderer
 
+    account_executive["account-executive"]
+    customer_success_manager["customer-success-manager"]
+
+    account_executive -.->|reply text for prospect emails| chief_of_staff
+    customer_success_manager -.->|reply text for client emails| chief_of_staff
     researcher -.->|findings to file| curator
     wonderer -.->|leads worth digging into| researcher
 
     classDef exec fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef staff fill:#ede9fe,stroke:#6d28d9,color:#111
+    classDef ext fill:#fff,stroke:#9ca3af,stroke-dasharray:4 3,color:#555
     class ceo exec
     class chief_of_staff,orchestrator staff
+    class account_executive,customer_success_manager ext
 ```
 
 ### People (CHRO)
@@ -568,9 +579,10 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | Profile | Division | Reports to | Dotted lines (handoffs, consults) |
 |---|---|---|---|
 | ceo | Office of the CEO | Human principal | mandates to every executive |
-| chief-of-staff | Office of the CEO | CEO (staff) | cto, cpo, cfo, coo, chro, orchestrator, the human principal |
+| chief-of-staff | Office of the CEO | CEO (staff) | cto, cpo, cfo, coo, chro, orchestrator, account-executive, customer-success-manager, the human principal |
 | orchestrator | Office of the CEO | CEO (staff) | routes to any profile |
 | curator | Research & Knowledge | chief-of-staff | orchestrator, researcher |
+| email-assistant | Research & Knowledge | chief-of-staff |  |
 | researcher | Research & Knowledge | chief-of-staff | orchestrator, wonderer, writer, curator, account-executive, site-reliability-engineer |
 | wonderer | Research & Knowledge | chief-of-staff | researcher, debugger, writer, product-manager, editor |
 | cfo | Finance | CEO | cto, coo, cpo, cmo, chro, clo, product-manager, account-executive, chief-of-staff, cro, data-scientist |
@@ -591,8 +603,8 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | product-manager | Product | CPO | technical-architect, data-architect, spec-driven-development, account-executive, cfo, coo, customer-success-manager, data-scientist, implementation-planner, platform-engineer, site-reliability-engineer, wonderer |
 | ux-designer | Product | CPO | frontend-engineer, brand-designer |
 | cro | Revenue | CEO | cfo, cpo, coo, clo, cmo |
-| account-executive | Revenue | CRO | customer-success-manager, cmo, product-manager, clo, cfo, researcher |
-| customer-success-manager | Revenue | CRO | product-manager, coo, site-reliability-engineer, technical-writer, data-scientist, account-executive |
+| account-executive | Revenue | CRO | customer-success-manager, cmo, product-manager, clo, cfo, researcher, chief-of-staff |
+| customer-success-manager | Revenue | CRO | product-manager, coo, site-reliability-engineer, technical-writer, data-scientist, account-executive, chief-of-staff |
 | cto | Technology | CEO | cfo, chief-of-staff, chro, clo, coo, cpo |
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
@@ -614,6 +626,11 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | qa-engineer | Technology · Quality & Security | CTO | reviewer, verifier, backend-engineer, frontend-engineer |
 | reviewer | Technology · Quality & Security | CTO | spec-driven-development, verifier, security-engineer, oss-contributor, qa-engineer |
 | security-engineer | Technology · Quality & Security | CTO | technical-architect, clo, automation-manager, platform-engineer, reviewer |
+
+Exceptions to the org rules:
+
+- **Summary handoff.** Every handoff is the absolute path to an artifact pyramid's 00-index.md, except from a profile with `handoff: summary`: it writes no pyramid and completes its cards with a summary and metadata, which the sending profile reads from the board. Profiles: `email-assistant`.
+- **Excluded from routing.** A profile with `exclude_from_routing: true` takes cards only from its manager: it is in no other profile's "May assign cards to" list, including the router's. Profiles: `email-assistant` (manager: `chief-of-staff`).
 
 <!-- END GENERATED: roster -->
 

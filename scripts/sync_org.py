@@ -14,6 +14,11 @@ Each profile's `org:` block is the source of truth:
       assign_only: reports              # optional: may assign cards to its direct reports and
                                         # staff only; dotted-line peers are consulted, never
                                         # assigned (needs at least one report)
+      handoff: summary                  # optional: writes no files, so no pyramid; it completes
+                                        # cards with a summary and metadata (a contributor only)
+      exclude_from_routing: true        # optional: only its manager may assign it cards; it is
+                                        # left out of routes_to_any and dotted-line lists (a
+                                        # contributor with no staff role and no dotted lines)
       works_with:                       # dotted lines; each one shows on both profiles
         - reviewer                      # plain link
         - to: backend-engineer          # link drawn in the declaring profile's chart
@@ -36,6 +41,13 @@ This script writes:
   `<!-- END GENERATED: name -->` markers (overview, full, divisions, roster), and
 - ORG-CHART.yaml, the whole org for AI agents.
 
+Handoffs: every profile hands work back as the absolute path to an artifact pyramid's
+00-index.md, with one documented exception: a profile with `handoff: summary` writes no
+pyramid and completes its cards with a `summary` and flat `metadata` that the sending profile
+reads from the board. Its Org Position is rendered by the same code as every other profile's,
+with only the intro, "Where output goes" and "Mode" lines changed; the chart note, the
+ORG-CHART.yaml `how_to_use` text and the org-workflow skill state the same exception.
+
 Usage (from the repo root; needs PyYAML):
 
     uv run --with pyyaml python scripts/sync_org.py          # write
@@ -53,20 +65,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_profiles import load_yaml  # noqa: E402  (rejects duplicate YAML keys)
 
 PRINCIPAL = "principal"
+# The chart's file names, written once: every generated text that names them uses these.
+CHART_FILE = "README.md"
+CHART_YAML = "ORG-CHART.yaml"
 ORG_KEYS = {"division", "team", "lead", "reports_to", "staff", "tagline", "routes_to_any", "assign_only",
-            "works_with"}
+            "works_with", "handoff", "exclude_from_routing"}
 ASSIGN_ONLY_VALUES = {"reports"}
 ENTRY_KEYS = {"to", "label", "note", "direction", "draw"}
 POSITION_INTRO = (
-    "Your place in the organization defined by the org chart (`README.md`) at the root of the profiles repo. "
+    f"Your place in the organization defined by the org chart (`{CHART_FILE}`) at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; hand work to and consult the profiles under \"Works with\"."
 )
 # `assign_only: reports`: the peers under "Works with" are consulted, never assigned cards.
 POSITION_INTRO_ASSIGN_ONLY = (
-    "Your place in the organization defined by the org chart (`README.md`) at the root of the profiles repo. "
+    f"Your place in the organization defined by the org chart (`{CHART_FILE}`) at the root of the profiles repo. "
     "Take mandates from the profile you report to and escalate to it; consult the profiles under \"Works with\"; "
     "assign cards only to your direct reports."
 )
+SOUL_GENERATED = f"Generated from the org chart (`{CHART_FILE}` and `{CHART_YAML}` in the profiles repo); do not edit."
+# The documented exception to "every handoff is a pyramid path", in the words every output uses.
+HANDOFF_EXCEPTION = ("Every handoff is the absolute path to an artifact pyramid's 00-index.md, except from a profile "
+                     "with `handoff: summary`: it writes no pyramid and completes its cards with a summary and "
+                     "metadata, which the sending profile reads from the board.")
+EXCLUDE_NOTE = ("A profile with `exclude_from_routing: true` takes cards only from its manager: it is in no other "
+                "profile's \"May assign cards to\" list, including the router's.")
+SUMMARY_REPORT_MARK = " (hands back a summary, no pyramid)"
 
 
 # ---------------------------------------------------------------- loading and validation
@@ -95,6 +118,11 @@ class Org:
         self._validate()
         if not self.errors:
             self._derive()
+            for p, o in self.data.items():
+                if o.get("handoff") == "summary" and self.is_manager(p):
+                    self.err(p, "handoff: `summary` is for contributors; this profile has reports")
+                if o.get("exclude_from_routing") is True and self.reports[p]:
+                    self.err(p, "exclude_from_routing: is for contributors; this profile has reports")
 
     def err(self, p: str, msg: str) -> None:
         self.errors.append(f"profiles/{p}/profile.yaml: org.{msg}")
@@ -110,11 +138,18 @@ class Org:
             for k in ("team", "tagline"):
                 if k in o and not (isinstance(o[k], str) and o[k].strip()):
                     self.err(p, f"{k}: must be a non-empty string")
-            for k in ("lead", "staff", "routes_to_any"):
+            for k in ("lead", "staff", "routes_to_any", "exclude_from_routing"):
                 if k in o and not isinstance(o[k], bool):
                     self.err(p, f"{k}: must be true or false")
             if o.get("lead") and "team" not in o:
                 self.err(p, "lead: needs a `team`")
+            if "handoff" in o and o["handoff"] != "summary":
+                self.err(p, "handoff: the only value is `summary`")
+            if o.get("exclude_from_routing") is True:
+                # Only the manager routes work to it, so nothing may make it reachable another way.
+                for k in ("staff", "routes_to_any", "works_with"):
+                    if o.get(k):
+                        self.err(p, f"exclude_from_routing: cannot be combined with `{k}`")
             if "assign_only" in o:
                 if not isinstance(o["assign_only"], str) or o["assign_only"] not in ASSIGN_ONLY_VALUES:
                     self.err(p, "assign_only: must be `reports`")
@@ -145,6 +180,10 @@ class Org:
                     self.err(p, f"works_with[{i}].to: `{e['to']}` is not a profile")
                 if e["to"] == p:
                     self.err(p, f"works_with[{i}].to: a profile cannot work with itself")
+                target = self.data.get(e["to"])
+                if isinstance(target, dict) and target.get("exclude_from_routing") is True:
+                    self.err(p, f"works_with[{i}].to: `{e['to']}` has exclude_from_routing; only its manager "
+                                "routes work to it, so it takes no dotted lines")
                 if e.get("direction", "out") not in ("in", "out"):
                     self.err(p, f"works_with[{i}].direction: must be `in` or `out`")
                 for k in ("label", "note"):
@@ -268,20 +307,25 @@ class Org:
         boss = self.data[p]["reports_to"]
         return [n for n in self.links[p] if n in self.data and n != boss and n not in self.reports[p]]
 
+    def excluded(self, p: str) -> bool:
+        """`exclude_from_routing: true`: only p's manager may assign it cards."""
+        return self.data[p].get("exclude_from_routing") is True
+
     def may_assign(self, p: str) -> list[str]:
         """Profiles p may assign Kanban cards to; empty for individual contributors.
 
         `assign_only: reports` limits the list to p's direct reports and staff; its
-        dotted-line peers stay under "Works with" as profiles to consult.
+        dotted-line peers stay under "Works with" as profiles to consult. A profile with
+        `exclude_from_routing: true` is only ever in its own manager's list.
         """
         if not self.is_manager(p):
             return []
         if self.data[p].get("routes_to_any"):
-            return [x for x in self.order() if x not in (p, self.ceo)]
+            return [x for x in self.order() if x not in (p, self.ceo) and (not self.excluded(x) or x in self.reports[p])]
         out = list(self.reports[p])
         if self.data[p].get("assign_only") == "reports":
             return out
-        out += [n for n in self.peers(p) if n not in out and n != self.ceo]
+        out += [n for n in self.peers(p) if n not in out and n != self.ceo and not self.excluded(n)]
         return out
 
     def managers(self) -> str:
@@ -306,25 +350,38 @@ class Org:
                 bits.insert(0, self.links[p][n])
             return f"`{n}`" + (f" ({'; '.join(bits)})" if bits else "")
 
+        summary = o.get("handoff") == "summary"
+        if summary:
+            # The documented exception (module docstring): no org-workflow skill, no work directory, no pyramid.
+            intro = SOUL_GENERATED + " You do not load the `org-workflow` skill: the card loop is in this file, above."
+        else:
+            intro = (SOUL_GENERATED + " Load the `org-workflow` skill at the start of every prompt or Kanban card "
+                     "and follow the loop named under **Mode**.")
         lines = [
             "## Org Position",
             "",
-            "Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles repo); do not edit. "
-            "Load the `org-workflow` skill at the start of every prompt or Kanban card and follow the loop named "
-            "under **Mode**.",
+            intro,
             "",
             f"- **Division:** {self.division_text(p)}",
             f"- **Reports to:** {self.boss_text(p)}" + (" (staff role, not a line manager)" if o.get("staff") else ""),
             "- **Escalation path:** " + " → ".join(ref(n) for n in self.chain(p)),
-            "- **Where output goes:** the instance work directory, `$(cat \"$HERMES_HOME/org-workdir\")`, as "
-            "`<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your "
-            "first command on every card, including when you resume one, and write every file with an absolute path "
-            "inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it "
-            "when the card completes, and every path you hand on breaks. Complete with "
-            "`metadata={\"status\": \"done\", \"pyramid\": \"<output directory>/00-index.md\"}` as its own argument; "
-            "`kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and "
-            "call it again.",
         ]
+        if summary:
+            lines.append(
+                "- **Where output goes:** nowhere on disk. You write no files and no pyramid: you are the documented "
+                "exception to the org rule that every handoff is a pyramid path (`handoff: summary`). Complete a card "
+                "with its result in `summary` and `metadata={\"status\": \"done\"}` (or `\"returned\"` with "
+                "`\"needs\"`); the profile that sent the card reads it from there.")
+        else:
+            lines.append(
+                "- **Where output goes:** the instance work directory, `$(cat \"$HERMES_HOME/org-workdir\")`, as "
+                "`<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your "
+                "first command on every card, including when you resume one, and write every file with an absolute path "
+                "inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it "
+                "when the card completes, and every path you hand on breaks. Complete with "
+                "`metadata={\"status\": \"done\", \"pyramid\": \"<output directory>/00-index.md\"}` as its own argument; "
+                "`kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and "
+                "call it again.")
         if p == self.ceo:
             lines.append("- **Mode:** manager, and the top of the org. Follow `org-workflow` manager-loop; unassigned "
                          "work comes to you. Escalate to the human principal with `org-workflow` human-escalation "
@@ -333,20 +390,33 @@ class Org:
             lines.append(f"- **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can "
                          f"do, assign the rest as cards to the profiles below, wait for their results, combine them "
                          f"and report back. Work none of them can do goes back to `{o['reports_to']}`.")
+        elif summary:
+            lines.append(f"- **Mode:** individual contributor. Do the card, report back to whoever sent it, and return "
+                         f"work that is not yours to `{o['reports_to']}`.")
         else:
             lines.append(f"- **Mode:** individual contributor. Follow `org-workflow` contributor-loop: do your own "
                          f"work and report back to whoever sent it. You do not assign cards; return work that is not "
                          f"yours, and work you cannot place goes to `{o['reports_to']}`.")
+
+        def report_line(c: str) -> str:
+            mark = SUMMARY_REPORT_MARK if self.data[c].get("handoff") == "summary" else ""
+            return f"  - `{c}`{mark}: {self.short_description(c)}"
+
         line_reports = [c for c in self.reports[p] if not self.data[c].get("staff")]
         staff = [c for c in self.reports[p] if self.data[c].get("staff")]
         if line_reports:
             lines.append("- **Direct reports:**")
-            lines += [f"  - `{c}`: {self.short_description(c)}" for c in line_reports]
+            lines += [report_line(c) for c in line_reports]
         if staff:
             lines.append("- **Staff:**")
-            lines += [f"  - `{c}`: {self.short_description(c)}" for c in staff]
+            lines += [report_line(c) for c in staff]
         if o.get("routes_to_any"):
-            lines.append("- **May assign cards to:** any profile except `" + self.ceo + "`: "
+            skipped = [x for x in self.order() if self.excluded(x) and x not in self.reports[p] and x != p]
+            except_text = f"`{self.ceo}`"
+            if skipped:
+                except_text += (" and the profiles only their manager routes work to ("
+                                + ", ".join(f"`{n}`" for n in skipped) + ")")
+            lines.append(f"- **May assign cards to:** any profile except {except_text}: "
                          + ", ".join(f"`{n}`" for n in self.may_assign(p)))
         elif self.is_manager(p):
             peers = [n for n in self.may_assign(p) if n not in self.reports[p]]
@@ -589,7 +659,7 @@ class Org:
                              "staff": [self.nid(s) for s in self.staff]})
         out.append("```")
         return ("Every profile and its reporting line; ★ marks a team lead. Dotted lines are left out here: "
-                "see the division charts below, the [Roster](#roster), or `ORG-CHART.yaml`.\n\n" + "\n".join(out) + "\n")
+                f"see the division charts below, the [Roster](#roster), or `{CHART_YAML}`.\n\n" + "\n".join(out) + "\n")
 
     def agents_yaml(self, chart_text: str) -> str:
         """The whole org as YAML, written for AI agents that route, hand off and escalate work."""
@@ -635,6 +705,10 @@ class Org:
                 rec["may_assign_to"] = assign
             if o.get("assign_only"):
                 rec["assign_only"] = o["assign_only"]
+            if o.get("handoff"):
+                rec["handoff"] = o["handoff"]
+            if self.excluded(p):
+                rec["exclude_from_routing"] = True
             if PRINCIPAL in self.links[p] or any(e["to"] == PRINCIPAL for e in self.entries[p]):
                 rec["serves_principal_directly"] = True
             profiles[p] = rec
@@ -672,7 +746,7 @@ class Org:
             "schema_version": 1,
             "about": "The organization of the Hermes profiles in this repo, for AI agents. Generated by "
                      "scripts/sync_org.py from the org: block in each profiles/<name>/profile.yaml; do not edit by hand. "
-                     "Humans: read README.md.",
+                     f"Humans: read {CHART_FILE}.",
             "how_to_use": [
                 "Profiles are role identities; each runs on its own. The hierarchy is logical: it tells you who to "
                 "hand work to, who to consult and where to escalate, not who can run.",
@@ -689,8 +763,12 @@ class Org:
                 "assign_only: reports (its peers are then consulted, never assigned). A profile without it does "
                 "its own work and returns work "
                 "that is not its own to whoever sent it. The org-workflow skill describes the loop.",
+                "A profile with exclude_from_routing: true takes cards only from its manager: it is in no other "
+                "profile's may_assign_to, including a routes_to_any profile's.",
                 "Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff "
-                "passes that path, not a summary.",
+                "passes that path, not a summary. The one exception is a profile with handoff: summary: it writes "
+                "no pyramid and completes its cards with a summary and metadata; read those from the board, not a "
+                "path.",
             ],
             "principal": {"id": PRINCIPAL, "description": "The human who runs Hermes; the CEO profile reports to them."},
             "counts": {"profiles": len(self.profiles), "divisions": len({o["division"] for o in d.values()}),
@@ -699,9 +777,9 @@ class Org:
             "divisions": divisions,
             "profiles": profiles,
         }
-        header = ("# ORG-CHART.yaml: the Hermes profile organization, for AI agents.\n"
+        header = (f"# {CHART_YAML}: the Hermes profile organization, for AI agents.\n"
                   "# GENERATED by scripts/sync_org.py from profiles/*/profile.yaml (org: blocks) and the\n"
-                  "# 'Where to start' table in README.md. Do not edit by hand.\n")
+                  f"# 'Where to start' table in {CHART_FILE}. Do not edit by hand.\n")
         return header + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=100)
 
     def roster(self) -> str:
@@ -721,7 +799,19 @@ class Org:
                 "a link declared on one profile shows on both. To change the org, edit those blocks and run "
                 "`uv run --with pyyaml python scripts/sync_org.py`, which also rewrites the **Org Position** "
                 "section at the end of every profile's `AGENTS.md`. Don't edit generated regions by hand.")
-        return note + "\n\n" + "\n".join(rows) + "\n"
+        text = note + "\n\n" + "\n".join(rows) + "\n"
+        summary = [p for p in self.order() if d[p].get("handoff") == "summary"]
+        excluded = [p for p in self.order() if self.excluded(p)]
+        exceptions = []
+        if summary:
+            exceptions.append(f"- **Summary handoff.** {HANDOFF_EXCEPTION} Profiles: "
+                              + ", ".join(f"`{p}`" for p in summary) + ".")
+        if excluded:
+            exceptions.append(f"- **Excluded from routing.** {EXCLUDE_NOTE} Profiles: "
+                              + ", ".join(f"`{p}` (manager: `{d[p]['reports_to']}`)" for p in excluded) + ".")
+        if exceptions:
+            text += "\nExceptions to the org rules:\n\n" + "\n".join(exceptions) + "\n"
+        return text
 
 
 # ---------------------------------------------------------------- writing
@@ -744,8 +834,17 @@ def set_soul_region(text: str, body: str) -> str:
     return text.rstrip("\n") + f"\n\n{begin}\n\n{body}\n{end}\n"
 
 
+class MissingFiles(Exception):
+    """Generated regions live in files that do not exist yet (a profile with only drafts)."""
+
+
 def outputs(org: Org) -> dict[Path, str]:
     root = org.root
+    missing = [f"profiles/{p}/{name}" for p in org.profiles for name in ("AGENTS.md", "SOUL.md")
+               if not (root / "profiles" / p / name).is_file()]
+    missing += [CHART_FILE] if not (root / CHART_FILE).is_file() else []
+    if missing:
+        raise MissingFiles(missing)
     files: dict[Path, str] = {}
     for p in org.profiles:
         path = root / "profiles" / p / "AGENTS.md"
@@ -754,16 +853,21 @@ def outputs(org: Org) -> dict[Path, str]:
         files[path] = text + "\n\n" + org.position(p)
         soul = root / "profiles" / p / "SOUL.md"
         files[soul] = set_soul_region(soul.read_text(), org.soul_position(p))
-    chart = root / "README.md"
+    chart = root / CHART_FILE
     text = chart.read_text()
     text = replace_region(text, "overview", org.overview())
     text = replace_region(text, "full", org.full_chart())
     text = replace_region(text, "divisions", org.divisions())
     text = replace_region(text, "roster", org.roster())
     files[chart] = text
-    files[root / "ORG-CHART.yaml"] = org.agents_yaml(text)
+    files[root / CHART_YAML] = org.agents_yaml(text)
     files[root / "scripts" / "org-managers.txt"] = org.managers()
     return files
+
+
+def missing_messages(exc: MissingFiles) -> list[str]:
+    return [f"{rel}: missing, so its generated region cannot be written or checked "
+            "(a profile with only *.draft.md files: install the drafts first)" for rel in exc.args[0]]
 
 
 def check(root: Path) -> list[str]:
@@ -771,8 +875,12 @@ def check(root: Path) -> list[str]:
     org = Org(root)
     if org.errors:
         return org.errors
+    try:
+        files = outputs(org)
+    except MissingFiles as exc:
+        return missing_messages(exc)
     return [f"{path.relative_to(root)}: out of date; run `uv run --with pyyaml python scripts/sync_org.py`"
-            for path, text in outputs(org).items() if not path.exists() or path.read_text() != text]
+            for path, text in files.items() if not path.exists() or path.read_text() != text]
 
 
 def main() -> int:
@@ -792,7 +900,13 @@ def main() -> int:
             print(f"- {e}", file=sys.stderr)
         return 1
     changed = 0
-    for path, text in outputs(org).items():
+    try:
+        files = outputs(org)
+    except MissingFiles as exc:
+        for e in missing_messages(exc):
+            print(f"- {e}", file=sys.stderr)
+        return 1
+    for path, text in files.items():
         if not path.exists() or path.read_text() != text:
             path.write_text(text)
             changed += 1

@@ -19,13 +19,16 @@ how_to_use:
   staff and its dotted-line peers, or only its direct reports and staff when it has assign_only: reports
   (its peers are then consulted, never assigned). A profile without it does its own work and returns work
   that is not its own to whoever sent it. The org-workflow skill describes the loop.'
-- Every profile replies with the absolute path to an artifact pyramid's 00-index.md, so a handoff passes
-  that path, not a summary.
+- 'A profile with exclude_from_routing: true takes cards only from its manager: it is in no other profile''s
+  may_assign_to, including a routes_to_any profile''s.'
+- 'Every profile replies with the absolute path to an artifact pyramid''s 00-index.md, so a handoff passes
+  that path, not a summary. The one exception is a profile with handoff: summary: it writes no pyramid
+  and completes its cards with a summary and metadata; read those from the board, not a path.'
 principal:
   id: principal
   description: The human who runs Hermes; the CEO profile reports to them.
 counts:
-  profiles: 47
+  profiles: 48
   divisions: 10
   executives: 8
 entry_points:
@@ -80,6 +83,7 @@ divisions:
   head: chief-of-staff
   members:
   - curator
+  - email-assistant
   - researcher
   - wonderer
 - name: Finance
@@ -209,6 +213,7 @@ profiles:
     - principal
     direct_reports:
     - curator
+    - email-assistant
     - researcher
     - wonderer
     works_with:
@@ -218,8 +223,15 @@ profiles:
     - profile: coo
     - profile: chro
     - profile: orchestrator
+    - profile: account-executive
+      handoffs:
+      - receives: reply text for prospect emails
+    - profile: customer-success-manager
+      handoffs:
+      - receives: reply text for client emails
     may_assign_to:
     - curator
+    - email-assistant
     - researcher
     - wonderer
     - cto
@@ -228,6 +240,8 @@ profiles:
     - coo
     - chro
     - orchestrator
+    - account-executive
+    - customer-success-manager
     serves_principal_directly: true
   orchestrator:
     description: Orchestrator — decomposes complex questions into specialist workflows, routes work to
@@ -309,6 +323,19 @@ profiles:
     - profile: researcher
       handoffs:
       - receives: findings to file
+  email-assistant:
+    description: Email assistant for the principal's mailbox — finds and reads messages, summarizes threads
+      and saves Gmail drafts for the principal to review and send. Never sends, replies, forwards or deletes.
+      The only profile allowed to touch the mailbox.
+    role: specialist
+    division: Research & Knowledge
+    reports_to: chief-of-staff
+    escalation_path:
+    - chief-of-staff
+    - ceo
+    - principal
+    handoff: summary
+    exclude_from_routing: true
   researcher:
     description: Deep-dive research specialist — scans sources, gathers evidence, triangulates findings,
       and produces structured briefs and synthesis reports.
@@ -858,6 +885,9 @@ profiles:
     - profile: clo
     - profile: cfo
     - profile: researcher
+    - profile: chief-of-staff
+      handoffs:
+      - sends: reply text for prospect emails
   customer-success-manager:
     description: Owns the customer relationship after the sale for SaaS and services accounts — onboarding
       and success plans, adoption and value reviews, health scoring and save plans, renewal runway, escalation
@@ -886,6 +916,9 @@ profiles:
       handoffs:
       - receives: closed deal handoff
       - sends: expansion opportunity
+    - profile: chief-of-staff
+      handoffs:
+      - sends: reply text for client emails
   cto:
     description: CTO — owns technology strategy and architecture governance. Translates product vision
       into architectural constraints, evaluates build-vs-buy at the company level, sets engineering standards,
