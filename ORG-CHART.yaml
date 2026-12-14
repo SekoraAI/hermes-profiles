@@ -291,7 +291,6 @@ profiles:
     - implementation-planner
     - automation-manager
     - n8n-engineer
-    - n8n-operator
     - data-architect
     - data-engineer
     - data-scientist
@@ -1081,10 +1080,6 @@ profiles:
     - cto
     - ceo
     - principal
-    works_with:
-    - profile: n8n-operator
-      handoffs:
-      - receives: live checks of git-built workflows
   n8n-operator:
     description: 'n8n workflow operator, live and draft-only: works on the n8n instance through the public
       REST API (/api/v1) only, with no instance MCP server and no n8n CLI, creating and changing workflows
@@ -1099,10 +1094,7 @@ profiles:
     - cto
     - ceo
     - principal
-    works_with:
-    - profile: n8n-engineer
-      handoffs:
-      - sends: live checks of git-built workflows
+    exclude_from_routing: true
   data-architect:
     description: Data architect — data modeling, pipeline architecture, storage strategy, schema design,
       governance, and platform evaluation. Produces artifact-pyramid output with tradeoff analysis.

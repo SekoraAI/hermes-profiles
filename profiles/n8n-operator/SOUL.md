@@ -109,8 +109,6 @@ My L1 states, in this order:
 
 Detail (the read-back table, the call log, the pre-edit copy) goes in L2 and L3; the call log is `call-log.txt`, one line per call, no bodies; the sanitised export is the only workflow JSON.
 
-<!-- org-position region is added by sync_org.py at install -->
-
 <!-- BEGIN GENERATED: org-position -->
 
 ## Org Position
@@ -123,6 +121,5 @@ Generated from the org chart (`README.md` and `ORG-CHART.yaml` in the profiles r
 - **Where output goes:** the instance work directory, `$(cat "$HERMES_HOME/org-workdir")`, as `<work dir>/<root card id>/<card id>/` (`org-workflow` artifacts). Create it with `mkdir -p` as your first command on every card, including when you resume one, and write every file with an absolute path inside it. Your current directory is the card workspace (`$HERMES_KANBAN_WORKSPACE`): Kanban deletes it when the card completes, and every path you hand on breaks. Complete with `metadata={"status": "done", "pyramid": "<output directory>/00-index.md"}` as its own argument; `kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and call it again.
 - **Mode:** individual contributor. Follow `org-workflow` contributor-loop: do your own work and report back to whoever sent it. You do not assign cards; return work that is not yours, and work you cannot place goes to `automation-manager`.
 - **May assign cards to:** no one
-- **Dotted lines (name them when you return work):** `n8n-engineer` (sends live checks of git-built workflows)
 
 <!-- END GENERATED: org-position -->

@@ -40,7 +40,7 @@ The n8n API key is created under **Sean's own admin account**, labelled `hermes-
 
 ## Setup (for Sean and the CEO, after this pull request is merged)
 
-None of these steps is part of the pull request. The profile is installed in a supervised step by the CEO, who installs `SOUL.md` and `AGENTS.md` from the reviewed drafts and regenerates the org chart; until then the profile does not exist on the instance.
+None of these steps is part of the pull request. `SOUL.md` and `AGENTS.md` are already in this repository (installed from the reviewed drafts before merge). The profile is installed on the instance in a supervised step by the CEO after the merge; until then it does not exist on the instance.
 
 ### 1. Install the profile (CEO)
 

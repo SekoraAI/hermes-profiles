@@ -458,7 +458,6 @@ flowchart TD
     data_architect -.->|data constraints| technical_architect
     data_scientist -.->|models to productionize| ml_engineer
     implementation_planner -.->|milestone plan| spec_driven_development
-    n8n_operator -.->|live checks of git-built workflows| n8n_engineer
     platform_engineer -.-> site_reliability_engineer
     qa_engineer -.->|test strategy| backend_engineer
     qa_engineer -.->|test strategy| frontend_engineer
@@ -609,8 +608,8 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 | technical-architect | Technology · Architecture & Planning (lead) | CTO | platform-engineer, cpo, data-architect, product-manager, security-engineer, site-reliability-engineer |
 | implementation-planner | Technology · Architecture & Planning | technical-architect | spec-driven-development, product-manager, data-architect, platform-engineer, site-reliability-engineer |
 | automation-manager | Technology · Automation (lead) | CTO | security-engineer (secrets, exposure), clo (licensing, client work) |
-| n8n-engineer | Technology · Automation | automation-manager | n8n-operator |
-| n8n-operator | Technology · Automation | automation-manager | n8n-engineer |
+| n8n-engineer | Technology · Automation | automation-manager |  |
+| n8n-operator | Technology · Automation | automation-manager |  |
 | data-architect | Technology · Data & ML (lead) | CTO | technical-architect, implementation-planner, platform-engineer, product-manager, site-reliability-engineer |
 | data-engineer | Technology · Data & ML | data-architect | platform-engineer, backend-engineer |
 | data-scientist | Technology · Data & ML | data-architect | cpo, cfo, product-manager, ml-engineer, customer-success-manager |
@@ -630,7 +629,7 @@ Generated from the `org:` block in each `profiles/<name>/profile.yaml`. Dotted l
 Exceptions to the org rules:
 
 - **Summary handoff.** Every handoff is the absolute path to an artifact pyramid's 00-index.md, except from a profile with `handoff: summary`: it writes no pyramid and completes its cards with a summary and metadata, which the sending profile reads from the board. Profiles: `email-assistant`.
-- **Excluded from routing.** A profile with `exclude_from_routing: true` takes cards only from its manager: it is in no other profile's "May assign cards to" list, including the router's. Profiles: `email-assistant` (manager: `chief-of-staff`).
+- **Excluded from routing.** A profile with `exclude_from_routing: true` takes cards only from its manager: it is in no other profile's "May assign cards to" list, including the router's. Profiles: `email-assistant` (manager: `chief-of-staff`), `n8n-operator` (manager: `automation-manager`).
 
 <!-- END GENERATED: roster -->
 

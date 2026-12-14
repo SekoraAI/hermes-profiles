@@ -53,4 +53,3 @@ Your place in the organization defined by the org chart (`README.md`) at the roo
 
 - **Division:** Technology · Automation
 - **Reports to:** `automation-manager`
-- **Works with:** `n8n-operator`

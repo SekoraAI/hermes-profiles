@@ -430,7 +430,10 @@ class RealTreeTest(unittest.TestCase):
         routers = [p for p in org.profiles if org.data[p].get("routes_to_any")]
         self.assertTrue(routers)
         for r in routers:
-            self.assertIn("the profiles only their manager routes work to (`email-assistant`)", org.soul_position(r))
+            excluded = sorted(p for p in org.profiles if org.data[p].get("exclude_from_routing") is True)
+            self.assertIn("email-assistant", excluded)
+            listed = ", ".join("`%s`" % p for p in excluded)
+            self.assertIn("the profiles only their manager routes work to (%s)" % listed, org.soul_position(r))
         chart = (REPO / sync_org.CHART_FILE).read_text()
         rec = yaml.safe_load(org.agents_yaml(chart))["profiles"]["email-assistant"]
         self.assertEqual((rec["handoff"], rec["exclude_from_routing"]), ("summary", True))

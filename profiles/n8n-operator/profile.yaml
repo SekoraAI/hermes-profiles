@@ -10,6 +10,4 @@ org:
   team: "Automation"
   reports_to: automation-manager
   tagline: "n8n workflows, live REST API, draft-only"
-  works_with:
-    - to: n8n-engineer
-      label: "live checks of git-built workflows"
+  exclude_from_routing: true
