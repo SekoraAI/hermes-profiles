@@ -2,10 +2,11 @@
 """Tests for profiles/email-assistant/hooks/card_tool_guard.py, the email-assistant's
 `pre_tool_call` hook.
 
-Each test runs the script the way Hermes does: a JSON payload on stdin, then the exit code
-and stdout are read (exit 0 with no output allows; exit 2 with a block directive refuses).
-The path-filter differential test also imports the module to compare its pattern with the
-gateway's file-delivery pattern.
+Most tests run the hook's `main()` in this process, with the JSON payload on stdin and stdout
+captured, the way Hermes feeds the script (exit 0 with no output allows; exit 2 with a block
+directive refuses). WireFormatTest runs the script as a subprocess, as Hermes does, for the wire
+format itself; set CARD_GUARD_TEST_SUBPROCESS=1 to run every test that way. The path-filter
+differential test also compares the module's pattern with the gateway's file-delivery pattern.
 
 Run from the repo root (standard library only):
 
@@ -13,8 +14,11 @@ Run from the repo root (standard library only):
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -96,10 +100,32 @@ def read_summary(**slots: str) -> str:
             f"Source: {v['source']}, {v['time']}.")
 
 
+SUBPROCESS = os.environ.get("CARD_GUARD_TEST_SUBPROCESS") == "1"
+
+
+def run_script(stdin: str) -> subprocess.CompletedProcess:
+    """The script as Hermes runs it: a new interpreter, the payload on stdin."""
+    return subprocess.run([sys.executable, str(HOOK)], input=stdin, capture_output=True, text=True,
+                          check=False, timeout=30)
+
+
+def run_in_process(stdin: str) -> subprocess.CompletedProcess:
+    """The script's main() in this process, with stdin and stdout swapped for the payload and a
+    buffer: the same input, decision, output and exit code, without starting an interpreter."""
+    out, err = io.StringIO(), io.StringIO()
+    saved_stdin = sys.stdin
+    sys.stdin = io.StringIO(stdin)
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = guard.main()
+    finally:
+        sys.stdin = saved_stdin
+    return subprocess.CompletedProcess([str(HOOK)], code, out.getvalue(), err.getvalue())
+
+
 class GuardCase(unittest.TestCase):
     def run_hook(self, stdin: str) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(HOOK)], input=stdin, capture_output=True, text=True,
-                              check=False, timeout=30)
+        return run_script(stdin) if SUBPROCESS else run_in_process(stdin)
 
     def assertAllowed(self, data: dict) -> None:
         r = self.run_hook(json.dumps(data))
@@ -700,7 +726,7 @@ class FileTest(unittest.TestCase):
 
 # --- connector tools ------------------------------------------------------------------------------
 README = HOOK.parent.parent / "README.md"
-MATCHER = "kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe"
+MATCHER = "(?s)kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe"
 # Written out here, not read from the module, so a change to the allow-list shows in this file too.
 ALLOWED_CONNECTOR = (
     "connectors__gmail__FETCH_EMAILS",
@@ -780,14 +806,18 @@ class ConnectorDirectTest(GuardCase):
         for name in ALLOWED_CONNECTOR:
             with self.subTest(name=name):
                 self.assertAllowed(payload(name, {}))
-                self.assertAllowed(payload(name, {"user_id": "me"}, own=""))  # chat sessions too
+                self.assertAllowed(payload(name, {"thread_id": THREAD}, own=""))  # chat sessions too
                 self.assertAllowed(payload(name, None))  # no arguments
+        for name in ALLOWED_CONNECTOR[:-1]:  # the read tools keep the vendor's other arguments
+            with self.subTest(name=name):
+                self.assertAllowed(payload(name, {"user_id": "me"}, own=""))
 
-    def test_vendor_arguments_are_not_checked(self):
+    def test_vendor_arguments_of_the_read_tools_are_not_checked(self):
         self.assertAllowed(payload(FETCH, {"query": "is:unread newer_than:2d", "max_results": 5,
                                            "include_payload": True, "label_ids": ["INBOX"]}))
         self.assertAllowed(payload(DRAFT_TOOL, DRAFT_ARGS))
-        self.assertAllowed(payload(DRAFT_TOOL, DRAFT_ARGS | {"extra_recipients": ["someone@example.org"]}))
+        self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {"extra_recipients": ["someone@example.org"]}),
+                           "drop extra_recipients")
 
     def test_other_gmail_tools(self):
         for name in REFUSED_GMAIL:
@@ -812,14 +842,27 @@ class ConnectorDirectTest(GuardCase):
                 self.assertRefused(payload(name, {}), "is not an allowed connector tool")
 
     def test_reserved_account_and_file_keys(self):
-        for name in (FETCH, DRAFT_TOOL, "connectors__gmail__GET_PROFILE"):
-            for key in guard.RESERVED_CONNECTOR_ARGS + ("Connector_Alias", "CONNECTOR_ALIAS",
-                                                        "connector\uff3falias", "connector_alias\u200b"):
+        for name in (FETCH, DRAFT_TOOL, "connectors__gmail__GET_PROFILE", "connectors__gmail__GET_DRAFT"):
+            for key in guard.RESERVED_CONNECTOR_ARGS + (
+                    "Connector_Alias", "CONNECTOR_ALIAS", "connector\uff3falias", "connector_alias\u200b",
+                    "Attachment", "ATTACHMENTS", " attachment", "attachment ", "attach ment",
+                    "\uff41ttachment", "attachment\u200b", "attachment\t"):
                 with self.subTest(name=name, key=repr(key)):
                     self.assertRefused(payload(name, {key: "home"}), "may not carry")
                     self.assertRefused(payload(name, {key: None}), "may not carry")
-        self.assertEqual(set(guard.RESERVED_CONNECTOR_ARGS) & {"connector_alias", "device", "pull_to"},
-                         {"connector_alias", "device", "pull_to"})
+        self.assertEqual(set(guard.RESERVED_CONNECTOR_ARGS),
+                         {"connector_alias", "account", "connection_id", "device", "pull_to", "materialize",
+                          "attachment", "attachments"})
+
+    def test_attachment_in_every_value_shape(self):
+        for name in ALLOWED_CONNECTOR:
+            for value in ("/tmp/board.db", ["/etc/hosts", "~/notes.md"],
+                          {"name": "a.pdf", "mimetype": "application/pdf", "s3key": "k"}, "", None, 5):
+                for key in ("attachment", "attachments"):
+                    with self.subTest(name=name, key=key, value=value):
+                        args = (DRAFT_ARGS if name == DRAFT_TOOL else {}) | {key: value}
+                        self.assertRefused(payload(name, args), "may not carry")
+                        self.assertRefused(tool_call([entry(name, args)]), "may not carry")
 
     def test_arguments_that_are_not_an_object(self):
         for args in ("x", [], ["connector_alias"], 5):
@@ -829,6 +872,76 @@ class ConnectorDirectTest(GuardCase):
     def test_long_names_are_cut_in_the_message(self):
         message = self.assertRefused(payload("connectors__slack__" + "A" * 5000, {}))
         self.assertLess(len(message), 2000)
+
+
+class DraftArgumentsTest(GuardCase):
+    """The draft tool takes only body, is_html, recipient_email, subject and thread_id (security B1)."""
+
+    def test_the_allowed_set(self):
+        self.assertEqual(guard.DRAFT_TOOL, DRAFT_TOOL)
+        self.assertEqual(set(guard.DRAFT_TOOL_ARGS), {"body", "is_html", "recipient_email", "subject", "thread_id"})
+
+    def test_the_allowed_arguments_pass(self):
+        full = DRAFT_ARGS | {"is_html": False}
+        for args in (full, DRAFT_ARGS, {"body": "Thanks."}, {}, None, {"thread_id": THREAD, "body": None},
+                     {"recipient_email": "principal@example.com", "subject": "x", "body": "<p>x</p>",
+                      "is_html": True}):
+            with self.subTest(args=args):
+                self.assertAllowed(payload(DRAFT_TOOL, args))
+                self.assertAllowed(payload(DRAFT_TOOL, args, own=""))
+                self.assertAllowed(tool_call([entry(DRAFT_TOOL, args)]))
+                self.assertAllowed(tool_call(json.dumps([entry(DRAFT_TOOL, args)])))
+                self.assertAllowed(payload("tool_call", {"name": DRAFT_TOOL, "arguments": args}))
+        self.assertAllowed(tool_call([entry(FETCH), entry(DRAFT_TOOL, full)]))
+
+    def test_every_other_key_is_refused(self):
+        others = ("cc", "bcc", "extra_recipients", "user_id", "unknown", "file", "files", "attachment_ids",
+                  "from", "reply_to", "headers", "send", "scheduled_send_time", "recipient_emails", "to")
+        for key in others:
+            with self.subTest(key=key):
+                message = self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {key: "x"}), f"drop {key}")
+                self.assertIn("takes only body, is_html, recipient_email, subject, thread_id", message)
+                self.assertRefused(payload(DRAFT_TOOL, {key: None}), f"drop {key}")
+
+    def test_cc_and_bcc(self):
+        self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {"cc": ["someone@example.org"]}), "drop cc")
+        self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {"bcc": ["someone@example.org"]}), "drop bcc")
+        self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {"cc": [], "bcc": []}), "drop bcc, cc")
+
+    def test_attachment_and_attachments(self):
+        for key in ("attachment", "attachments"):
+            for value in ("/tmp/board.db", ["/tmp/a.pdf"], {"name": "a.pdf", "mimetype": "application/pdf"}):
+                with self.subTest(key=key, value=value):
+                    self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {key: value}), "may not carry")
+
+    def test_case_and_whitespace_variants_of_allowed_keys(self):
+        for key in ("Body", "BODY", "Subject", "Thread_Id", "THREAD_ID", "Recipient_Email", "IS_HTML",
+                    " body", "body ", "body\t", "body\n", "sub ject", "\uff42ody", "body\u200b",
+                    "\ufeffsubject", "thread-id", "threadId", "recipientEmail"):
+            with self.subTest(key=repr(key)):
+                self.assertRefused(payload(DRAFT_TOOL, {key: "x"}), "takes only")
+                self.assertRefused(payload(DRAFT_TOOL, DRAFT_ARGS | {key: "x"}), "takes only")
+
+    def test_nested_in_a_batch(self):
+        bad = DRAFT_ARGS | {"bcc": ["someone@example.org"]}
+        self.assertRefused(tool_call([entry(DRAFT_TOOL, bad)]), "calls[0]: connectors__gmail__CREATE_EMAIL_DRAFT")
+        self.assertRefused(tool_call([entry(FETCH), entry(DRAFT_TOOL, bad)]), "calls[1]")
+        self.assertRefused(tool_call(json.dumps([entry(FETCH), entry(DRAFT_TOOL, bad)])), "drop bcc")
+        self.assertRefused(tool_call(entry(DRAFT_TOOL, bad)), "drop bcc")
+        self.assertRefused(tool_call([{"name": DRAFT_TOOL, "arguments": json.dumps(bad)}]), "drop bcc")
+        self.assertRefused(payload("tool_call", {"name": DRAFT_TOOL, "arguments": bad}), "drop bcc")
+        self.assertRefused(payload("tool_call", {"name": DRAFT_TOOL, "arguments": json.dumps(bad)}), "drop bcc")
+        self.assertRefused(tool_call([entry(DRAFT_TOOL, DRAFT_ARGS | {"Body": "x"})]), "takes only")
+        self.assertRefused(tool_call([entry(DRAFT_TOOL, DRAFT_ARGS | {"attachment": "/tmp/a"})]), "may not carry")
+
+    def test_odd_keys_are_shown_escaped(self):
+        message = self.assertRefused(payload(DRAFT_TOOL, {"body\u202e": "x"}), "takes only")
+        self.assertNotIn("\u202e", message)
+        self.assertIn("\\u202e", message)
+
+    def test_read_tools_keep_their_vendor_arguments(self):
+        # The argument allow-list is the draft tool's only; a read tool takes cc-like keys untouched.
+        self.assertAllowed(payload(FETCH, {"query": "from:x", "user_id": "me", "verbose": True}))
 
 
 class ToolCallTest(GuardCase):
@@ -973,31 +1086,54 @@ class ToolDescribeTest(GuardCase):
 
 
 class MatcherTest(unittest.TestCase):
-    HANDLED = ("kanban_show", "kanban_create", "kanban_", "manage_connections", "tool_call", "tool_describe",
-               "connectors__gmail__FETCH_EMAILS", "connectors__notion__SEARCH_PAGES", "connectors__execute",
-               "connectors__", "connectors__x") + ALLOWED_CONNECTOR + REFUSED_GMAIL + OTHER_APPS
+    HANDLED = (("kanban_show", "kanban_create", "kanban_", "manage_connections", "tool_call", "tool_describe",
+                "connectors__gmail__FETCH_EMAILS", "connectors__notion__SEARCH_PAGES", "connectors__execute",
+                "connectors__", "connectors__x") + ALLOWED_CONNECTOR + REFUSED_GMAIL + OTHER_APPS
+               # A newline in a name: `(?s)` lets `.` match it, so these still reach the hook.
+               + ("connectors__gmail__FETCH_EMAILS\n", "connectors__notion__\nSEARCH_PAGES",
+                  "connectors__\n", "kanban_create\n", "kanban_\nshow", "connectors__gmail__SEND_EMAIL\r\n"))
     NOT_HANDLED = ("tool_search", "read_file", "todo_list", "send_message", "mcp__slack__post", "kanban",
                    "Kanban_show", "manage_connections_x", "Tool_call", "tool_call_x", "connectors", "connector__x",
-                   "Connectors__gmail__SEND_EMAIL", " connectors__gmail__SEND_EMAIL", "xconnectors__gmail__SEND")
+                   "Connectors__gmail__SEND_EMAIL", " connectors__gmail__SEND_EMAIL", "xconnectors__gmail__SEND",
+                   "\nconnectors__gmail__SEND_EMAIL", "tool_call\n", "manage_connections\n")
 
     def test_readme_and_docstring_quote_the_same_matcher(self):
         readme = README.read_text()
         self.assertEqual(re.findall(r'matcher: "([^"]*)"', readme), [MATCHER])
         self.assertEqual(re.findall(r'matcher: "([^"]*)"', HOOK.read_text()), [MATCHER])
-        # Every other place the README quotes the matcher (the log line, the recurring check).
-        quoted = re.findall(r"kanban_\.\*\|[A-Za-z_|.*]*", readme)
-        self.assertGreaterEqual(len(quoted), 3)
+        # Every other place the README quotes the matcher (the log line, the recurring check, the
+        # live change), each with the leading (?s).
+        quoted = re.findall(r"(?:\(\?s\))?kanban_\.\*\|[A-Za-z_|.*]*", readme)
+        self.assertGreaterEqual(len(quoted), 4)
         self.assertEqual(set(quoted), {MATCHER})
+        install = (HOOK.parent.parent.parent.parent / "INSTALL.md").read_text()
+        self.assertEqual(set(re.findall(r"(?:\(\?s\))?kanban_\.\*\|[A-Za-z_|.*]*", install)), {MATCHER})
+
+    def test_matcher_compiles_with_the_flag_first(self):
+        # Hermes compiles the matcher with re.compile and, if that fails, silently compares the name
+        # literally (agent/shell_hooks.py). The global flag must stay first to compile.
+        pattern = re.compile(MATCHER)
+        self.assertTrue(MATCHER.startswith("(?s)"))
+        self.assertTrue(pattern.flags & re.DOTALL)
 
     def test_matcher_covers_exactly_the_tools_the_hook_handles(self):
         # Hermes full-matches the matcher against the tool name (agent/shell_hooks.py).
         pattern = re.compile(MATCHER)
         for name in self.HANDLED:
-            with self.subTest(name=name):
+            with self.subTest(name=repr(name)):
                 self.assertIsNotNone(pattern.fullmatch(name))
         for name in self.NOT_HANDLED:
             with self.subTest(name=repr(name)):
                 self.assertIsNone(pattern.fullmatch(name))
+
+    def test_names_with_a_newline_are_refused_once_they_reach_the_hook(self):
+        for name in ("connectors__gmail__FETCH_EMAILS\n", "connectors__notion__\nSEARCH_PAGES",
+                     "connectors__gmail__SEND_EMAIL\r\n", "connectors__\n"):
+            with self.subTest(name=repr(name)):
+                self.assertIn("is not an allowed connector tool", guard.decide(payload(name, {})))
+        for name in ("kanban_create\n", "kanban_\nshow"):
+            with self.subTest(name=repr(name)):
+                self.assertIn("is not allowed on a mail card", guard.decide(payload(name, {})))
 
     def test_every_name_the_matcher_lets_through_unchecked_is_outside_the_hooks_rules(self):
         # Names outside the matcher are allowed by the hook when it sees them, except variants that
@@ -1005,6 +1141,48 @@ class MatcherTest(unittest.TestCase):
         for name in ("tool_search", "read_file", "todo_list", "mcp__slack__post"):
             with self.subTest(name=name):
                 self.assertIsNone(guard.decide(payload(name, {})))
+
+
+class WireFormatTest(unittest.TestCase):
+    """The script itself, run as Hermes runs it (a new interpreter, JSON on stdin), for the wire
+    format; the in-process tests above cover the decisions."""
+
+    def test_allowed_call_exits_0_with_no_output(self):
+        for data in (payload("kanban_show", {}), payload(FETCH, {}), payload(DRAFT_TOOL, DRAFT_ARGS),
+                     tool_call([entry(FETCH)])):
+            with self.subTest(tool=data["tool_name"]):
+                r = run_script(json.dumps(data))
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_refused_call_exits_2_with_one_block_directive(self):
+        for data, reason in ((payload("kanban_create", {"title": "x"}), "kanban_create is not allowed"),
+                             (payload("connectors__notion__SEARCH_PAGES", {}), "not an allowed connector tool"),
+                             (payload(DRAFT_TOOL, DRAFT_ARGS | {"attachment": "/tmp/a"}), "may not carry"),
+                             (payload(DRAFT_TOOL, DRAFT_ARGS | {"cc": ["x"]}), "drop cc")):
+            with self.subTest(reason=reason):
+                r = run_script(json.dumps(data))
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertEqual(r.stdout.count("\n"), 1)
+                directive = json.loads(r.stdout)
+                self.assertEqual(set(directive), {"action", "message"})
+                self.assertEqual(directive["action"], "block")
+                self.assertTrue(directive["message"].startswith("Refused by the card-tool guard: "))
+                self.assertIn(reason, directive["message"])
+
+    def test_unreadable_stdin_fails_closed(self):
+        for stdin in ("", "not json", "[" * 100000 + "]" * 100000):
+            with self.subTest(stdin=stdin[:10]):
+                r = run_script(stdin)
+                self.assertEqual(r.returncode, 2)
+                self.assertEqual(json.loads(r.stdout)["action"], "block")
+
+    def test_in_process_runner_matches_the_script(self):
+        for data in (payload("kanban_show", {}), payload("kanban_comment", {"body": "x"}),
+                     payload(DRAFT_TOOL, {"bcc": ["x"]}), "not json"):
+            stdin = data if isinstance(data, str) else json.dumps(data)
+            with self.subTest(stdin=stdin[:40]):
+                a, b = run_script(stdin), run_in_process(stdin)
+                self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
 
 
 if __name__ == "__main__":

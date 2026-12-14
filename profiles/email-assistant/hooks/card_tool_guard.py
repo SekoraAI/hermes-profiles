@@ -8,9 +8,11 @@ mail card to what it needs. It is an allow-list and fails closed.
 Scope: tools whose name starts with `kanban_`, `manage_connections`, the hosted connector's tools
 (`connectors__<app>__<tool>`), and the Tool Search bridge tools `tool_call` and `tool_describe`.
 Every other tool is not this hook's business and passes untouched. Configure the hook with
-`matcher: "kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe"`; Hermes matches
-the whole tool name. `tool_search` is deliberately outside the matcher and stays unrestricted: it
-is a read-only search of the tool catalog, and the model needs it to find the Gmail tools.
+`matcher: "(?s)kanban_.*|manage_connections|connectors__.*|tool_call|tool_describe"`; Hermes
+compiles it as a Python regex and full-matches the whole tool name, and the leading `(?s)` lets
+`.` match a newline too, so a name with a newline in it still reaches the hook. `tool_search` is
+deliberately outside the matcher and stays unrestricted: it is a read-only search of the tool
+catalog, and the model needs it to find the Gmail tools.
 
 Connector tools. The hosted connector account is shared by every profile on the instance and
 holds other apps too, so connector tools are an allow-list as well. Only the nine Gmail tools in
@@ -23,20 +25,29 @@ malformed names, and any case, compatibility-form, whitespace, control or format
 is tested as written and after `.strip()`, and it "looks like a connector tool" when, with
 control, format and space characters removed, NFKC-folded and case-folded, it starts with
 `connectors`). An allowed call's arguments must be an object (or absent) and may not carry a key
-from RESERVED_CONNECTOR_ARGS, which pick another account of the same app or move files to another
-device or a local folder. Arguments are not otherwise checked, because their schemas are the
-vendor's. In particular the draft tool's recipients are not checked: a draft is never sent from
-this profile, and the principal reviews every draft.
+from RESERVED_CONNECTOR_ARGS, which pick another account of the same app, attach a local file or
+move files to another device or a local folder; a key is compared after the same folding, so a
+case, fullwidth or whitespace variant of a reserved key is refused too. The draft tool
+(DRAFT_TOOL) takes an argument allow-list on top of that: only the keys in DRAFT_TOOL_ARGS, by
+exact match, so `attachment`, `cc`, `bcc`, `extra_recipients`, `user_id`, any key the vendor adds
+later and any variant spelling of an allowed key are refused. The reason: Hermes reads the value
+of any argument the vendor marks as a file upload as a local path and uploads that file when the
+call is made (tools/connectors/gateway/files.py, `prepare`: `walk_file_inputs`, then `_upload`),
+before anyone sees the draft. The read tools' other arguments are not checked, because their
+schemas are the vendor's. The values of the draft's allowed keys are not checked either, the
+recipient included: this profile has no tool that sends; the guard refuses every send tool by
+name and the connector blocks them.
 
 `tool_call` is read the way Hermes reads it (tools/deferral.py, normalize_tool_call_entries):
 `{"calls": [{"name", "arguments"}, ...]}`, `calls` as a JSON string or as one object, or the legacy
 `{"name", "arguments"}`; names are stripped; `arguments` may be an object, a JSON string, null or
 an empty string. It is refused when it cannot be read that way, is empty, has more than
-MAX_TOOL_CALL_ENTRIES entries (the gateway's MAX_CALLS_PER_DISPATCH), carries both `calls` and
-`name`, or has an entry that is not an object, has no text `name`, has unreadable `arguments` or
-names a bridge tool. Every entry is checked: a connector name by the rules above, any other name
-by the same rules as a direct call (so `kanban_*` and `manage_connections` entries follow the
-rules below, with the own card id from this payload). One bad entry refuses the whole batch.
+MAX_TOOL_CALL_ENTRIES entries (the hook's own bound on the work it does per call; it equals
+Hermes' MAX_CALLS_PER_DISPATCH today), carries both `calls` and `name`, or has an entry that is not
+an object, has no text `name`, has unreadable `arguments` or names a bridge tool. Every entry is
+checked: a connector name by the rules above (the argument rules included), any other name by the
+same rules as a direct call (so `kanban_*` and `manage_connections` entries follow the rules
+below, with the own card id from this payload). One bad entry refuses the whole batch.
 
 `tool_describe` (`names`, a list of text or one text) is refused when a name looks like a
 connector tool and is not allowed; other names pass. Input it cannot read is refused.
@@ -90,17 +101,32 @@ What this relies on, as read in the Hermes source (re-check after a Hermes updat
 - Connector tools are named `connectors__<app>__<tool>`, case-sensitively, with the `<APP>_`
   prefix of the vendor slug removed (tools/connectors/gateway/names.py); `connectors__execute` is
   a planner sentinel, not a callable tool.
+- The matcher is a Python regex, compiled with `re.compile` and tested with `fullmatch` on the
+  tool name (agent/shell_hooks.py); a leading global flag such as `(?s)` is valid there. A matcher
+  that does not compile silently falls back to literal equality, so the tests compile it.
 - The hook fires on the name the agent loop dispatches (agent/tool_executor.py). A `tool_call`
   of one local deferred tool is unwrapped first, so the hook sees the real name. A `tool_call`
   made only of connector tools keeps the wrapper (and so does one Hermes cannot read or refuses):
   the hook fires on `tool_call` with the whole batch, then once per entry with the connector name
-  (tools/connectors/dispatch.py). A batch mixing local and connector names is an error in Hermes;
-  this hook does not rely on that.
+  (tools/connectors/dispatch.py). The per-entry call is the authority: every entry Hermes runs
+  reaches this hook under its own name, whatever Hermes does with a batch that mixes local and
+  connector names. The check on the wrapper only refuses a bad batch as a whole, before any entry
+  runs.
+- MAX_TOOL_CALL_ENTRIES is this hook's own bound on the work it does per call, not read from
+  Hermes. It equals MAX_CALLS_PER_DISPATCH in tools/connectors/gateway/config.py today; after a
+  Hermes update, compare the two (a lower Hermes limit refuses those batches anyway; a higher one
+  leaves the hook's bound in force).
+- A connector argument the vendor marks `file_uploadable` is read as a local path and uploaded
+  when the call is made (tools/connectors/gateway/files.py, `prepare`); Hermes shows such a field
+  to the model with a description ending "Pass a local file path." (file_schema.py). After a
+  Hermes or vendor update, describe the nine tools again and refuse any new file field.
 - `connector_alias` picks another account of the same app; the gateway strips it and resolves
   it (tools/connectors/gateway/wire.py, files.py). `device` and `pull_to` are keys Hermes adds to
   a connector tool's schema to read files from the user's computer or save results in a local
   folder, and Hermes sets `materialize` itself (files.py). `account` and `connection_id` are the
-  gateway's own account fields; they are refused too, as a precaution.
+  gateway's own account fields; they are refused too, as a precaution. `attachment` and
+  `attachments` are the vendor's file fields on Gmail tools; they are refused on every allowed
+  tool, not only on the draft tool.
 - `tool_describe` reads `names` as a list, or one text as a one-item list (tools/deferral.py).
 
 Standard library only; Python 3.9 or later. Tests: scripts/test_card_tool_guard.py.
@@ -124,11 +150,18 @@ ALLOWED_CONNECTOR_TOOLS = (
     "connectors__gmail__LIST_HISTORY",                 # list mailbox history
     "connectors__gmail__LIST_THREADS",                 # list threads
     "connectors__gmail__GET_PROFILE",                  # who am I
-    "connectors__gmail__CREATE_EMAIL_DRAFT",           # create an email draft (never sent from here)
+    "connectors__gmail__CREATE_EMAIL_DRAFT",           # create an email draft (this profile cannot send)
 )
-# Argument keys that pick another account, or move files to another device or a local folder.
-RESERVED_CONNECTOR_ARGS = ("connector_alias", "account", "connection_id", "device", "pull_to", "materialize")
-MAX_TOOL_CALL_ENTRIES = 10  # the gateway's MAX_CALLS_PER_DISPATCH
+# Argument keys that pick another account, attach a local file, or move files to another device or
+# a local folder. Refused on every allowed connector tool, in any case, width or spacing.
+RESERVED_CONNECTOR_ARGS = ("connector_alias", "account", "connection_id", "device", "pull_to", "materialize",
+                           "attachment", "attachments")
+# The draft tool takes only these keys, by exact match: a reply needs no more (SOUL.md, "Drafting a
+# reply"), and every other key (attachment, cc, bcc, extra_recipients, user_id, anything the vendor
+# adds later) is refused.
+DRAFT_TOOL = "connectors__gmail__CREATE_EMAIL_DRAFT"
+DRAFT_TOOL_ARGS = ("body", "is_html", "recipient_email", "subject", "thread_id")
+MAX_TOOL_CALL_ENTRIES = 10  # the hook's own bound; equals Hermes' MAX_CALLS_PER_DISPATCH today
 BRIDGE_TOOLS = ("tool_call", "tool_search", "tool_describe")
 
 SUMMARY_MAX = 300
@@ -172,7 +205,9 @@ ALLOWED_HELP = (
     + "; and the summary \"Returned: <that needs value>.\" with nothing else. Connector tools: only the Gmail "
     "tools to fetch emails, fetch a message by its id, fetch the messages of a thread, get a draft, list drafts, "
     "list history, list threads, get the profile (who am I) and create an email draft, called by their exact "
-    "names and without picking another account; every other connector tool and every other app is refused."
+    "names and without picking another account or attaching a file; create an email draft takes only "
+    "body, is_html, recipient_email, subject and thread_id; every other connector tool and every other app "
+    "is refused."
 )
 
 # --- the fixed summary forms -------------------------------------------------------------------
@@ -483,8 +518,9 @@ def is_bridge(name: str) -> bool:
     return squeeze(name) in BRIDGE_TOOLS
 
 
-def check_connector_args(raw: Any) -> None:
-    """An allowed connector call: arguments an object or absent, and no reserved key."""
+def check_connector_args(raw: Any, name: str = "") -> None:
+    """An allowed connector call: arguments an object or absent, no reserved key, and, on the
+    draft tool, only the keys in DRAFT_TOOL_ARGS."""
     if raw is None:
         return  # absent (Hermes sends no arguments)
     if not isinstance(raw, dict):
@@ -492,7 +528,13 @@ def check_connector_args(raw: Any) -> None:
     reserved = sorted(str(k) for k in raw if squeeze(str(k)) in RESERVED_CONNECTOR_ARGS)
     if reserved:
         raise Refuse("a connector call may not carry " + ", ".join(shown(k) for k in reserved)
-                     + "; it would pick another account or move files. Drop it")
+                     + "; it would pick another account, attach a file or move files. Drop it")
+    if name == DRAFT_TOOL:
+        extra = sorted(str(k) for k in raw if not (isinstance(k, str) and k in DRAFT_TOOL_ARGS))
+        if extra:
+            raise Refuse(f"{DRAFT_TOOL} takes only " + ", ".join(DRAFT_TOOL_ARGS) + "; drop "
+                         + ", ".join(shown(repr(k) if k != k.strip() or not k.isprintable() else k)
+                                     for k in extra))
 
 
 def check_connector_name(name: str) -> None:
@@ -563,7 +605,7 @@ def check_tool_call_entry(payload: dict, name: str, args: dict) -> None:
         if is_bridge(form):
             raise Refuse(f"tool_call may not call {shown(name)}")
         if form in ALLOWED_CONNECTOR_TOOLS:
-            check_connector_args(args)
+            check_connector_args(args, form)
             continue
         check_connector_name(form)
         # Any other name: the rules of a direct call, with this payload's own card id.
@@ -601,7 +643,7 @@ def decide(payload: Any) -> Optional[str]:
             check_tool_describe(payload.get("tool_input"))
             return None
         if name in ALLOWED_CONNECTOR_TOOLS:
-            check_connector_args(payload.get("tool_input"))
+            check_connector_args(payload.get("tool_input"), name)
             return None
         check_connector_name(name)
         if squeeze(name) in ("tool_call", "tool_describe"):
