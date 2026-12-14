@@ -14,8 +14,9 @@ It reports to the Automation Manager and takes its cards from there.
 | "Refactor / split / rename workflow X" | Structural change with a version bump and migration note, behaviour unchanged |
 | "Document the workflows in the repository" | Documentation in the repository, written from the workflow files and the repository's own conventions |
 | "Fix the workflow that ..." | Correction from a described failure; the engineer cannot reproduce it live and says so |
+| "Commit this export from the n8n operator" | A sanitised workflow export from the operator's pyramid is on the card, with its file hash and five-key hash. Scan it, merge its five keys (`name`, `nodes`, `connections`, `settings`, `description`) into the repository's current file (keep the repository's `id` and other keys), commit it through a merge request that names the source and both hashes and shows the diff. No instance call to check it. Git wins any conflict with the operator's draft |
 
-Not this profile: anything needing a live n8n instance, a live run, an n8n credential value or a webhook call (it returns the card); platforms other than n8n; licensing or security assessments; merging or approving a merge request.
+Not this profile: anything needing a live n8n instance, a live run, an n8n credential value or a webhook call (it returns the card, and the manager may send the live read or staged draft to the `n8n-operator`); platforms other than n8n; licensing or security assessments; merging or approving a merge request.
 
 ## Before You Send a Card
 

@@ -430,10 +430,35 @@ class RealTreeTest(unittest.TestCase):
         routers = [p for p in org.profiles if org.data[p].get("routes_to_any")]
         self.assertTrue(routers)
         for r in routers:
-            self.assertIn("the profiles only their manager routes work to (`email-assistant`)", org.soul_position(r))
+            excluded = sorted(p for p in org.profiles if org.data[p].get("exclude_from_routing") is True)
+            self.assertIn("email-assistant", excluded)
+            listed = ", ".join("`%s`" % p for p in excluded)
+            self.assertIn("the profiles only their manager routes work to (%s)" % listed, org.soul_position(r))
         chart = (REPO / sync_org.CHART_FILE).read_text()
         rec = yaml.safe_load(org.agents_yaml(chart))["profiles"]["email-assistant"]
         self.assertEqual((rec["handoff"], rec["exclude_from_routing"]), ("summary", True))
+
+    def test_n8n_operator_routing(self):
+        """n8n-operator holds an admin-account key: only its manager may assign it cards."""
+        org = self.org
+        if "n8n-operator" not in org.profiles:
+            self.skipTest("no n8n-operator profile in this tree")
+        o = org.data["n8n-operator"]
+        self.assertIs(o.get("exclude_from_routing"), True)
+        self.assertEqual(o["reports_to"], "automation-manager")
+        self.assertFalse(o.get("works_with"))
+        self.assertIn("n8n-operator", org.may_assign("automation-manager"))
+        for p in org.profiles:
+            if p != "automation-manager":
+                with self.subTest(assigner=p):
+                    self.assertNotIn("n8n-operator", org.may_assign(p))
+        routers = [p for p in org.profiles if org.data[p].get("routes_to_any")]
+        self.assertTrue(routers)
+        for r in routers:
+            self.assertRegex(org.soul_position(r), r"the profiles only their manager routes work to \([^)]*`n8n-operator`")
+        chart = (REPO / sync_org.CHART_FILE).read_text()
+        rec = yaml.safe_load(org.agents_yaml(chart))["profiles"]["n8n-operator"]
+        self.assertIs(rec["exclude_from_routing"], True)
 
     def test_division_members_match_their_records(self):
         """Every profile listed under a `divisions:` entry carries that division in its own record."""

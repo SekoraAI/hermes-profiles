@@ -15,6 +15,8 @@ How the Automation team's specialists reach a git repository, and what they do w
 | Changes | Branch and merge request only |
 | Merge | Sean merges. No agent merges or approves |
 
+**The `n8n-operator` has no repository token at all.** A branch push to the workflow repository can run CI with every variable that is not Protected, so a write token held by the operator would put the n8n key one push away from exposure; and the operator does not need to push, because its exports travel on cards to the `n8n-engineer` (`live-draft-flow.md`). Whether it gets read-only access to the repository is **not decided** (an open decision for Sean). Until it is decided, the operator does not clone or read the repository.
+
 The enforcement is server-side. The profile's own discipline is the second layer, not the first. A Developer token can push a branch that changes the CI configuration, and the pipeline then runs with every variable that is not Protected: that is why the CI row exists. Any diff touching CI config, scripts, hooks, the scanner or its allow-list is called out for Sean, whatever the card said.
 
 The manager reads merge requests with its own read-only service account (Reporter role, invited only to the one project, scopes `read_api` and `read_repository`, its own `.env`), never the specialist's token. That account cannot post merge request comments, so the manager records its review verdict in its pyramid and the card summary, not on GitLab. Setup and the verify step (the token reads the merge request and diff; a push is refused) are in the manager's README.

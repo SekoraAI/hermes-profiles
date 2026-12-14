@@ -2,7 +2,7 @@
 
 How workflow files get from a repository onto an instance, and back. **All of this runs on a live instance or host, so a git-only engineer reads and writes the files, never runs the commands.** The point of this file: write MR descriptions that tell the operator exactly what to import, publish and set, and avoid committing things that these paths produce or overwrite.
 
-Deployment of a merged workflow is a separate operator step. Nothing in the docs describes a git-driven deploy. https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line (INFERENCE from the CLI page).
+In this file "operator" means the person who runs the instance after merge (Sean), not the `n8n-operator` profile, which only stages drafts and never imports, publishes or runs. Deployment of a merged workflow is a separate step by that person. Nothing in the docs describes a git-driven deploy. https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line (INFERENCE from the CLI page).
 
 ## Ways to move a workflow (docs)
 

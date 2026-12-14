@@ -23,6 +23,8 @@ A request is ready to build only when every item below is stated or explicitly m
 | 15 | **Repository and path** | The repository, the target path inside it if the repository says so, and whether it is the first change to it. |
 | 16 | **Priority or deadline** | When it is needed and what it is competing with. |
 
+**A card for the live-access profile** (`n8n-operator`) adds items O1 to O8 from `live-draft-flow.md`: instance and version, the workflow, mode (read only, new draft, change as a copy or in place), executions needed, the source of the change, the git follow-up, what Sean does after, and credentials by name. In item 13, "operator" always means the person who runs the instance, never the profile.
+
 ## What to do with gaps
 
 On a card there is no way to ask a question and wait. In chat, ask directly. On a card, the manager asks the requester through its own channel before creating the specialist's card; a specialist **returns** the card (`metadata.status` `returned`) with the missing numbers in `needs`.
@@ -66,7 +68,7 @@ Priority or deadline: ...
 <scope boundaries, naming, version bump size, anything two cards depend on>
 
 ## Standards
-automation-team-standards 1.0.0. Read the repository's README, AGENTS and CONTRIBUTING first.
+automation-team-standards 1.4.2. Read the repository's README, AGENTS and CONTRIBUTING first.
 Merge request only. Do not merge or approve. List what is untested.
 
 ## Output

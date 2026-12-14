@@ -45,10 +45,28 @@ For the reviewer (the automation manager, or anyone who did not build the change
 | R26 | 4 | Credentials listing | The MR lists every credential by type, name, permission needed and node | A credential is used and not listed; a name carries a person, value, client or instance name |
 | R27 | 13 | Exposure | Webhook paths, `availableInMCP`, `callerPolicy` and new public triggers are named in the MR | An exposure change not called out |
 | R28 | 1, 13 | Files other than workflow JSON | `git diff --name-only <base>..<head>`; read every non-JSON file fully (README, docs, CI, scripts, hooks); the scanner also scans text files | A CI, script, hook, scanner or allow-list change not called out for Sean |
-| R29 | 13 | Live-access boundary | Read the MR for keys, instance URLs, instance calls, live-result claims | Any |
+| R29 | 13 | Live-access boundary | Read the MR for keys, instance URLs, instance calls, live-result claims | Any. An engineer's MR must show no instance call; a file that came from an operator export must say so (standards row 16, R38) |
 | R30 | 11 | Untested list | Compare with what R1 to R29 cannot show: import, credential binding, webhook registration, a run, publish, Merge, loops, pagination, sub-workflow returns, error workflow firing, queue mode | Missing items; "tested" for anything not run |
 | R31 | 12 | Licensing and client | A client card has the `clo` answer on the root card; no hosting, builder access for a client or enterprise feature (`licensing-and-client-work.md`) | Any such change without the `clo` decision |
 | R32 | 10 | Documentation in the repository | README or docs updated: what it does, trigger, systems, credentials by name, failure behaviour, rollback, version, "Live checks" section | Behaviour only in the MR text |
+
+## Review points for an operator pyramid (R33 to R43)
+
+For the pyramid of a card done by the `n8n-operator`. There is no merge request; these rows are the platform half of `definition-of-done.md` Part C. The reviewer has no instance and no key, so it reviews evidence and says so: **"live state reported by n8n-operator; not independently verified. Sean confirms in the UI."** Run on `D`, the pyramid directory. The call log is `$D/03-dossiers/call-log.txt`, one line per call: `METHOD /path?flags STATUS`, no bodies. **Run R43 (the draft inventory) before anything is reported to Sean as ready.**
+
+| # | Part C | Check | Command | Fails when |
+|---|---|---|---|---|
+| R33 | C2 | Only permitted calls | L1 | Any line outside the allowed set, a `PUT` without `publishIfActive=false`, a log that is missing or has bodies |
+| R34 | C2 | Workflow reads exclude pinned data; executions are status-only or redacted | L2 | Any count above 0 |
+| R35 | C3 | Every non-2xx is explained | Read the call log's non-2xx lines (`grep -v -E ' 2[0-9]{2}$'`) against L1 | An unexplained 4xx; a 403 on a write followed by a different route to the same goal; a deactivate, delete or publish call anywhere; a retry with a changed body after a 400 on a published workflow |
+| R36 | C4 | Read-back present | L1 states, per workflow touched: published state before and after, marker present, settings hash before and after (published workflows), and that the stale-draft check passed before an update | Missing, or `activeVersionId` changed |
+| R37 | C5 | No payload, no key | L3 | Any file listed (the export file is checked by R38 instead) |
+| R38 | C6 | The export is clean | L4 on the export in L3; compare both hashes with L1 | Scanner not exit 0 or something skipped; the file hash or the five-key hash differs from L1; extra top-level keys; the marker or a copy suffix in the file; no export and no pointers given |
+| R39 | C1, secrets | No key or instance address in the pyramid, the card text or the summary; no sign that `.env` was read or printed; no key in a command argument; **no call form with a header in the pyramid at all** (the call log holds method, path, flags and status only, so a pyramid that contains `X-N8N-API-KEY` fails) | L3 on all of `D`, plus read L1's "key" line | Any |
+| R40 | C8 | Key health reported | L1 gives the `GET /api/v1/discover` result (scopes inside the six, or "not available on this instance"; an answer that carried no scope array is a stop) and says nothing about the key's value | A scope outside the six (stop: incident path); a 200 without a scope array that did not stop the card; a rejected key without a returned card |
+| R41 | C1 | Copy first, and in place only when allowed | For a published original: the card said "in place" and its "settings round trip proven" line said yes, or the pyramid shows a new inactive workflow with the copy suffix. For an in-place edit: a sanitised pre-edit copy is in L3 | An in-place edit without card text or with the gate closed; no pre-edit copy |
+| R42 | C7 | Untested and Sean's steps | The list names: run, credential binding, trigger registration, publish; and what Sean does after. No "works" or "tested" for anything not run | Missing items; a claim of runtime behaviour |
+| R43 | C9 | The draft inventory is the script's, matches the export, and shows nothing the card did not ask for | L5: regenerate it with `--compare` first (exit 0 required), then read `.counts` and `.diff` of `inventory.json` and L1. Every added or changed node that is not inert, every added or dynamic host, every webhook path change must be named in the card (O5, O7); **credential bindings must equal the baseline's: for a change to an existing workflow the baseline is the published version (or the pre-edit copy), and any added, removed or changed binding fails, whatever the card says; for a NEW draft the baseline is the engineer's reviewed file at the git commit stated on the card (O5). That commit must be the head of the engineer's reviewed merge request, not just any commit. The baseline is that file and not an empty workflow: bindings equal to that file pass, anything else is "review" and fails (the operator sends the file's bindings unchanged and never adds, changes or strips one; compare is by node, type, name and id). A new draft described only in words has no file, so its baseline is empty and any binding fails.** Check that the sha on the card is the head of the engineer's reviewed merge request, then check the before file against the repository yourself: `git show <sha>:<path> | jq -S -c '{nodes,connections}' | shasum -a 256` must equal the same projection of the before file in L3 (the manager's own read-only access, never the operator's copy); a change to an existing workflow rests on the operator's own export of the published version, and the verdict says "live state reported by the operator" | An inventory missing, not made by `draft_inventory.py` (an older `jq` form, a hand-written table), or not equal to the regenerated one (`--compare` exit 1 or 2: the card goes back to the operator); a new host, a "dynamic host, review", an "unparsed host, review" or a "URL with userinfo, review" that the card did not explain, a binding difference from the baseline, a node that is not inert (Sort and Merge never are), "unclassified, review" or "can act externally, review" that the card did not ask for; "hosts without scheme" with no explanation; the words "every host" instead of "every host the script can see; expressions flagged". Then the card goes back, and nothing is reported to Sean as ready |
 
 ## Command library
 
@@ -126,6 +144,42 @@ jq --indent 2 . "$F" | diff -q - "$F" >/dev/null && echo canonical || echo "not 
 ```
 
 Three caveats worth knowing: the `C11` pattern is a heuristic (a trigger node whose type does not end in `trigger` or `webhook` is missed: check the list against `node-type-cheatsheet.md`); the removed-type list in `C16` mixes the docs' names with SECONDARY type strings and is not complete, so use `node-versions-table.md`; and `C10` checks the `$('Name')` and `$node["Name"]` forms only.
+
+## Command library for the operator pyramid (L1 to L5)
+
+`D` is the pyramid directory. Each command prints a count or file names, never a line of the pyramid. Tested with GNU-style `grep -E` on macOS and with `jq` 1.7.
+
+```bash
+# L1 only permitted calls (prints a count; must be 0)
+ALLOW='^(GET /workflows(/[^/? ]+)?(\?[^ ]*)?|GET /executions(/[0-9]+)?(\?[^ ]*)?|GET /discover|POST /workflows|PUT /workflows/[^/? ]+\?([^ ]*&)?publishIfActive=false(&[^ ]*)?) [0-9]{3}$'
+grep -c -v -E "$ALLOW" "$D/03-dossiers/call-log.txt"
+
+# L2 pinned data excluded, executions status-only or redacted (each prints a count; all must be 0)
+grep -E '^GET /workflows' "$D/03-dossiers/call-log.txt" | grep -c -v 'excludePinnedData=true'
+grep -E 'includeData=true' "$D/03-dossiers/call-log.txt" | grep -c -v 'redactExecutionData=true'
+grep -c 'redactExecutionData=false' "$D/03-dossiers/call-log.txt"
+
+# L3 no key, payload or contact address anywhere except the export files (prints file names; must print nothing)
+grep -r -l -E -e 'X-N8N-API-KEY|N8N_API_KEY=|eyJ[A-Za-z0-9_-]{10,}|"(pinData|staticData|runData|resultData)": *[[{][^]}]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$D" --exclude='export-*.json'
+
+# L4 the export: valid, only the five keys, no marker or copy suffix, scanner clean, both hashes equal L1
+E="$D/03-dossiers/export-<workflow id>.json"
+jq empty "$E" >/dev/null 2>&1 && echo valid || echo INVALID
+jq -r 'keys - ["connections","description","name","nodes","settings"] | length' "$E"   # must be 0
+grep -c 'hermes-n8n-operator' "$E"                                                      # must be 0
+python3 <skill_dir>/scripts/check_workflow_json.py "$E"                                 # exit 0, skipped 0; quote the final line
+shasum -a 256 "$E"                                                                      # equals the file hash in L1
+jq -S -c '{name,nodes,connections,settings,description}' "$E" | shasum -a 256            # equals the five-key hash in L1
+
+# L5 the inventory: regenerate it from the export and the before file in the pyramid and compare (exit 0 = MATCH, 1 = MISMATCH: the card goes back, 2 = bad input: the card goes back)
+# For a new draft built from the engineer's reviewed file the before file is that file at the commit on the card (R43); only a new draft described in words has {"nodes":[]}: write it to a scratch file outside the pyramid.
+X="$D/03-dossiers/export-<workflow id>.json"; B="$D/03-dossiers/export-<workflow id>-before.json"; I="$D/02-analysis/inventory.json"
+python3 <skill_dir>/scripts/draft_inventory.py "$X" --before "$B" --compare "$I"; echo "exit $?"
+# Then the numbers behind it (in inventory mode exit 1 is normal, it is not a failure; 0 means every node is inert and nothing else was found)
+jq -c '.counts' "$I"
+jq -c '.diff' "$I"
+python3 <skill_dir>/scripts/check_workflow_json.py "$D"                                                # the whole pyramid, so the inventory pasted into L1 and L2 went through the scanner too (it reads .json as JSON and .md, .markdown and .txt with the text rules): exit 0, files_skipped=0 and not_scanned_non_json=0
+```
 
 ## Verdict wording
 

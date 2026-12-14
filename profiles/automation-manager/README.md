@@ -48,6 +48,7 @@ For client work, the root card must carry the tenant `client-<slug>`. The profil
 |---|---|
 | `automation-manager` | This profile: standards, intake, triage, review, quality gate |
 | [`n8n-engineer`](../n8n-engineer/README.md) | Builds and changes n8n workflows, git-only |
+| [`n8n-operator`](../n8n-operator/README.md) | Works on the live n8n instance through the public API as drafts only: reads workflows and executions, stages drafts, exports a sanitised copy for git |
 
 More platform specialists will join under the manager. The standards stay the same when they do.
 

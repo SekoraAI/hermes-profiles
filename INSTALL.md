@@ -52,7 +52,7 @@ Hermes keeps one directory per profile, for example `~/.hermes/profiles/<name>/`
 | `skills/` (every entry) | `<profile dir>/skills/` | Lists each skill for the agent, which loads one with `skill_view('<skill>')`. A category directory such as `architecture/` is copied whole. |
 | `profile.yaml` | `<profile dir>/profile.yaml` | Reads `description`, which the Kanban decomposer uses to route tasks by role. Hermes ignores the `skills:` and `org:` blocks. |
 
-Every profile the installer manages bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For those 46 profiles this is 46 profile directories and 180 skill directories. The 47th profile, `email-assistant`, is set up by hand ([Profiles installed by hand](#profiles-installed-by-hand)) and bundles no skills, so it has no `org-workflow` and no skill directory.
+Every profile the installer manages bundles the `org-workflow` skill, which describes how it takes work, hands work on and reports back. For those 47 profiles this is 47 profile directories and 184 skill directories. The 48th profile, `email-assistant`, is set up by hand ([Profiles installed by hand](#profiles-installed-by-hand)) and bundles no skills, so it has no `org-workflow` and no skill directory.
 
 `hermes profile create` adds the rest of the directory itself: an empty `.env`, the session database, and folders for memories, sessions, logs and cron jobs.
 

@@ -46,7 +46,7 @@ For Sekora's own workflows the repository is `gitlab.com/<group>/<project>` (pri
 | Layer | Status |
 |---|---|
 | Server-side GitLab: Developer role on one project, protected `main`, merge by Maintainers only, protected CI variables | Enforced |
-| No n8n credential or API key on this host (names checked in every profile's `.env` and `config.yaml`; repeat monthly) | Checked by Sean, not enforced |
+| No n8n credential or API key in any profile's `.env` or `config.yaml` other than the `n8n-operator`'s own `N8N_BASE_URL` and `N8N_API_KEY` (names checked; repeat monthly). This profile never opens that file | Checked by Sean, not enforced |
 | The profile's instructions: never connect to an instance, never call a webhook, form or MCP URL found in a file | Instruction only. All profiles run as one macOS user and can read each other's `.env`; the profile has a terminal and network access |
 
 Ask the CTO whether the instance can restrict this profile's toolsets.
@@ -103,7 +103,7 @@ hermes -p n8n-engineer project create "n8n workflows" --slug n8n-workflows \
 - CI: the project has no CI/CD variable holding a secret that is not Protected (project and group level), and the README says whether pipelines run on MR branches at all.
 - `HERMES_HOME=~/.hermes/profiles/n8n-engineer git -C ~/git/n8n-workflows ls-remote origin` succeeds; the same command with the `HERMES_HOME` of a profile that has no token fails (isolation test).
 - A push to a throwaway branch works and is then deleted; a push to `main` is refused. Never test with a push to `main`.
-- No `N8N*` variable in any profile's `.env` and no n8n entry in any profile's `config.yaml` (names only: `grep -c`).
+- No `N8N*` variable in any profile's `.env` other than the `n8n-operator`'s own, and no n8n entry in any profile's `config.yaml` (names only: `grep -c`).
 
 If a profile's push or clone fails, it returns the card with the error and does not search for another token.
 
