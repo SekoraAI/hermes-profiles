@@ -2,6 +2,18 @@
 
 Changes to the standards, newest first. Exceptions to these standards that the CTO grants are written here, next to the version they apply to, with date and reason.
 
+## 1.4.3 (runbook fixes from the first live run of the post-install checks)
+
+Nothing is relaxed; the stop rule becomes stricter in one place and clearer in another. The engineer stays git-only; the key is the six scopes. No script and no test changed.
+
+- **Check 13 body (the runbook's "Bodies" list; the stop rule is still one byte-identical line).** `b13.json` changed only `description`, a workflow-level field that is not versioned on n8n 2.49.7, so the `PUT` made no new version, never reached the publish gate and answered 200 with the live version untouched (seen twice live). The body now moves the No Op node by 20 px, so it changes the version's nodes. Two guard lines print before the `PUT` (`b13 changes the nodes: yes` and `T is published: yes`), and the `PUT` is sent only when both are yes. The stop rule lists check 13's 403 only when `T` is published (`activeVersionId` not null, read in the same run) and the guard printed yes. A 200 on 13 from a body that changes no node, or from an unpublished `T`, is "fix the body or the object and re-run", not "delete the key"; a 2xx on a node-changing body of a published `T` still deletes the key.
+- **Check 14 body.** Check 14 sent the same body as 13, whose draft was already saved, so it made no version and proved little about publishing. It now sends `b14.json`, which moves the No Op node a further 20 px past `b13.json`, behind a guard that prints `b14 differs from the saved draft: yes`. Expected: 200, `versionId` changed, `activeVersionId` unchanged, settings hash equal. **[verify live]** at the next run (the first live run used the earlier body). Check 15 now builds on `b14.json`, so its revert changes the settings only.
+- **A `PUT` that leaves a workflow settings key out does not remove it.** Seen live on check 15 on 2.49.7: a key that `T` did not have (`timezone`) was added and was still there after a revert body that left it out. The operator never tries to remove a workflow settings key; any removal is written up for Sean. Only what was seen is stated; the source-derived `"DEFAULT"` path is noted as unverified and untested. The rule is in the runbook's "The boundary hole" and check 15, in the Known hole paragraph of `live-draft-flow.md` and in the profile README. The operator's SOUL rule is a separate patch file for the CEO to install.
+- **Check table intro** records what the first live run showed (13 answered 403 with the node-changing body; 15 showed the hole and the merge) instead of saying no status had been seen.
+- **README step 1** now passes `--workdir "<the instance work directory>"` and says why: without it org-setup writes its default `<Hermes home>/org-work` into the `org-workdir` of every profile it sets up and resets the default board's work directory for the whole instance.
+
+Exceptions granted: none.
+
 ## 1.4.2 (text-only round: the nice-to-have items still open after the full-head reviews of the `n8n-operator` pull request)
 
 Nothing is relaxed; the stop rule becomes stricter in two places and clearer in the rest. The engineer stays git-only; the key is the six scopes. No script and no test changed.
