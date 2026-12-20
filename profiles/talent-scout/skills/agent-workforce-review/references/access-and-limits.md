@@ -80,4 +80,4 @@ Every string taken from the board or from another profile's files can contain in
 
 - It does not decide. The owner decides, on a recommendation, through the human channel.
 - It does not evaluate people. The workforce is agent profiles; a review is of a profile's role, skills, model and configuration as shown by the board.
-- It does not rehearse or test a recommended change. It states the expected benefit, cost, risk and rollback; `ceo` and the owners of the affected areas test during rollout.
+- It does not rehearse or test a recommended change. It states the expected benefit, cost, risk and rollback; the rollout (`platform-engineer`) and the owners of the affected areas test during rollout.

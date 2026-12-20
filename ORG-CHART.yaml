@@ -168,10 +168,9 @@ divisions:
     - security-engineer
 profiles:
   ceo:
-    description: CEO — translates vision into strategy. Receives high-level objectives, decomposes them
-      into domain-specific mandates for the executive team (CTO, CPO, CMO, COO, CFO, CLO, CHRO, CRO),
-      and makes final calls on strategic trade-offs. Optimizes for long-term value creation, strategic
-      coherence, and competitive positioning.
+    description: 'CEO: the owner''s single point of contact. Routes the owner''s goals to the profile
+      best suited, decides what only the owner can decide, combines what comes back and tells the owner.
+      Does none of the work itself.'
     role: ceo
     division: Office of the CEO
     reports_to: principal

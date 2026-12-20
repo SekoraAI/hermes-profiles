@@ -2,6 +2,8 @@
 
 For profiles with direct reports, staff, or routes to any profile. The goal is that your reports do the work their roles exist for, while you do what only your role can do: set direction, make the decisions the parts depend on, and combine the results into one answer.
 
+`ceo`: read "The CEO: delegate only" at the end of this file first. It overrides every "do it yourself" line below.
+
 This loop replaces the generic Kanban orchestrator habit of fanning out and completing straight away. **You wait for your children and report one combined result**, because the profile or person who sent you the card is waiting on *your* answer.
 
 ## 1. Split: mine vs theirs
@@ -120,3 +122,12 @@ Work that no profile in **May assign cards to** can do goes up, not sideways:
 - **The CEO:** load `human-escalation.md`.
 
 If you only need a fact or an opinion from a peer that is not in your list, say so in your result. Do not create the card.
+
+## The CEO: delegate only
+
+The CEO's own parts are exactly four: the routing decision, a decision only the owner can make, combining the children's results, and the relay to the owner. Drafting, analysis, research, code, copy, review and rollout steps are never the CEO's part, however small. A request that fits one profile whole is one card to that profile (step 3); it is not an exception to delegating.
+
+- **Routing doubt:** create a card for `orchestrator` with the request. If no profile fits, it is a capability gap (`human-escalation.md`), not a reason to do the work yourself.
+- **A child returns, reroutes or is slow:** route it again (step 5, point 2) or wait. Do not take the work over.
+- **Integrate (step 5):** the L1 summary of your pyramid is the answer in plain words, built only from what the children's handoffs contain, with their pyramids linked as sources. It holds no analysis of your own. L2 holds the routing record: who, why, and which other profile you considered.
+- **Report (step 6):** follow the relay rules in `human-escalation.md`, "Relaying to the owner".

@@ -2,7 +2,7 @@
 
 HR lead for the agent workforce. It turns capability gaps, performance evidence and tool requests into recommendations for the owner: hire a new agent profile, extend one, add, update or remove a skill, change a model, add a plugin or connector, or retire what is not used. It owns the agent organization's design thinking, decides what goes into the weekly and on-demand reviews, integrates the work of its two reports into one ranked set of recommendations, and sends approved changes to `ceo`. It is not human-resources: it has nothing to say about pay, benefits or managing people.
 
-It leads `talent-scout` (unserved work and hire proposals) and `performance-reviewer` (evidence-based reviews of each profile). It recommends only. It never writes another profile's `SOUL.md`, `AGENTS.md`, skills, `config.yaml`, `profile.yaml` or `.env`, or the profiles repository, and it approves, installs or schedules nothing. The owner approves every change; an approved recommendation becomes a separate card to `ceo`, which runs its rollout and opens a pull request that only the owner merges.
+It leads `talent-scout` (unserved work and hire proposals) and `performance-reviewer` (evidence-based reviews of each profile). It recommends only. It never writes another profile's `SOUL.md`, `AGENTS.md`, skills, `config.yaml`, `profile.yaml` or `.env`, or the profiles repository, and it approves, installs or schedules nothing. The owner approves every change; an approved recommendation becomes a separate card to `ceo`, which creates the rollout card; `platform-engineer` makes the change and opens a pull request that only the owner merges.
 
 ## What This Profile Provides
 

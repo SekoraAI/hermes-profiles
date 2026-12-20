@@ -110,7 +110,7 @@ Rules for the fields:
 
 ## Change channel: how an approved change reaches the instance
 
-The approval path is the same for every type: the owner approves, a separate card goes to `ceo`, and `ceo` runs the rollout. What the rollout can carry differs, so every recommendation names one of three channels.
+The approval path is the same for every type: the owner approves, a separate card goes to `ceo`, `ceo` creates the rollout card (through `orchestrator`) and `platform-engineer` executes the rollout. What the rollout can carry differs, so every recommendation names one of three channels.
 
 | Channel | Carries | How it is applied | Rollback |
 |---|---|---|---|

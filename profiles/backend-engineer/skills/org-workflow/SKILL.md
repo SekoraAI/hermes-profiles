@@ -1,7 +1,7 @@
 ---
 name: org-workflow
 description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
-version: 1.8.1
+version: 1.9.0
 author: Sekora AI
 license: MIT
 metadata:
@@ -45,3 +45,4 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 - **Client data stays in its client's bank.** Client data is anything taken from a client's systems, records or documents, and personal data about a client's staff or customers. Handle it only on cards whose `tenant` is `client-<slug>` (lowercase, e.g. `client-acme`); a manager sets the tenant on the client's root card, and the cards created under it inherit it. On those cards `hindsight_retain` and built-in memory writes are refused; keep what matters in the write-up, and the finished card is stored in the client's own bank, never the company bank. Never put client data on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
 - **Work no profile in the org can do is a capability gap.** `orchestrator` and managers start `needs` with `capability gap:` when no profile fits (`manager-loop.md`, "Out of scope"). Contributors do not: they return the card and say which profile they think owns the work. For a gap on company work the CEO then asks `chro` for a hire proposal; a gap on client work carries no card ids and no client facts (`human-escalation.md`).
 - **Never leave a card running.** If you cannot finish, say why in a `kanban_complete` with `metadata.status: "returned"`, so the profile waiting on you can act.
+- **The CEO delegates and produces no deliverable.** Its only parts are the routing decision, a decision only the owner can make, combining its children's results, and the relay to the owner. `chat-entry.md` ("The CEO") and `manager-loop.md` ("The CEO: delegate only") say how. Where they differ from the general manager text, they win for `ceo`.
