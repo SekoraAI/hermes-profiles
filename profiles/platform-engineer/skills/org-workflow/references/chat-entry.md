@@ -20,10 +20,12 @@ kanban_create(
 )
 ```
 
+In a thread, the body begins with the line `Thread goal: <one line>` and a blank line before `## Request` ("Thread scope", below). A direct message has no such line.
+
 4. Reply in the chat with:
    - the card id;
    - which profiles you expect to involve;
-   - that the result comes back to this chat when the card completes.
+   - that the result comes back to this chat when the card completes (for a separate request in a thread, say instead that it is its own card that reports to the owner's decisions channel).
 
 Hermes subscribes a gateway, TUI or Desktop chat to the cards it creates, and sends it the completion. A classic CLI session (`hermes chat -q …`) is not subscribed, so tell the person to follow the card with `hermes kanban show <id>` or the dashboard.
 
@@ -32,6 +34,16 @@ Post one short reply in the chat, not a stream of updates: do not narrate waitin
 `ceo` also follows "The CEO" below: item 2 is not available to it for a deliverable, and it never does the work.
 
 The dispatcher then starts you on the card, and you run the manager loop there. Do not start splitting the work in the chat as well: the same work would then run twice.
+
+## Thread scope
+
+A chat thread carries only the work it asked for. Before you create any card from a thread, write the thread's goal as one line and test the card against it (`manager-loop.md`, step 3, "Thread check").
+
+- The root card you create for the thread starts with the line `Thread goal: <one line>`, before everything else in the body.
+- A card the goal needs (the fact check for an article, the review a required card must have) starts with `Serves thread goal: <what it delivers>` and belongs to the thread.
+- Anything you notice while routing or doing the request that the goal does not need (a gap, a fix, an improvement, a change to a role or a rule, a problem in another project) is not created as a card, not worked and not reported in the thread. Note it once for the owner's decisions channel (`artifacts.md`, "What to pass on"); the owner decides whether it becomes work.
+- If the person in the thread asks for something else, it is a new request. Create one root card whose first line is `Reports to: the owner's decisions channel`, with no thread card as its parent. Your one reply in the thread gives the new card's id and says it is a separate request that reports to the owner's decisions channel; it replaces the "result comes back to this chat" line of the reply under "Managers" for this card.
+- Asked for by the person in the thread beats noticed: what they ask for is a new request; only what you or anyone else noticed is noted instead of created.
 
 ## The CEO
 

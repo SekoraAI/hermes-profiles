@@ -51,6 +51,8 @@ Call `kanban_complete` with exactly these arguments:
 - `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
 - `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
 
+**Noticed, not acted on.** If you saw an issue the request did not need, add one entry to the L1 summary under this heading: what it is, where you saw it, and which profile would size it. Workers and managers other than the CEO also say why it matters and what looking into it would cost; the CEO leaves its own analysis out and names who would size it. No card, no work, and no mention in a chat thread. This applies to issues only; a required card that is not done is still reported as not done, in the thread, because it is the thread's work. Leave the section out when there is nothing.
+
 ## Reading other profiles' output
 
 A child's pyramid path comes from its handoff (`kanban_show` → parent handoffs → `metadata.pyramid`, or the `Pyramid:` path in the summary). Read `00-index.md` and the L1 summary first, and go deeper only when the request needs it. Never copy a child's files into your pyramid; link to them as sources, by absolute path.

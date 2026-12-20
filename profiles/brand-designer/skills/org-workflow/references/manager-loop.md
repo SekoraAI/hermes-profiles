@@ -35,6 +35,7 @@ Workers cannot see sibling cards. Any decision two children depend on (a name, a
 
 For each part that goes to a report, call `kanban_create` (parts for the same report may share one card if one result answers them):
 
+- **Thread check.** If the body of your card starts with `Thread goal:` or `Serves thread goal:`, test every card you are about to create: if it never ran, could the goal not be delivered as asked? Count a review or input that a required card itself needs as required. Yes: make `Serves thread goal: <what it delivers>` the first line of its body. No: do not create it from this thread; note it once under "Noticed, not acted on" in your L1 summary, and the CEO takes it to the owner's decisions channel. A card that starts with `Reports to:` begins its own tree: its goal is its `## Request`; test the cards under it against that goal, not the thread's, and give them no mark. The one card that starts with `Reports to:` that a thread card may create is the CEO's card of collected noticed items (`human-escalation.md`, "Relaying to the owner"); it is not tested. A card with none of these lines is not from a thread; skip this check.
 - `assignee`: a name from **May assign cards to**, exactly as written. The dispatcher drops cards for unknown names.
 - `title`: the outcome, not the activity ("Threat model for the billing API", not "Look at security").
 - `body`: self-contained. First resolve the work directory with `cat "$HERMES_HOME/org-workdir"` (see `artifacts.md`) and put the **absolute** path in the Output section. Never use `$HERMES_KANBAN_WORKSPACE`: it is deleted when your card completes, taking your reports' output with it. Use this template:
@@ -58,6 +59,8 @@ If this is not your work, complete with metadata.status "returned" and say why.
 ## Sent by
 <your profile name>, card <your card id>
 ```
+
+When the Thread check applies, the body starts with the line `Serves thread goal: <what it delivers>`, then a blank line, then `## Request`; the template above is otherwise unchanged.
 
 - `tenant`: leave it out, except on a client's root card, which gets `client-<slug>` (SKILL.md, client data). Cards you create while working a client card inherit your tenant; never set a different one.
 - **Never put your own card id in `parents`.** `parents` lists the cards a new card waits for. With your card as its parent, the child waits for you while you wait for it, and nothing runs again. The dependency goes the other way, and step 4 adds it with `kanban_link`.

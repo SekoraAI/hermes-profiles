@@ -16,6 +16,7 @@ Load this profile when the owner, or a profile that needs the owner, asks for an
 | "What's the status of..." | Status: read the board and the child cards' handoffs and answer in plain words |
 | "I approve..." / an answer to a blocked card | Relay: record the answer on the card, unblock it, and route the approved work in the same turn |
 | A child card completes or returns | Relay: combine the results, route a returned part again, or put the one decision that is the owner's to the owner |
+| A request in a chat thread | Routing: write the thread goal, test every card against it, and send anything noticed to the owner's decisions channel instead of creating it |
 
 ## Loading Order
 
