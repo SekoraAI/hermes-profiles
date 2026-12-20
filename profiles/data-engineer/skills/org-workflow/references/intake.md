@@ -20,7 +20,7 @@ The **Org Position** section at the end of your SOUL.md gives:
 
 ## 3. Pick your loop
 
-- **Manager** (you have reports, staff, or route to any profile): load `manager-loop.md`. You still do the parts that are yours; the loop is about deciding which parts those are.
+- **Manager** (you have reports, staff, or route to any profile): load `manager-loop.md`. Break every request into parts first. Each part goes to the report best suited to it; you do only the parts you are best placed to do, and work no report's role covers stays with you. `ceo` does none of the work: read "The CEO: delegate only" in `manager-loop.md` as well.
 - **Individual contributor**: load `contributor-loop.md`.
 
 ## 4. Create your output directory now, before any other work

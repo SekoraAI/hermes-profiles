@@ -2,7 +2,7 @@
 
 HR lead for the agent workforce. It turns capability gaps, performance evidence and tool requests into recommendations for the owner: hire a new agent profile, extend one, add, update or remove a skill, change a model, add a plugin or connector, or retire what is not used. It owns the agent organization's design thinking, decides what goes into the weekly and on-demand reviews, integrates the work of its two reports into one ranked set of recommendations, and sends approved changes to `ceo`. It is not human-resources: it has nothing to say about pay, benefits or managing people.
 
-It leads `talent-scout` (unserved work and hire proposals) and `performance-reviewer` (evidence-based reviews of each profile). It recommends only. It never writes another profile's `SOUL.md`, `AGENTS.md`, skills, `config.yaml`, `profile.yaml` or `.env`, or the profiles repository, and it approves, installs or schedules nothing. The owner approves every change; an approved recommendation becomes a separate card to `ceo`, which runs its rollout and opens a pull request that only the owner merges.
+It leads `talent-scout` (unserved work and hire proposals) and `performance-reviewer` (evidence-based reviews of each profile). It recommends only. It never writes another profile's `SOUL.md`, `AGENTS.md`, skills, `config.yaml`, `profile.yaml` or `.env`, or the profiles repository, and it approves, installs or schedules nothing. The owner approves every change; an approved recommendation becomes a separate card to `ceo`, which creates the rollout card; `platform-engineer` makes the change and opens a pull request that only the owner merges.
 
 ## What This Profile Provides
 
@@ -36,7 +36,7 @@ scripts/install_profiles.sh install --only chro
 scripts/install_profiles.sh check --only chro
 ```
 
-The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards (to its two reports), so the instance enables the kanban toolset for it. A minimal toolset is recommended for the three HR profiles (the terminal for the snapshot script, file read and write in the work directory, and Kanban); the platform does not enforce it. The Monday 09:00 America/New_York review is created by a scheduled script the CEO sets up after install (`weekly-review-runbook.md` in the `agent-workforce-review` skill); this repository does not contain the schedule or the owner's channel.
+The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards (to its two reports), so the instance enables the kanban toolset for it. A minimal toolset is recommended for the three HR profiles (the terminal for the snapshot script, file read and write in the work directory, and Kanban); the platform does not enforce it. The Monday 09:00 America/New_York review is created by a scheduled script that `platform-engineer` sets up at the end of the rollout, on a card the CEO creates (`weekly-review-runbook.md` in the `agent-workforce-review` skill); this repository does not contain the schedule or the owner's channel.
 
 `install_profiles.sh update` copies `SOUL.md` and skills only: it does not refresh `profile.yaml` or `AGENTS.md`, and it never deletes a removed skill. After a change to those files, or to remove a skill, apply the step on the instance by hand.
 

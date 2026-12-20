@@ -2,7 +2,7 @@
 
 Capability-gap scout and hire-proposal writer for the agent workforce. It reports to the [CHRO](../chro/README.md). It finds work the org could not serve: returned, rerouted and escalated cards, and requests with no owner. For each cluster it classifies the cards (misrouted, under-equipped, unserved, or a one-off), checks whether a routing fix, a skill or an extension of an existing profile would cover the work, and drafts a hire proposal (a new profile, or an extension) for the CHRO. There is no event hook on the board, so it finds these cards by scanning the board in the weekly review and on request.
 
-It is read-only and recommends only. A proposal can honestly end in "do not hire", and the cheaper options always come first. It writes a scope statement for the owner to approve, not a SOUL; nothing it writes can be installed. The owner approves every change, and an approved proposal becomes a card to `ceo`, which runs its rollout and opens a pull request that only the owner merges.
+It is read-only and recommends only. A proposal can honestly end in "do not hire", and the cheaper options always come first. It writes a scope statement for the owner to approve, not a SOUL; nothing it writes can be installed. The owner approves every change, and an approved proposal becomes a card to `ceo`, which creates the rollout card; `platform-engineer` makes the change and opens a pull request that only the owner merges.
 
 ## What It Reads, and What It Never Reads
 

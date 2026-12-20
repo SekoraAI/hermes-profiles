@@ -383,13 +383,19 @@ class Org:
                 "`kanban_complete` refuses a handoff with a missing pyramid or broken links, so fix what it lists and "
                 "call it again.")
         if p == self.ceo:
-            lines.append("- **Mode:** manager, and the top of the org. Follow `org-workflow` manager-loop; unassigned "
-                         "work comes to you. Escalate to the human principal with `org-workflow` human-escalation "
-                         "when no profile clearly owns the work or the decision is theirs.")
+            lines.append("- **Mode:** manager, the top of the org, delegate only. Follow `org-workflow` manager-loop and "
+                         "its section \"The CEO: delegate only\": you never do the work. Your own parts are the routing "
+                         "decision, putting to the human principal a decision only they can make, combining your reports' "
+                         "results, and "
+                         "the relay to the human principal. Assign every other part to the profile best suited to it; "
+                         "unassigned work comes to you to route. Escalate to the human principal with `org-workflow` "
+                         "human-escalation only when the decision is theirs or no profile can do the work; never to ask "
+                         "which profile should take it.")
         elif self.is_manager(p):
-            lines.append(f"- **Mode:** manager. Follow `org-workflow` manager-loop: do the parts only your role can "
-                         f"do, assign the rest as cards to the profiles below, wait for their results, combine them "
-                         f"and report back. Work none of them can do goes back to `{o['reports_to']}`.")
+            lines.append(f"- **Mode:** manager. Follow `org-workflow` manager-loop: break the request into parts; "
+                         f"assign each part that a profile below would solve better to that profile, as a card; do "
+                         f"yourself only the parts you are best placed to do; work no report's role covers stays with you; wait "
+                         f"for their results, combine them and report back. Work none of them can do goes back to `{o['reports_to']}`.")
         elif summary:
             lines.append(f"- **Mode:** individual contributor. Do the card, report back to whoever sent it, and return "
                          f"work that is not yours to `{o['reports_to']}`.")

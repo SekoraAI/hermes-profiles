@@ -52,9 +52,9 @@ If the credential is a profile's own `GITLAB_TOKEN`: revoke it in the service ac
 
 | Where | Do |
 |---|---|
-| Kanban card or comment | Rotate. Ask the CEO or the operator to remove or redact the text (the specialist cannot edit the board) |
+| Kanban card or comment | Rotate. Ask `ceo` to have the text removed or redacted: it creates the card (through `orchestrator`) for `platform-engineer`, naming the card and field, never the value. The instance operator may do it directly. The specialist cannot edit the board |
 | Pyramid or any file in the shared work directory | Replace the file with a redacted one **and delete the old versions** in the drive's version history; tell Sean the file location |
-| Memory | Ask the CEO or the operator who administers memory to delete the item. A finished card is stored too; a card text that carried the value needs the same request. Memory is recalled by every profile |
+| Memory | Ask `ceo` to have the item deleted (a card through `orchestrator` for `platform-engineer`, naming where it is, never the value), or the operator who administers memory. A finished card is stored too; a card text that carried the value needs the same request. Memory is recalled by every profile |
 | Session transcript | Sits in the profile's own database. Note it in the incident record; rotation is the control |
 | Chat message | The workspace owner removes it; rotate anyway |
 
@@ -66,7 +66,7 @@ If the credential is a profile's own `GITLAB_TOKEN`: revoke it in the service ac
 | **automation-manager** | By the finder, same turn | Opens a card for `security-engineer` only (the incident reaches the CTO through the summary of its own card); puts the incident first in its report; stops reviewing that work until Sean acknowledges rotation |
 | **security-engineer** | Card from the manager | Scope and window analysis, the incident note, the scanner gap (section 6) |
 | **cto** | The `SECURITY INCIDENT` summary of the manager's completed card, when the CTO sent the work (otherwise whoever sent it passes it on) | Aware that a team standard failed; owns the follow-up on the scanner and the standards |
-| **ceo** | Via the card | Relays to Sean's human channel; handles memory and board removals |
+| **ceo** | Via the card | Relays to the owner's human channel; creates the card (through `orchestrator`) for `platform-engineer` to make the memory and board removals |
 | **clo** | Only if personal data, client data or a client credential is involved | Decides on notification duties; for personal data the notification clock is short (often 72 hours from awareness) and the legal decision is not the team's |
 | **The client** | Only through Sean, and only for class E | Told by Sean what was exposed, what was rotated and the window. The client rotates their own credentials |
 
@@ -93,7 +93,7 @@ The key sits in `~/.hermes/profiles/n8n-operator/.env`, which every profile on t
 | 1. Revoke | **Sean**, at once, before anything else | Instance settings, n8n API: delete the **one** key that is in use. Name it by its label (`-a` or `-b`) and its expiry date, because after a rotation two keys exist for a short time. His login is not affected. Do not wait for the review to finish |
 | 2. Find what it did | Sean, with `security-engineer` | The workflow list sorted by last-updated time over the exposure window (workflow history on a non-Enterprise instance keeps 24 hours only). Look for changes not explained by an operator card. Workflows are drafts, but changes to the workflow settings field and `staticData` on a published workflow are live (`live-draft-flow.md`): check those first. Also look at new workflows (an inactive draft can carry an HTTP Request or Code node). Executions read with the key may have exposed personal data: tell the `clo` if so |
 | 3. Replace | Sean | Create a new key (Custom, six scopes, 90 days) with the **other** label, write it with the hidden-input command in the profile README, and run the presence check. Never through a card or chat |
-| 4. Repeat the checks | `ceo` | The post-install checks in `n8n-workflow-engineering`, `references/live-api-runbook.md`, before the next operator card |
+| 4. Repeat the checks | `platform-engineer`, on a card `ceo` creates through `orchestrator`, with the owner supervising | The post-install checks in `n8n-workflow-engineering`, `references/live-api-runbook.md`, recorded in the install note before the next operator card |
 | 5. Clean the trail | As section 3, class D | A key that reached a card, comment, pyramid, memory or shared-drive file |
 
 Signs the key may be exposed: the value appears in any tool output, card, pyramid or commit; the key shows up in a process listing or a command line; an API response shows a header the operator should not see; the operator reports a scope outside the six in the `GET /discover` answer. The operator stops and returns the card; it does not investigate with the key.

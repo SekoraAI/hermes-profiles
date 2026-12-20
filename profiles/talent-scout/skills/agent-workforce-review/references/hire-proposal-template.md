@@ -122,10 +122,10 @@ Card ids, pyramid paths, snapshot dossier path with `generated_at`. No card text
 
 HR stops at the proposal.
 
-1. The proposal reaches the owner in the weekly result or the on-demand result from `chro`, through the human channel the CEO configures.
+1. The proposal reaches the owner in the weekly result or the on-demand result from `chro`, through the CEO's human channel (configured on the instance at install).
 2. The owner decides.
 3. An approved proposal becomes a **separate card to `ceo`** that cites the proposal's pyramid path and `HP-<n>`. HR does not create it and does not assume it exists.
-4. `ceo` runs its profile rollout process and opens a pull request on the profiles repo that only the owner merges, for the parts that belong in the repo (the new profile's scaffold, SOUL and skills: channel (a) in `review-and-recommendation-format.md`). Everything else is applied on the instance (channel b: the model, a plugin or MCP server outside the repo, hooks) or by the owner (channel c: connector accounts, OAuth). `install_profiles.sh update` does not refresh `profile.yaml` or `AGENTS.md`, never deletes a skill, and sets a model only when it creates a profile, so the proposal's approval checklist lists each of those steps separately. Flagged connector or plugin parts get their security and legal review first: `chro` has already sent them to `ceo` with the proposal, and `ceo` routes them through `orchestrator`.
+4. `ceo` creates the rollout card (through `orchestrator`, naming `platform-engineer` as the executor). `platform-engineer` makes the change and opens a pull request on the profiles repo that only the owner merges, for the parts that belong in the repo (the new profile's scaffold, SOUL and skills: channel (a) in `review-and-recommendation-format.md`). Everything else is applied on the instance (channel b: the model, a plugin or MCP server outside the repo, hooks) or by the owner (channel c: connector accounts, OAuth). `install_profiles.sh update` does not refresh `profile.yaml` or `AGENTS.md`, never deletes a skill, and sets a model only when it creates a profile, so the proposal's approval checklist lists each of those steps separately. Flagged connector or plugin parts get their security and legal review first: `chro` has already sent them to `ceo` with the proposal, and `ceo` routes them through `orchestrator`.
 5. After the merge and the installation, `performance-reviewer` reviews the new profile at the review point.
 
 ## Extension proposal (options B and C)

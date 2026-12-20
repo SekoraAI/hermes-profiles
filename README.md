@@ -27,7 +27,7 @@ The profiles (`profiles/`) are Hermes-specific. The skills (`skills/`, one direc
 ```mermaid
 flowchart TD
     P(["👤 Human principal"])
-    ceo["CEO<br/><small>vision → strategy</small>"]
+    ceo["CEO<br/><small>communicate → delegate</small>"]
     chief_of_staff["chief-of-staff<br/><small>triage, briefing, memory</small>"]
     orchestrator["orchestrator<br/><small>decompose, route, synthesize</small>"]
 

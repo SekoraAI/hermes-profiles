@@ -1,7 +1,7 @@
 ---
 name: automation-team-standards
 description: "Use when taking in, triaging, building, reviewing or handing off automation work in the Automation team, on any platform. The team's shared standards: what a request must state before build, size and risk classes, the definition of done, the merge request review checklist, the secrets rule, naming and versioning, repository access, the client tenant rule, and the rules for draft-only live access to a platform instance (roles, the no-payload rule, the live draft to git flow)."
-version: 1.4.3
+version: 1.4.4
 author: Sekora AI
 license: MIT
 metadata:

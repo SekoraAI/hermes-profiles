@@ -242,6 +242,59 @@ class HandoffSummaryTest(OrgCase):
 
 
 @unittest.skipIf(yaml is None, "PyYAML not installed")
+class ModeLineTest(OrgCase):
+    """The generated Mode line: managers split and delegate by part; the CEO delegates only."""
+
+    def build(self) -> "sync_org.Org":
+        org = self.write_org(dict(ROUTED_ORG))
+        self.assertEqual(org.errors, [])
+        return org
+
+    @staticmethod
+    def mode(text: str) -> str:
+        lines = [line for line in text.splitlines() if line.startswith("- **Mode:**")]
+        assert len(lines) == 1, lines
+        return lines[0]
+
+    def test_manager_splits_and_delegates_by_part(self):
+        org = self.build()
+        for name, boss in (("cfo", "ceo"), ("chro", "ceo"), ("orchestrator", "ceo")):
+            with self.subTest(manager=name):
+                line = self.mode(org.soul_position(name))
+                self.assertTrue(line.startswith("- **Mode:** manager. Follow `org-workflow` manager-loop: "
+                                                "break the request into parts;"), line)
+                self.assertIn("assign each part that a profile below would solve better to that profile, as a card",
+                              line)
+                self.assertIn("do yourself only the parts you are best placed to do; "
+                              "work no report's role covers stays with you;", line)
+                self.assertTrue(line.endswith(f"Work none of them can do goes back to `{boss}`."), line)
+                # The old, narrower wording is gone.
+                self.assertNotIn("only your role can do", line)
+
+    def test_ceo_delegates_only(self):
+        line = self.mode(self.build().soul_position("ceo"))
+        self.assertTrue(line.startswith("- **Mode:** manager, the top of the org, delegate only."), line)
+        self.assertIn('its section "The CEO: delegate only": you never do the work.', line)
+        self.assertIn("Your own parts are the routing decision, putting to the human principal a decision only they "
+                      "can make, combining your reports' results, and the relay to the human principal.", line)
+        # The CEO frames the owner's decision; it does not decide in the owner's place.
+        self.assertNotIn("a decision only the human principal can make", line)
+        self.assertIn("unassigned work comes to you to route", line)
+        self.assertIn("never to ask which profile should take it", line)
+        # The general manager text that lets a manager do a part itself is not in the CEO's line.
+        self.assertNotIn("best placed to do", line)
+        self.assertNotIn("stays with you", line)
+        self.assertNotIn("only your role can do", line)
+
+    def test_contributors_unchanged(self):
+        org = self.build()
+        for name in ("analyst", "talent-scout"):
+            with self.subTest(contributor=name):
+                self.assertTrue(self.mode(org.soul_position(name)).startswith(
+                    "- **Mode:** individual contributor. Follow `org-workflow` contributor-loop"))
+
+
+@unittest.skipIf(yaml is None, "PyYAML not installed")
 class ExcludeFromRoutingTest(OrgCase):
     """`org.exclude_from_routing: true`: only the profile's manager may assign it cards."""
 

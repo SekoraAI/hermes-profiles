@@ -1,7 +1,7 @@
 ---
 name: org-design
 description: "Use when designing or changing the structure of an agent workforce: where a profile sits, who it reports to, how work is routed and escalated, whether a capability gap needs a new profile, an extension of one, or only a skill, and when a profile should be merged or retired. Covers team topology for agents, spans of control and the Kanban manager and contributor loops, decision rights, capability inventory, skill taxonomy and workforce planning from demand evidence."
-version: 2.0.0
+version: 2.0.1
 author: Hermes Agent community
 license: MIT
 metadata:
@@ -15,7 +15,7 @@ Methodology for designing the structure of a workforce of agent profiles: what e
 
 A profile is a role (its SOUL), a set of skills, a model, tools (toolsets, plugins, connectors) and a place in the org (its Org Position). Designing the workforce means choosing what goes in which profile, and the cheapest change that closes a gap.
 
-This skill is methodology only. Whoever uses it **recommends**: a structural change reaches the profiles repo through the rollout the CEO runs, as a pull request that only the owner merges. Evidence for a recommendation comes from `agent-workforce-review`.
+This skill is methodology only. Whoever uses it **recommends**: a structural change reaches the profiles repo through the rollout the CEO orders (executed by `platform-engineer`), as a pull request that only the owner merges. Evidence for a recommendation comes from `agent-workforce-review`.
 
 ## When to load
 

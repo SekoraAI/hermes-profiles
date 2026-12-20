@@ -97,7 +97,7 @@ A profile's description, `SOUL.md`, `AGENTS.md` and README are **not** in the sn
 |---|---|
 | `runs.total` | Runs started in the window by this profile. |
 | `runs.ended` | Of those, runs with an end time. |
-| `runs.by_outcome` | Count per run `outcome`; `none` when empty. Values on the board: `completed`, `blocked`, `review_requested`, `scheduled`, `changes_requested`, `crashed`, `timed_out`, `spawn_failed`, `gave_up`, `reclaimed`, `stale`. |
+| `runs.by_outcome` | Count per run `outcome`; `none` when empty. Values on the board: `completed`, `blocked`, `review_requested`, `scheduled`, `changes_requested`, `crashed`, `timed_out`, `spawn_failed`, `gave_up`, `reclaimed`, `stale`, `rate_limited`. |
 | `runs.by_status` | Count per run `status`. |
 | `runs.duration_seconds` | `n`, `mean`, `median` over runs with both a start and an end time. A run ends when the card blocks, so time spent waiting on child cards is not in it. |
 | `cards.total`, `cards.by_status` | Cards assigned to the profile that were created or completed in the window, or are still open. |
@@ -141,4 +141,4 @@ From the repository root (a contributor or the owner runs these, not an HR profi
 python3 -m unittest discover -s skills/agent-workforce-review/scripts
 ```
 
-The tests build synthetic fixtures in a temporary directory; fake secrets are assembled at run time. They pass on Python 3.9 and later. A change to the script is made through the rollout the CEO runs, with the tests run and the change reviewed by `security-engineer`.
+The tests build synthetic fixtures in a temporary directory; fake secrets are assembled at run time. They pass on Python 3.9 and later. A change to the script is made through the rollout the CEO orders (executed by `platform-engineer`), with the tests run and the change reviewed by `security-engineer`.
