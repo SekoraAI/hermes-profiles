@@ -9,26 +9,37 @@ Marks, read from the FIRST non-empty line of a card body (optional markdown head
   Serves thread goal: <line>   on a card the thread's goal needs
 
 Every card subscribed to an in-scope Slack thread is classified:
-  SERVES  the root card; an ancestor of the root (parent links); or a card with the Serves mark
+  SERVES  a root card; an ancestor of a root (parent links); or a card with the Serves mark
   OFF     anything else. An OPEN off-goal card (status not done or archived) is a finding.
           A DELIVERED off-goal card (done or archived) is reported as history only: its messages
           were already delivered and nothing further can be recalled.
 
+Roots: every card carrying the Thread goal mark, plus the card given with --root or --root-for. A given
+root that carries no mark is labelled "(given, not marked)". Two distinct roots in one thread is a finding.
+
 Scope: a thread is in scope when at least one of its subscriptions was created on or after --since
-(default: the rule date, 2026-12-20 00:00 at UTC-05:00). Older-only threads are not checked, because the
-rule is not retroactive. --thread checks one thread regardless of its date.
+(default: the rule date, 2026-12-20 00:00 at UTC-05:00). A card subscribed twice to the same thread counts
+with its latest subscription. Older-only threads are not checked, because the rule is not retroactive.
+--thread checks one thread regardless of its date.
+
+Client cards: a card whose tenant starts with "client-", and every card linked to one through parent links
+or through child links, is excluded before anything is reported. The output carries no id, status, thread,
+title or error text for it, only the number of cards excluded. A card whose tenant or links cannot be read
+is not reported either; the run then exits 2.
 
 Findings (exit 1): an open OFF card; an in-scope thread with no root; an in-scope thread with two roots.
 Exit 2: the board could not be read completely (hermes missing or not executable, timeout, non-zero exit,
-unknown card, unparseable output, or --thread matched nothing). An incomplete read is never reported clean.
+unknown card, malformed or unexpected output, a card whose tenant or links cannot be read, or --thread
+matched nothing). An incomplete read is never reported clean. Error lines are fixed text: the operation and
+its exit status. Nothing the CLI printed is relayed, on stdout or on stderr.
 Exit 0: every in-scope thread has one root and no open OFF card.
 
 FLOW METRICS (printed on every run; the weekly review cites them):
   Lead, marks at creation:  marked_share = cards with a Thread goal or Serves mark
                                            / cards subscribed in in-scope threads.
-                            Target: 100 %. Caveat: the claim-time safeguard removes unmarked thread
-                            subscriptions when a card is claimed, so this share can rise without any
-                            better writing. Read it together with the safeguard's removal log.
+                            Target: 100 %. Caveat: a card that is claimed without a mark loses its
+                            thread subscription at claim, so this share can rise without any better
+                            writing.
   Lag, leakage after the fact: open_off_per_thread = open OFF cards / in-scope threads.
                             Target: 0. Counts only cards still subscribed and still open.
   Delivered OFF is shown beside it and is never counted against the target.
@@ -38,7 +49,7 @@ FLOW METRICS (printed on every run; the weekly review cites them):
 Usage:
   thread_scope_audit.py --all-threads                      weekly check: every in-scope thread
   thread_scope_audit.py --thread <thread id> --root <root card id>   one thread, known root
-  add --titles to print card titles (not for the weekly result: it quotes no card text)
+  add --titles to print card titles, in text and JSON (not for the weekly result: it quotes no card text)
   add --json for machine-readable output
 """
 import argparse
@@ -56,45 +67,101 @@ RULE_DATE = "2026-12-20"
 UTC_MINUS_5 = timezone(timedelta(hours=-5))  # owner's local time in December (EST)
 SLACK = "slack"
 DELIVERED = {"done", "archived"}
+CLIENT_PREFIX = "client-"
 MARK_ROOT = re.compile(r"^(?:#+\s*)?Thread goal:\s*\S", re.I)
 MARK_SERVES = re.compile(r"^(?:#+\s*)?Serves thread goal:\s*\S", re.I)
 
 
 class BoardError(Exception):
-    """The board could not be read for this call. The run then cannot be clean."""
+    """The board could not be read for this call. The run then cannot be clean.
+
+    The message is always fixed text written here (operation, exit status), never CLI output or card data.
+    """
 
 
 def parse_json(text, what):
-    """Return the first JSON value that starts at the beginning of a line.
+    """Return the JSON value that starts at the beginning of a line and is the rest of the output.
 
     `hermes` prints warnings (for example an update notice) before the JSON, so the first '[' or '{'
-    anywhere in the text is not reliable. A JSON value always starts a line in this CLI's output.
+    anywhere in the text is not reliable. A JSON value always starts a line in this CLI's output and
+    nothing follows it: output with anything after the first value (text, a second value) is rejected,
+    not trimmed.
     """
     dec = json.JSONDecoder()
     pos = 0
     for line in text.splitlines(keepends=True):
         if line[:1] in ("[", "{"):
             try:
-                obj, _ = dec.raw_decode(text, pos)
-                return obj
+                obj, end = dec.raw_decode(text, pos)
             except json.JSONDecodeError:
-                pass
+                pos += len(line)
+                continue
+            if text[end:].strip():
+                raise BoardError(f"{what}: unexpected output after the JSON value")
+            return obj
         pos += len(line)
-    raise BoardError(f"{what}: no JSON in the output")
+    raise BoardError(f"{what}: no JSON value in the output")
 
 
 def hermes_cmd(binary, *args, timeout=120):
-    what = "hermes kanban " + " ".join(args[:2])
+    what = "hermes kanban " + args[0]  # the operation only: no card id, no binary path
     try:
         p = subprocess.run([binary, "kanban", *args], capture_output=True, text=True, timeout=timeout)
-    except FileNotFoundError:
-        raise BoardError(f"'{binary}' not found")
     except subprocess.TimeoutExpired:
-        raise BoardError(f"{what}: timed out after {timeout}s")
+        raise BoardError(f"{what}: timed out after {timeout}s") from None
+    except OSError:  # missing, not executable, or any other failure to start it
+        raise BoardError(f"{what}: the hermes command could not be run") from None
     if p.returncode != 0:
-        last = ((p.stdout + p.stderr).strip().splitlines() or [""])[-1]
-        raise BoardError(f"{what}: exit {p.returncode}: {last[:200]}")
+        raise BoardError(f"{what}: exit {p.returncode}")
     return parse_json(p.stdout, what)
+
+
+def _str(v):
+    return isinstance(v, str) and bool(v)
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _opt_str(v):
+    return v is None or isinstance(v, str)
+
+
+def check_subs(rows):
+    """notify-list must be a list of subscription objects with the fields the audit reads."""
+    bad = BoardError("hermes kanban notify-list: unexpected output shape")
+    if not isinstance(rows, list):
+        raise bad
+    for r in rows:
+        if not isinstance(r, dict):
+            raise bad
+        if not _str(r.get("task_id")) or not isinstance(r.get("platform"), str) or not _num(r.get("created_at")):
+            raise bad
+        if "chat_id" not in r or "thread_id" not in r or not _opt_str(r["chat_id"]) or not _opt_str(r["thread_id"]):
+            raise bad
+        if r["platform"] == SLACK and r["thread_id"] and not _str(r["chat_id"]):
+            raise bad
+    return rows
+
+
+def check_show(obj, tid):
+    """show must be the card asked for, with status, tenant and both link lists readable."""
+    bad = BoardError("hermes kanban show: unexpected output shape")
+    if not isinstance(obj, dict) or not isinstance(obj.get("task"), dict):
+        raise bad
+    t = obj["task"]
+    if t.get("id") != tid or not _str(t.get("status")):
+        raise bad
+    if "tenant" not in t or not _opt_str(t["tenant"]):  # tenant unreadable: fail closed
+        raise bad
+    if not _opt_str(t.get("title")) or not _opt_str(t.get("body")):
+        raise bad
+    for k in ("parents", "children"):
+        v = obj.get(k)
+        if not isinstance(v, list) or not all(_str(x) for x in v):
+            raise bad
+    return obj
 
 
 def first_line(body):
@@ -105,7 +172,7 @@ def first_line(body):
 
 
 class Board:
-    """Caches `show` results. A failed show is cached too, so it is reported once and never guessed."""
+    """Caches validated `show` results. A failed show is cached too, so it is never guessed."""
 
     def __init__(self, fetch, workers):
         self.fetch = fetch
@@ -114,7 +181,7 @@ class Board:
 
     def _try(self, tid):
         try:
-            return self.fetch("show", tid, "--json")
+            return check_show(self.fetch("show", tid, "--json"), tid)
         except BoardError as e:
             return e
 
@@ -135,34 +202,61 @@ class Board:
         return v
 
 
+def is_client(show):
+    tenant = show["task"]["tenant"]
+    return isinstance(tenant, str) and tenant.strip().lower().startswith(CLIENT_PREFIX)
+
+
+def client_linked(board, tid):
+    """True when the card is a client card or reaches one through parent links or through child links.
+
+    Each direction is followed on its own (parents of parents, children of children), so the walk stays
+    inside the card's own tree. Raises BoardError when any card on the way cannot be read: the caller then
+    treats the card as not checked and never reports it.
+    """
+    if is_client(board.get(tid)):
+        return True
+    for key in ("parents", "children"):
+        seen, frontier = {tid}, [tid]
+        while frontier:
+            nxt = []
+            for t in frontier:
+                for n in board.get(t)[key]:
+                    if n not in seen:
+                        seen.add(n)
+                        nxt.append(n)
+            board.load(nxt)
+            for n in nxt:
+                if is_client(board.get(n)):
+                    return True
+            frontier = nxt
+    return False
+
+
 def ancestors(board, roots):
     seen, stack = set(), list(roots)
     while stack:
         t = stack.pop()
-        for p in board.get(t).get("parents") or []:
+        for p in board.get(t)["parents"]:
             if p not in seen:
                 seen.add(p)
                 stack.append(p)
     return seen
 
 
-def audit_thread(board, key, tids, forced_root=None):
+def audit_thread(board, key, tids, forced_root=None, titles=False):
+    """Classify the cards of one thread. Every card passed in has already been read and is not a client card."""
     chat, thread = key
-    res = {"chat": chat, "thread": thread, "cards": [], "roots": [], "findings": [], "errors": [],
-           "marked": 0, "open_off": 0, "delivered_off": 0, "parent_only": 0}
-    board.load(list(tids) + ([forced_root] if forced_root else []))
-    tasks = {}
-    for t in list(tids) + ([forced_root] if forced_root else []):
-        try:
-            tasks[t] = board.get(t)
-        except BoardError as e:
-            res["errors"].append(f"{t}: {e}")
+    res = {"chat": chat, "thread": thread, "cards": [], "roots": [], "root_given": None, "findings": [],
+           "errors": [], "marked": 0, "open_off": 0, "delivered_off": 0, "parent_only": 0}
+    tasks = {t: board.get(t) for t in tids}
 
-    marked_root = {t for t, s in tasks.items() if t in tids and MARK_ROOT.match(first_line(s["task"].get("body")))}
-    marked_serves = {t for t, s in tasks.items() if t in tids and MARK_SERVES.match(first_line(s["task"].get("body")))}
-    roots = [forced_root] if forced_root else sorted(marked_root)
+    marked_root = {t for t, s in tasks.items() if MARK_ROOT.match(first_line(s["task"].get("body")))}
+    marked_serves = {t for t, s in tasks.items() if MARK_SERVES.match(first_line(s["task"].get("body")))}
+    roots = sorted(marked_root | ({forced_root} if forced_root else set()))
     res["roots"] = roots
-    res["root_given"] = bool(forced_root)
+    if forced_root and forced_root not in marked_root:
+        res["root_given"] = forced_root  # labelled "(given, not marked)"
     if not roots:
         res["findings"].append("no root card: no card in the thread carries the Thread goal mark")
     if len(roots) > 1:
@@ -173,14 +267,12 @@ def audit_thread(board, key, tids, forced_root=None):
         try:
             for t in ancestors(board, roots):
                 serves_via.setdefault(t, "parent of the root")
-        except BoardError as e:
-            res["errors"].append(f"ancestors of root: {e}")
+        except BoardError:
+            res["errors"].append("hermes kanban show: the parent links of a root could not all be read")
     for t in marked_serves:
         serves_via.setdefault(t, "Serves mark")
 
     for t in sorted(tids):
-        if t not in tasks:
-            continue
         tk = tasks[t]["task"]
         marked = t in marked_root or t in marked_serves
         res["marked"] += marked
@@ -194,8 +286,10 @@ def audit_thread(board, key, tids, forced_root=None):
                 res["findings"].append(f"open off-goal card {t}")
             else:
                 res["delivered_off"] += 1
-        res["cards"].append({"id": t, "status": tk["status"], "state": state, "verdict": verdict,
-                             "reason": serves_via.get(t, ""), "title": tk.get("title", "")})
+        c = {"id": t, "status": tk["status"], "state": state, "verdict": verdict, "reason": serves_via.get(t, "")}
+        if titles:
+            c["title"] = tk.get("title") or ""
+        res["cards"].append(c)
     return res
 
 
@@ -212,6 +306,21 @@ def parse_since(text):
     return d.timestamp()
 
 
+def classify(board, tids):
+    """Split cards into (company, client-linked count, unreadable count). Only company cards are reported."""
+    board.load(tids)
+    company, excluded, unreadable = set(), 0, 0
+    for t in tids:
+        try:
+            if client_linked(board, t):
+                excluded += 1
+            else:
+                company.add(t)
+        except BoardError:
+            unreadable += 1
+    return company, excluded, unreadable
+
+
 def main(argv=None, fetch=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--thread", help="Slack thread id (message timestamp)")
@@ -222,7 +331,7 @@ def main(argv=None, fetch=None):
                     help="root card for a thread whose root predates the Thread goal mark (repeatable, "
                          "with --all-threads). Named in the result as 'given', so it is not hidden.")
     ap.add_argument("--since", default=RULE_DATE, help="scope cut-off, YYYY-MM-DD (default: rule date)")
-    ap.add_argument("--titles", action="store_true")
+    ap.add_argument("--titles", action="store_true", help="include card titles (text and JSON)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--hermes", default=os.environ.get("HERMES_BIN", "hermes"))
@@ -244,37 +353,66 @@ def main(argv=None, fetch=None):
     since = parse_since(a.since)
     fetch = fetch or functools.partial(hermes_cmd, vars(a)["hermes"])
 
-    report = {"since": a.since, "threads": [], "out_of_scope_threads": 0, "errors": [], "board": None}
+    report = {"since": a.since, "threads": [], "out_of_scope_threads": 0, "excluded_client_cards": 0,
+              "unreadable_cards": 0, "errors": [], "board": None}
     try:
-        subs = fetch("notify-list", "--json")
+        subs = check_subs(fetch("notify-list", "--json"))
     except BoardError as e:
-        report["errors"].append(f"notify-list: {e}")
+        report["errors"].append(str(e))
         return emit(report, a, 2)
 
-    by = defaultdict(dict)  # (chat, thread) -> {card: subscription created_at}
+    by = defaultdict(dict)  # (chat, thread) -> {card: latest subscription created_at}
     for s in subs:
-        if s.get("platform") != SLACK or not s.get("thread_id"):
+        if s["platform"] != SLACK or not s["thread_id"]:
             continue
         if a.thread and s["thread_id"] != a.thread:
             continue
         if a.chat and s["chat_id"] != a.chat:
             continue
-        by[(s["chat_id"], s["thread_id"])][s["task_id"]] = s.get("created_at") or 0
+        cards = by[(s["chat_id"], s["thread_id"])]
+        cards[s["task_id"]] = max(cards.get(s["task_id"], s["created_at"]), s["created_at"])
 
+    def in_scope(cards):
+        return bool(cards) and (bool(a.thread) or any(ts >= since for ts in cards.values()))
+
+    candidates = {}
+    for key, cards in by.items():
+        if in_scope(cards):
+            candidates[key] = cards
+        else:
+            report["out_of_scope_threads"] += 1
+
+    # Client boundary, before anything is reported: read every candidate card and every given root.
     board = Board(fetch, a.workers)
+    forced_for = {key: (a.root or root_for.get(key[1])) for key in candidates}
+    every = sorted({t for cards in candidates.values() for t in cards} | {r for r in forced_for.values() if r})
+    company, excluded, unreadable = classify(board, every)
+    report["excluded_client_cards"] = excluded
+    report["unreadable_cards"] = unreadable
+    if unreadable:
+        report["errors"].append(f"hermes kanban show: {unreadable} card(s) could not be read in full; "
+                                f"not reported and not checked")
+
     scoped = {}
-    for key, cards in sorted(by.items()):
-        if a.thread or any(ts >= since for ts in cards.values()):
-            scoped[key] = set(cards)
+    for key, cards in candidates.items():
+        kept = {t: ts for t, ts in cards.items() if t in company}
+        if not kept:
+            continue  # only client or unreadable cards: the thread is not reported
+        if in_scope(kept):
+            scoped[key] = kept
         else:
             report["out_of_scope_threads"] += 1
     if a.thread and not scoped:
-        report["errors"].append(f"--thread {a.thread}: no subscription found (check the id and --chat)")
+        if not report["errors"]:
+            report["errors"].append("--thread: no reportable subscription found (check the id and --chat)")
         return emit(report, a, 2)
 
     for key in sorted(scoped):
-        forced = a.root or root_for.get(key[1])
-        report["threads"].append(audit_thread(board, key, scoped[key], forced_root=forced))
+        forced = forced_for[key]
+        if forced and forced not in company:
+            report["errors"].append("a given root card is a client card or could not be read; it is not used")
+            forced = None
+        report["threads"].append(audit_thread(board, key, set(scoped[key]), forced_root=forced, titles=a.titles))
 
     report["errors"] += [e for th in report["threads"] for e in th["errors"]]
     n = len(report["threads"])
@@ -305,8 +443,8 @@ def emit(report, a, code):
     for e in report["errors"]:
         print(f"  BOARD/READ ERROR: {e}")
     for th in report.get("threads", []):
-        root_note = " (given, not marked)" if th.get("root_given") and th["roots"] else ""
-        print(f"thread {th['chat']}/{th['thread']}: roots {','.join(th['roots']) or 'none'}{root_note}; "
+        roots = [r + (" (given, not marked)" if r == th["root_given"] else "") for r in th["roots"]]
+        print(f"thread {th['chat']}/{th['thread']}: roots {', '.join(roots) or 'none'}; "
               f"{len(th['cards'])} subscribed, "
               f"{sum(1 for c in th['cards'] if c['verdict'] == 'ok')} serve, "
               f"{th['open_off']} open off-goal, {th['delivered_off']} delivered off-goal, "
@@ -317,10 +455,11 @@ def emit(report, a, code):
             else:
                 line = f"   OFF  {c['id']}  [{c['status']}] {c['state']}"
             if a.titles:
-                line += f"  {c['title'][:90]}"
+                line += f"  {c.get('title', '')[:90]}"
             print(line)
         for f in th["findings"]:
             print(f"   finding: {f}")
+    print(f"client cards excluded (not listed): {report['excluded_client_cards']}")
     if report.get("board"):
         print(f"pre-rule threads not checked: {report['board']['pre_rule_threads_not_checked']}")
     m = report.get("metrics")
@@ -332,5 +471,21 @@ def emit(report, a, code):
     return code
 
 
+def run_safe(argv=None):
+    """Any unexpected failure is exit 2 with a fixed line, never a traceback that could carry card data."""
+    try:
+        return main(argv)
+    except SystemExit:
+        raise
+    except Exception:
+        args = sys.argv[1:] if argv is None else argv
+        if "--json" in args:
+            print(json.dumps({"errors": ["internal error: the audit did not finish"], "threads": []}))
+        else:
+            print("Thread-scope audit: internal error, the audit did not finish. Exit 2.")
+            print("  BOARD/READ ERROR: internal error")
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_safe())
