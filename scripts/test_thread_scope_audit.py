@@ -11,6 +11,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import thread_scope_audit as tsa  # noqa: E402
@@ -260,6 +261,16 @@ class ClientBoundary(unittest.TestCase):
         self.assert_clean_of_client(out)
         self.assertEqual(json.loads(out)["excluded_client_cards"], 3)
 
+    def test_given_root_that_is_a_client_card_is_dropped(self):
+        for argv in (["--all-threads", "--root-for", f"{THREAD_NEW}=clientchild"],
+                     ["--all-threads", "--root-for", f"{THREAD_NEW}=clientroot"],
+                     ["--thread", THREAD_NEW, "--root", "clientroot"]):
+            code, out = run(self.board(), argv)
+            self.assertEqual(code, 2, argv)
+            self.assertIn("BOARD/READ ERROR: a given root card is a client card or could not be read; "
+                          "it is not used", out)
+            self.assert_clean_of_client(out)
+
     def test_unreadable_ancestry_fails_closed(self):
         # The card's parent cannot be read: tenant of the tree unknown, so the card is not reported, exit 2.
         cards = {"r": card("r", "running", ROOT), "u": card("u", "todo", "x", parents=["gone"])}
@@ -320,6 +331,35 @@ class Errors(unittest.TestCase):
     def test_parse_json_skips_warning_text(self):
         text = "⚠ update pulled code [see docs]\n  Run `hermes update` {now}\n[\n  {\"a\": 1}\n]\n"
         self.assertEqual(tsa.parse_json(text, "x"), [{"a": 1}])
+
+    def test_parse_json_malformed_value_then_valid_value_raises(self):
+        with self.assertRaises(tsa.BoardError):
+            tsa.parse_json('{"bad": }\n[]\n', "notify-list")
+
+    def test_parse_json_non_standard_constants_raise(self):
+        for const in ("NaN", "Infinity", "-Infinity"):
+            text = '[{"task_id": "r", "created_at": %s}]\n' % const
+            with self.assertRaises(tsa.BoardError) as cm:
+                tsa.parse_json(text, "notify-list")
+            self.assertEqual(str(cm.exception), "notify-list: non-standard number in the output")
+
+    def test_parse_json_large_integer_is_a_number(self):
+        big = int("9" * 400)
+        self.assertEqual(tsa.parse_json("[%d]\n" % big, "x"), [big])
+        self.assertTrue(tsa._num(big))
+
+    def test_unexpected_exception_is_one_fixed_line_exit_2(self):
+        text = ("Thread-scope audit: internal error, the audit did not finish. Exit 2.\n"
+                "  BOARD/READ ERROR: internal error\n")
+        as_json = json.dumps({"errors": ["internal error: the audit did not finish"], "threads": []}) + "\n"
+        with mock.patch.object(tsa, "main", side_effect=RuntimeError(MARKER)):
+            for mode, expected in (([], text), (["--json"], as_json)):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = tsa.run_safe(["--all-threads"] + mode)
+                self.assertEqual(code, 2)
+                self.assertEqual(out.getvalue(), expected)
+                self.assertEqual(err.getvalue(), "")
 
     def test_parse_json_no_json_raises(self):
         with self.assertRaises(tsa.BoardError):
@@ -387,6 +427,14 @@ class Shapes(unittest.TestCase):
                        "not an object"):
             code, out = self.run_subs([sub("r", NEW), broken])
             self.assertEqual(code, 2, broken)
+
+    def test_non_finite_timestamps_are_exit_2(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            for rows in ([dict(sub("r", NEW), created_at=bad)],
+                         [dict(sub("r", NEW), created_at=bad), sub("r", NEW)],
+                         [sub("r", NEW), dict(sub("r", NEW), created_at=bad)]):
+                code, out = self.run_subs(rows)
+                self.assertEqual(code, 2, (bad, rows))
 
     def test_malformed_show_is_exit_2(self):
         good = card("r", "running", ROOT)

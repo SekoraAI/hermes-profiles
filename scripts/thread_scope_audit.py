@@ -29,7 +29,8 @@ is not reported either; the run then exits 2.
 
 Findings (exit 1): an open OFF card; an in-scope thread with no root; an in-scope thread with two roots.
 Exit 2: the board could not be read completely (hermes missing or not executable, timeout, non-zero exit,
-unknown card, malformed or unexpected output, a card whose tenant or links cannot be read, or --thread
+unknown card, malformed or unexpected output (including a line that starts with '[' or '{' and does not
+decode, and a NaN or infinite timestamp), a card whose tenant or links cannot be read, or --thread
 matched nothing). An incomplete read is never reported clean. Error lines are fixed text: the operation and
 its exit status. Nothing the CLI printed is relayed, on stdout or on stderr.
 Exit 0: every in-scope thread has one root and no open OFF card.
@@ -56,6 +57,7 @@ import argparse
 import concurrent.futures as cf
 import functools
 import json
+import math
 import os
 import re
 import subprocess
@@ -85,17 +87,20 @@ def parse_json(text, what):
     `hermes` prints warnings (for example an update notice) before the JSON, so the first '[' or '{'
     anywhere in the text is not reliable. A JSON value always starts a line in this CLI's output and
     nothing follows it: output with anything after the first value (text, a second value) is rejected,
-    not trimmed.
+    not trimmed. A line that starts with '[' or '{' but does not decode is rejected too, never skipped,
+    and so are the non-standard constants NaN, Infinity and -Infinity.
     """
-    dec = json.JSONDecoder()
+    def no_constant(_name):  # NaN, Infinity, -Infinity are not JSON numbers: reject, never compare them
+        raise BoardError(f"{what}: non-standard number in the output")
+
+    dec = json.JSONDecoder(parse_constant=no_constant)
     pos = 0
     for line in text.splitlines(keepends=True):
         if line[:1] in ("[", "{"):
             try:
                 obj, end = dec.raw_decode(text, pos)
             except json.JSONDecodeError:
-                pos += len(line)
-                continue
+                raise BoardError(f"{what}: malformed JSON in the output") from None
             if text[end:].strip():
                 raise BoardError(f"{what}: unexpected output after the JSON value")
             return obj
@@ -121,7 +126,8 @@ def _str(v):
 
 
 def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    """A number the audit can compare: an int, or a finite float (not NaN, not infinite)."""
+    return (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and math.isfinite(v))
 
 
 def _opt_str(v):
