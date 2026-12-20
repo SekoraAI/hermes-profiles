@@ -34,14 +34,40 @@ On an instance set up with the org workflow, `kanban_complete` checks your hando
 - `metadata` is missing or has no valid `status`;
 - `metadata.pyramid` is missing (for `done`), or is not `<work dir>/<root card id>/<your card id>/00-index.md`, or does not exist;
 - a link in any `.md` file of your pyramid does not resolve;
-- `summary` contains the text of other arguments.
+- `summary` contains the text of other arguments;
+- what the gateway would upload to people is not readable in a chat: an attachment is a `00-index.md` or a Markdown file with local links, a `done` does not attach the brief `00-brief.txt` from your pyramid directory, the brief breaks its rules, or `summary` names an existing Markdown file by a bare path (*The brief for people* below).
 
 A refusal leaves your card unchanged and still yours. Fix what it lists and call `kanban_complete` again:
 
 - **Not in the work directory, or wrong directory name:** your pyramid is somewhere else, usually the workspace (`pwd`). Move it to your output directory (`mv`).
 - **Broken link:** correct the path. Link to another profile's pyramid by its **absolute** path; relative links between pyramids are easy to get wrong by a directory level. A path that contains spaces must be written as `[text](</path with spaces/00-index.md>)` or with each space as `%20`; a bare path stops at the first space.
+- **Attachment or brief refused:** take `00-index.md` (and any Markdown file with local links) out of `artifacts`, write or fix `00-brief.txt` as below, and attach it. Do not change the links in your pyramid: they are right for agents.
 
 Never report a path outside the work directory.
+
+## The brief for people: `00-brief.txt`
+
+The gateway uploads every file in `artifacts` to the chats that follow the card, such as a Slack channel. A Markdown file is rendered there, and its links resolve against the chat's host, not this one: every local link in a pyramid, relative or absolute, opens "Not Found". Agents read your pyramid by path, so it keeps its local links; people get a short plain-text brief instead. Write it last, in your output directory, as `00-brief.txt`:
+
+- **What it says:** the result and the decisions from your L1 summary, in plain sentences, and what is left. A screen at most. It adds nothing the pyramid does not say.
+- **No link syntax:** no `[text](target)` and no `<...>`. A URL stands on its own.
+- **Only links a reader can open:** the PR/MR URL in `metadata.pr_url`, or another `https://` URL on github.com or gitlab.com. Leave anything else out (a synced-drive URL, localhost, an IP address), or write it as text without `https://`.
+- **Local paths are labelled text:** start each line that names a local path with `Local path (on the Hermes host, not a link): `.
+- **Attach it instead of the index:** `artifacts` is `["<abs path>/00-brief.txt"]`, plus any real deliverable a person should get (PDF, chart, spreadsheet). Never attach `00-index.md` or a Markdown file with local links. `metadata.pyramid` and the `Pyramid:` path in `summary` still name `00-index.md`: that is the handoff for agents.
+- **The summary path:** the gateway also uploads every existing file whose bare path appears in `summary`; a path with spaces is not picked up. If your pyramid path has no spaces, write it in backticks: ``Pyramid: `<abs path>/00-index.md` ``.
+
+```
+<what was asked, in a few words>
+
+Result: <one or two sentences>
+Decisions: <one line each>
+Left to do: <what is left, or nothing>
+
+Pull request (draft): https://github.com/<org>/<repo>/pull/<n>
+Local path (on the Hermes host, not a link): <abs path>/00-index.md
+```
+
+A `returned` or `reroute` handoff needs no brief, but may not attach `00-index.md` either. A profile that writes no pyramid (`handoff: summary`) writes no brief.
 
 ## What to pass on
 
@@ -49,7 +75,7 @@ Call `kanban_complete` with exactly these arguments:
 
 - `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
 - `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
-- `artifacts`: `["<abs path>/00-index.md"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message.
+- `artifacts`: `["<abs path>/00-brief.txt"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message. Never `00-index.md` (*The brief for people* above).
 
 ## Reading other profiles' output
 
