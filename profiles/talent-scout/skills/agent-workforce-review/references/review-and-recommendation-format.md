@@ -52,9 +52,10 @@ Contradicted / Unverified / Not checkable); cause where established; link to the
 ## Delegation (managers only)
 The screen state and its figures (ended runs without platform runs, done completions, dependency waits,
 lower bound of completions with no wait, the direct reports' ended runs). Cards checked k of N done cards,
-by shape. For solo done cards: own part, report's work, cannot be told. The verdict word from the
-delegation check. For `ceo`: the measure (done cards with no delegated card) and how many cards could not
-be reached. Say where the board cannot tell.
+by shape, and how many solo done cards were reachable (today the snapshot lists none: the verdict is
+Cannot be told, and the review says why). For solo done cards: own part, report's work, cannot be told. The verdict word from the
+delegation check. For `ceo`: the measure (done completions with no wait, a lower bound from the counts, not a
+finding) and how many cards could not be reached. Say where the board cannot tell.
 
 ## What works
 Findings that support "no change" or "keep": confirmed work, stable setup. No filler.

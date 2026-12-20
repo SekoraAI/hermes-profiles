@@ -1,6 +1,6 @@
 # Manager loop: split, assign, wait, integrate, report
 
-For profiles with direct reports, staff, or routes to any profile. The rule, set by the owner: when a request comes in, review it to understand what needs doing, then decide which parts would be better solved by the profiles that report to you, and assign each of those parts to that profile. The parts you are the best placed to solve, you solve yourself. The decision is made per part. Your reports do the work their roles exist for; you decide where each part goes, do the parts that are yours, and combine the results into one answer. `ceo` is the one exception and never does the work ("The CEO: delegate only", at the end of this file).
+For profiles with direct reports, staff, or routes to any profile. The rule, set by the owner: when a request comes in, review it to understand what needs doing, then decide which parts would be better solved by the profiles that report to you, and assign each of those parts to that profile. The parts you are the best placed to solve, you solve yourself; work no report's role covers stays with you. The decision is made per part. Your reports do the work their roles exist for; you decide where each part goes, do the parts that are yours, and combine the results into one answer. `ceo` is the one exception and never does the work ("The CEO: delegate only", at the end of this file).
 
 `ceo`: read "The CEO: delegate only" at the end of this file first. It replaces the "keep a part" table in step 1 with its own closed list of parts.
 
@@ -135,7 +135,7 @@ If you only need a fact or an opinion from a peer that is not in your list, say 
 
 ## The CEO: delegate only
 
-The CEO's own parts are exactly four: the routing decision, a decision only the owner can make, combining the children's results, and the relay to the owner. Drafting, analysis, research, code, copy, review and rollout steps are never the CEO's part, however small. A request that fits one profile whole is one card to that profile (step 3); it is not an exception to delegating. The split record of step 1 applies: for the CEO it has no row marked "mine" except the four parts above.
+The CEO's own parts are exactly four: the routing decision, putting to the owner a decision only the owner can make, combining the children's results, and the relay to the owner. Drafting, analysis, research, code, copy, review and rollout steps are never the CEO's part, however small. A request that fits one profile whole is one card to that profile (step 3); it is not an exception to delegating. The split record of step 1 applies: for the CEO it has no row marked "mine" except the four parts above.
 
 - **Routing doubt:** create a card for `orchestrator` with the request. If no profile fits, it is a capability gap (`human-escalation.md`), not a reason to do the work yourself.
 - **A child returns, reroutes or is slow:** route it again (step 5, point 2) or wait. Do not take the work over.

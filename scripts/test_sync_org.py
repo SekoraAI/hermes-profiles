@@ -265,7 +265,8 @@ class ModeLineTest(OrgCase):
                                                 "break the request into parts;"), line)
                 self.assertIn("assign each part that a profile below would solve better to that profile, as a card",
                               line)
-                self.assertIn("do yourself only the parts you are best placed to do", line)
+                self.assertIn("do yourself only the parts you are best placed to do; "
+                              "work no report's role covers stays with you;", line)
                 self.assertTrue(line.endswith(f"Work none of them can do goes back to `{boss}`."), line)
                 # The old, narrower wording is gone.
                 self.assertNotIn("only your role can do", line)
@@ -274,12 +275,15 @@ class ModeLineTest(OrgCase):
         line = self.mode(self.build().soul_position("ceo"))
         self.assertTrue(line.startswith("- **Mode:** manager, the top of the org, delegate only."), line)
         self.assertIn('its section "The CEO: delegate only": you never do the work.', line)
-        self.assertIn("Your own parts are the routing decision, a decision only the human principal can make, "
-                      "combining your reports' results, and the relay to the human principal.", line)
+        self.assertIn("Your own parts are the routing decision, putting to the human principal a decision only they "
+                      "can make, combining your reports' results, and the relay to the human principal.", line)
+        # The CEO frames the owner's decision; it does not decide in the owner's place.
+        self.assertNotIn("a decision only the human principal can make", line)
         self.assertIn("unassigned work comes to you to route", line)
         self.assertIn("never to ask which profile should take it", line)
         # The general manager text that lets a manager do a part itself is not in the CEO's line.
         self.assertNotIn("best placed to do", line)
+        self.assertNotIn("stays with you", line)
         self.assertNotIn("only your role can do", line)
 
     def test_contributors_unchanged(self):
