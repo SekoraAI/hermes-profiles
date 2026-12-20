@@ -1,8 +1,11 @@
 name: org-human-channels
-version: "1.1"
+version: "1.2"
 description: >-
   Subscribes the human chats listed in a profile's human-channels.txt to every Kanban card that
-  profile claims, so the people who run Hermes get the card's block and completion messages.
-  Installed by scripts/install_profiles.sh org-setup from the hermes-profiles repo.
+  profile claims, so the people who run Hermes get the card's block and completion messages. At
+  the same claim it keeps Slack threads to the cards their goal needs: a card whose body has no
+  "Thread goal:" or "Serves thread goal:" line has its Slack thread subscriptions moved to the
+  CEO's decisions channel, and only after that channel subscription is confirmed. Installed by
+  scripts/install_profiles.sh org-setup from the hermes-profiles repo.
 provides_hooks:
   - kanban_task_claimed
