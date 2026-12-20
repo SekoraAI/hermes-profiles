@@ -1,7 +1,7 @@
 ---
 name: org-workflow
 description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card; if you manage reports, break the request into parts, assign each part to the report best suited to it and do yourself only the parts you are best placed to do; wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
-version: 1.9.1
+version: 1.9.2
 author: Sekora AI
 license: MIT
 metadata:
