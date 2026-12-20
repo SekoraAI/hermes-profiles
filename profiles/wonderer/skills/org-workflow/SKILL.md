@@ -1,6 +1,6 @@
 ---
 name: org-workflow
-description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card, decide what to do yourself and what to hand to your reports or dotted-line peers as cards, wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
+description: "How a profile works inside the org on a Hermes instance: take a prompt or Kanban card; if you manage reports, break the request into parts, assign each part to the report best suited to it and do yourself only the parts you are best placed to do; wait for their results, combine them, and report back to whoever sent the work. Load at the start of every prompt or card."
 version: 1.9.0
 author: Sekora AI
 license: MIT
@@ -31,6 +31,7 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 
 ## Rules that never change
 
+- **A manager splits first, then delegates by part.** When a request comes in, understand what needs doing, break it into parts, and decide each part: if a profile that reports to you would solve it better, assign that part to that profile; if you are the best placed to solve it, solve it yourself. The decision is per part, never per request. `manager-loop.md`, step 1, says how and asks for a split record. The CEO is the one exception: it delegates and produces no deliverable. Its only parts are the routing decision, a decision only the owner can make, combining its children's results, and the relay to the owner; `chat-entry.md` ("The CEO") and `manager-loop.md` ("The CEO: delegate only") say how, and where they differ from the general manager text, they win for `ceo`.
 - **Assign only to the profiles listed under "May assign cards to"** in your Org Position. Anything else goes back up to the profile you report to.
 - **Every card you finish ends with exactly one board call:** `kanban_complete` (done, returned or reroute), or `kanban_block` (waiting on your own child cards, or, for the CEO only, waiting on a human).
 - **Create your output directory first and write only there**, with absolute paths (`intake.md`, step 4): `<work dir>/<root card id>/<your card id>/`, where the work dir is `cat "$HERMES_HOME/org-workdir"`. Your current directory is the card workspace, which Kanban deletes when the card completes. Run the check in `artifacts.md` before you report.
@@ -45,4 +46,3 @@ INTAKE → (manager) SPLIT → ASSIGN → WAIT → INTEGRATE → REPORT
 - **Client data stays in its client's bank.** Client data is anything taken from a client's systems, records or documents, and personal data about a client's staff or customers. Handle it only on cards whose `tenant` is `client-<slug>` (lowercase, e.g. `client-acme`); a manager sets the tenant on the client's root card, and the cards created under it inherit it. On those cards `hindsight_retain` and built-in memory writes are refused; keep what matters in the write-up, and the finished card is stored in the client's own bank, never the company bank. Never put client data on a card without that tenant. Facts about the relationship itself (the client's name, scope, price, status) are company knowledge and belong on ordinary cards.
 - **Work no profile in the org can do is a capability gap.** `orchestrator` and managers start `needs` with `capability gap:` when no profile fits (`manager-loop.md`, "Out of scope"). Contributors do not: they return the card and say which profile they think owns the work. For a gap on company work the CEO then asks `chro` for a hire proposal; a gap on client work carries no card ids and no client facts (`human-escalation.md`).
 - **Never leave a card running.** If you cannot finish, say why in a `kanban_complete` with `metadata.status: "returned"`, so the profile waiting on you can act.
-- **The CEO delegates and produces no deliverable.** Its only parts are the routing decision, a decision only the owner can make, combining its children's results, and the relay to the owner. `chat-entry.md` ("The CEO") and `manager-loop.md` ("The CEO: delegate only") say how. Where they differ from the general manager text, they win for `ceo`.

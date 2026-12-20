@@ -23,6 +23,8 @@ One scale for severity and priority. Use the highest level the evidence supports
 
 State the sample next to the confidence: "Medium: 26 ended runs, 5 cards checked".
 
+A delegation finding rests on one reviewer reading a card's pyramid to classify its part, so its confidence is Medium at most; it is High only when an independent source (a reviewer card, a `changes_requested` event, a later card that had to redo the work) agrees.
+
 ## Per-profile review
 
 One file per profile reviewed: `02-analysis/review-<profile>.md`. Same headings every time, so reviews can be compared over weeks.
@@ -32,6 +34,7 @@ One file per profile reviewed: `02-analysis/review-<profile>.md`. Same headings 
 
 ## Verdict
 One line: No change recommended / Recommendations: N (highest P<n>) / Watch only / Insufficient evidence (n ended runs).
+For a manager, add the delegation verdict word on its own line.
 
 ## Role and setup
 Role scope as established (or "role scope not verified"), division and manager, model and provider,
@@ -45,6 +48,13 @@ median run time. Window and any previous window used.
 ## Claims checked
 How many claims on how many cards, how chosen; the verdict counts (Confirmed / Partly confirmed /
 Contradicted / Unverified / Not checkable); cause where established; link to the L3 claim-check dossier.
+
+## Delegation (managers only)
+The screen state and its figures (ended runs without platform runs, done completions, dependency waits,
+lower bound of completions with no wait, the direct reports' ended runs). Cards checked k of N done cards,
+by shape. For solo done cards: own part, report's work, cannot be told. The verdict word from the
+delegation check. For `ceo`: the measure (done cards with no delegated card) and how many cards could not
+be reached. Say where the board cannot tell.
 
 ## What works
 Findings that support "no change" or "keep": confirmed work, stable setup. No filler.
@@ -75,7 +85,7 @@ Every recommendation has an id (`REC-<n>`, unique within the pyramid), a type, a
 | **Plugin or connector** | Cards needed a capability that a plugin, MCP server or connector would give | What it is, what it touches, the credential by purpose, and the flag below. A plugin that ships in the repo goes by pull request; an MCP server, a third-party plugin, a hook change and a connector are applied on the instance or by the owner (Change channel) |
 | **Hire or extend** | Work no profile serves | The proposal file (`hire-proposal-template.md`) |
 | **Retire or merge** | A profile has no demand and its scope is covered elsewhere | The usage and claim-check evidence from your own review. The retirement criteria (`org-design`, `references/talent-strategy.md`) are `chro`'s to apply; this profile does not bundle that skill, so do not cite it as if you had read it |
-| **Process or routing** | The fix is how cards are routed or checked, not a profile change | Addressed to `ceo`, who may route it to `orchestrator` |
+| **Process or routing** | The fix is how cards are routed or checked, not a profile change; or a manager repeatedly does a report's work because no route to the report existed or the report was idle | Addressed to `ceo`, who may route it to `orchestrator`. For a manager's delegation pattern: the cards (3 or more, from 2 or more root cards), the report each belongs to, and the cause (no route, idle report, wording, not determined). A finding about `ceo` itself is written for the owner in `chro`'s L1 summary, not only for `ceo` |
 
 ## The recommendation entry
 

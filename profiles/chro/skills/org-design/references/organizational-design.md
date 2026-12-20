@@ -72,16 +72,16 @@ On a Hermes instance a profile works in one of two loops, set by its Org Positio
 | | Manager loop | Contributor loop |
 |---|---|---|
 | For | A profile with direct reports, staff, or the right to route to any profile | A profile with none |
-| Does | Splits a request, decides what the parts depend on, creates one card per part, waits, integrates, reports one combined result | Checks the card is its work, does it, reports; returns what is not its work |
+| Does | Breaks a request into parts, assigns each part to the report best suited to it, does only the parts it is best placed to do (decisions at its level, combining, work no report's role covers), waits, integrates, reports one combined result | Checks the card is its work, does it, reports; returns what is not its work |
 | Creates cards | Yes, only for profiles in its "May assign cards to" list | No |
 | Ends a card with | `kanban_complete`, or `kanban_block` while waiting on its own cards | `kanban_complete`: `done`, `returned` or `reroute` |
 
 Design consequences:
 
-- **A manager earns its role** by doing what only it can: setting direction, deciding what parts depend on, combining. A manager that only forwards cards is a hop to remove.
+- **A manager earns its role** by deciding where each part goes and by doing the parts it is best placed to do: setting direction, deciding what parts depend on, combining, and work no report's role covers. A manager that only forwards cards is a hop to remove. A manager that does its reports' work leaves them idle: read its reports' run counts next to its own (`agent-workforce-review`, weekly runbook). The CEO is the exception: it does none of the work.
 - **A contributor must be able to say "not mine".** Returning is the contributor loop working. A contributor with a vague scope never returns and produces weak work instead.
 - **Waiting is part of the cost.** A manager's blocked time is design, not a fault; read a manager's stuck cards, not its blocked rate.
-- **Cards are not free.** Each is a run, a handoff to read and a possible failure. Do not create a card for something a manager can answer from its own role in a few minutes.
+- **Cards are not free.** Each is a run, a handoff to read and a possible failure. Do not create a card for a fact or a routing question a manager can settle from its own role in a few minutes. A deliverable (analysis, draft, code, research, review) is never such a question: it goes to the report whose role covers it.
 - **A manager cannot assign across the org** unless its Org Position lets it. A capability need that crosses divisions goes up to a profile that can route it (`ceo`, or `orchestrator` for routing).
 
 ## 5. Routing and escalation

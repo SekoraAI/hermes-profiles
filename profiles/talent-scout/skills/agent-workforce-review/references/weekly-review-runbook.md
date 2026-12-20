@@ -76,25 +76,72 @@ The weekly run is a rotation, not a full audit. The caps hold on every run, incl
 ### `performance-reviewer`: profile reviews
 
 1. Build the **roster table** from the markdown snapshot's profile table: one row per profile with ended runs, returned (an upper bound), reroute, blocked for a person, blocked on children, review requested, changes requested received and issued, client runs excluded, model, and any flag below. Read off the snapshot only; no card is checked for a roster row.
+   For every profile that has direct reports (by `reports_to` in the roster) and for `orchestrator`, add the delegation screen from "Delegation check (managers)" below: ended runs without platform runs, done completions, dependency waits, the lower bound of done completions with no wait, the direct reports' ended runs and the screen state. `chro` is shown with counts only and the words "not reviewed by HR". A profile with no direct reports in the snapshot (today `cfo` and `clo`) is shown with counts only, and the roster says that staff, if any, are not visible to HR.
 2. Choose the **review set**, at most **5 profiles**:
    - Candidates: every profile with at least 5 ended runs that has at least one flag, or has had no deep review in the last 90 days, or is named by `chro`. The three HR profiles appear in the roster with counts only; a judgement on them is requested through `ceo`, since a profile does not review itself or its manager.
-   - Order: profiles named by `chro` first; then profiles with a "Serious event" or "Platform trouble" flag; then the others by oldest last deep review (from the review log on your card; a profile with no entry counts as never reviewed and comes first), ties alphabetical.
+   - Order: profiles named by `chro` first; then profiles with a "Serious event" or "Platform trouble" flag; then managers with a delegation flag, FLAG-A before FLAG-B, each group in the card-check order of the Delegation check; then the others by oldest last deep review (from the review log on your card; a profile with no entry counts as never reviewed and comes first), ties alphabetical.
+   - While the delegation rule is new, `chro` names `ceo` in the weekly card for the first 4 weeks after it takes effect, and afterwards whenever the `ceo` has a delegation flag or 30 days have passed without a card check. A named `ceo` counts inside the cap of 5.
    - Take the first 5. Every other candidate is listed in the roster as "candidate, not reviewed this week", so `chro` can see the rotation.
 3. For each profile in the set, take its JSON slice (with `set -o noclobber` set on the same command line, `workforce_snapshot.py --profile NAME --since-days 30 > "<output dir>/03-dossiers/snapshot-<profile>-30d.json"`), run the claim check on at most 6 cards (`claim-vs-verified.md`) and write the review in the format of `review-and-recommendation-format.md`.
 4. Compare skill versions across profiles for the same skill name, only for skills this repository ships (those a profile declares under `required` or `recommended`). Skills that come with Hermes itself update with Hermes and are ignored. A difference is a drift finding for the `cto`, to be consulted through `ceo`; a `patch_count` above zero shows that an installed copy was edited on the instance, so a matching version string does not prove the copy is current.
-5. Output: L1 with the roster summary, the verdict count (no change, recommendations, Watch only, insufficient evidence) and the top findings; `02-analysis/roster.md`, ending with the review log (each profile reviewed this week and the date); `02-analysis/review-<profile>.md` for each profile in the set; `03-dossiers/claim-check-<profile>.md`.
+5. Output: L1 with the roster summary, the verdict count (no change, recommendations, Watch only, insufficient evidence) and the top findings; `02-analysis/roster.md`, ending with the review log (each profile reviewed this week and the date); `02-analysis/review-<profile>.md` for each profile in the set; `03-dossiers/claim-check-<profile>.md`; `02-analysis/delegation.md` (the screen table for every manager and the card check for those in the set); `03-dossiers/delegation-screen.md` (the calculation output).
 
 **Flags** (a screen, not a verdict; thresholds are defaults the owner can change):
 
 | Flag | Rule |
 |---|---|
 | High return or reroute | Returned or reroute rate of 0.25 or more with 20 or more ended runs, for a contributor. Returned is an upper bound |
-| High blocked for a person | `blocked_human` rate of 0.25 or more with 20 or more ended runs, for a contributor. Not applied to managers, and `blocked_dependency` is never a flag |
+| High blocked for a person | `blocked_human` rate of 0.25 or more with 20 or more ended runs, for a contributor. Not applied to managers. `blocked_dependency` is never a flag on its own; the delegation screen reads it against done completions |
 | Sent back | 2 or more changes requested received in the window |
-| Platform trouble | Any `crashed`, `timed_out`, `spawn_failed`, `gave_up`, `reclaimed` or `stale` run in the window; 2 or more on the same card is a recommendation on its own (`evidence-sources-and-metrics.md`) |
+| Platform trouble | Any `crashed`, `timed_out`, `spawn_failed`, `gave_up`, `reclaimed`, `stale` or `rate_limited` run in the window; 2 or more on the same card is a recommendation on its own (`evidence-sources-and-metrics.md`) |
 | Setup | A skill whose version differs from the same repository-shipped skill on other profiles, or whose `patch_count` is above zero. A declared skill that is not installed is listed as an install gap, not as a reason to remove the skill |
 | Stuck | An open card assigned to the profile in `board.stuck` |
 | Serious event | Anything under P1 in `review-and-recommendation-format.md` |
+| Delegation screen | A manager (a profile with direct reports) or `orchestrator`, with 5 or more ended runs after platform runs and 3 or more done completions. **FLAG-A:** no `blocked_dependency` run in the window. **FLAG-B:** done completions minus `blocked_dependency` is 3 or more and at least half of done completions (for `ceo`: 1 or more). A done completion is a completed run whose handoff status is `done`. Not applied to `chro`. A selector for the card check, never a finding |
+
+### Delegation check (managers)
+
+The rule: a manager breaks a request into parts, gives each part a report would solve better to that report, and does only the parts it is best placed to do (decisions at its level, combining results, a standard, work no report's role covers). Doing a part itself is not a violation. The check looks for a manager completing work that a direct report's methodology covers while that report was available. The `ceo` has a stricter rule: it never does the work; its allowed turns are the routing decision, a decision only the owner can make, combining its children's results and the relay to the owner, plus status and clarification turns.
+
+On the board, a delegated card is a **parent** of the manager's card (`--card` prints it under Parents); the manager waits for it with a `dependency_wait`.
+
+**Run screen** (snapshot only, every manager each week):
+
+| Quantity | Computed as |
+|---|---|
+| Done completions | `by_outcome.completed` minus `returned.count` minus `reroute.count` |
+| Waits | `blocked_dependency.count` |
+| Lower bound of completions with no wait | the larger of 0 and done completions minus waits |
+| Ended runs for the minimum | `runs.ended` minus `crashed`, `timed_out`, `spawn_failed`, `gave_up`, `reclaimed`, `stale` and `rate_limited` runs |
+
+Below 5 ended runs: "No evidence", counts only. Below 3 done completions: not applicable. A flag in the table above selects cards to read. **No flag is not "no concern".** A delegated card can wait more than once, so for a manager that waits at least as often as it completes (today `ceo` and `orchestrator`) the screen cannot flag or clear: say "cannot tell". The screen reads no content and no tool use.
+
+**Card check** (at most 6 cards per manager, inside the cap of 5 profiles). Select: done cards with handoff `done`, no parent and no `dependency_wait`, newest first; then every card with `changes_requested`, a `returned` or `reroute` handoff; then the newest delegated card. Up to 2 of the 6 may be lookups of delegated cards, only when a verdict depends on who got them. Use cards from the snapshot lists and from the ids a lookup prints; do not list the work directory or read the board another way. Say how many done cards exist and how many were reachable.
+
+Give each card one shape from `--card`:
+
+| Shape | `--card` shows |
+|---|---|
+| Delegated | 1 or more parents, 1 or more `dependency_wait`, a later completed run by the manager |
+| Exception turn | No parent; handoff `returned` or `reroute`, or a block for a person; the manager's runs total 300 seconds or less |
+| Solo done | Status `done`, handoff `done`, no parent, no `dependency_wait` |
+| Handed down | Runs by more than one profile on the card |
+| Constrained | A return where the manager did a part and its `needs` or pyramid says it cannot assign to the profile the card names |
+
+Classify a solo done card from the index and L1 summary of its pyramid (only for a card `--card` accepted): **own part** (a decision at the manager's level, a priority or trade-off between reports, a standard, combining results already on the board, a status answer, a dotted-line peer's opinion), **report's work** (a deliverable that a direct report's declared skills cover; name the report and the skill), or **cannot be told** (no pyramid, a thin one, or both). One run of 300 seconds or less with no deliverable is a small answer and is not counted against the manager. For `ceo` the own parts are the four allowed turns and the two exceptions; any deliverable is "report's work".
+
+For a manager card created after the delegation rule took effect, also read `02-analysis/split-record.md` in its pyramid (a card whose pyramid `--card` accepted). The record is the manager's own claim: it can be Confirmed or Contradicted by the board, never used as proof of what the manager did. Compare it with `--card`:
+
+- A part recorded as given to a report has a child card for that report (a parent of the manager's card, with a `dependency_wait`). No such card: **Contradicted**; say so.
+- A part recorded as kept names one of the four reasons in `org-workflow`, `manager-loop.md`, step 1 (a decision at its level, combining, work inside its own role's method that no report's role covers, a fact or routing question settled in a few minutes). A kept part whose reason is speed, a busy report or "I could", or that is a deliverable, is classified **report's work** without needing the pyramid's content, and the reviewer says which report's declared skill covers it.
+- A kept part whose reason is one of the four is classified **own part** only when the pyramid index agrees; otherwise **cannot be told**.
+- No split record on a card created after the rule took effect: not a delegation finding. Count it; 3 such cards from 2 root cards for one manager is a Watch item (a process gap in that manager's loop).
+- A card created before the rule took effect has no split record; absence is expected and is not counted.
+- For `ceo`, a kept part that is not one of its four listed parts is classified report's work.
+
+**Verdict words**, one per manager: No evidence; Screen only (no card check this week); No concern (3 or more done cards checked, none classified report's work); Cannot be told (the cards that decide it are not reachable); Watch (1 or 2 cards classified report's work, a flag with no card check, or a constrained card); Recommendation (3 or more distinct solo done cards classified report's work, from 2 or more root cards; a root card is the directory that holds the card's pyramid). A recommendation is P3 for a manager, P2 for `ceo`, Medium confidence at most, and is typed Process or routing when no route to the report existed or the report was idle, Update skill when the manager's own loop is the cause. A finding about `ceo` is written for the owner in `chro`'s L1 summary, not only for `ceo` to route.
+
+What the board cannot tell, and the review says so each week: whether a solo done card was an own part when its pyramid is missing or thin; whether the manager could assign to a report that fits (the assign list is not readable); whether a wait was real delegation; the manager's own tool use; client cards (counted, not read); what a manager with no runs would do.
 
 ## Integrating: what `chro` checks and does
 
@@ -126,10 +173,10 @@ The weekly run is a rotation, not a full audit. The caps hold on every run, incl
 | File | Content |
 |---|---|
 | `00-index.md` | Navigation only: question, the layer map, links |
-| `01-summary/weekly-review-<date>.md` | The file name is fixed: next week's run finds this result by `weekly-review-*.md`, and `<date>` is the Monday's date (`yyyy-mm-dd`). The answer, in this order: **P1**; **P2**; **For `ceo`: reviews needed before approval** (the flagged items, each with `REC` id, what it touches, what is needed); **P3**; **Watch**; **Not checked**; next review date. Each line: `REC-<n>`, one sentence, priority, confidence, the owner decision asked for. The first weekly result also says, in one line: "expected: most profiles below the minimum" |
+| `01-summary/weekly-review-<date>.md` | The file name is fixed: next week's run finds this result by `weekly-review-*.md`, and `<date>` is the Monday's date (`yyyy-mm-dd`). The answer, in this order: **P1**; **P2**; **For `ceo`: reviews needed before approval** (the flagged items, each with `REC` id, what it touches, what is needed); **P3**; the delegation line for `ceo`: `Delegation, ceo (stricter rule), <since> to <generated_at>: <done completions> done completions, <waits> dependency waits, screen: <state>. Cards checked <k> of <N> done cards: <a> delegated, <b> exception turns, <c> solo done (<c1> own part, <c2> report's work, <c3> cannot be told), <u> not reachable. Verdict: <word>. <Trigger, if Watch>.`; **Watch**; **Not checked**; next review date. Each line: `REC-<n>`, one sentence, priority, confidence, the owner decision asked for. The first weekly result also says, in one line: "expected: most profiles below the minimum" |
 | `recommendation-register.md` | Every recommendation with all the fields of the entry format, including the change channel |
 | `flagged-for-review.md` | The flagged items alone, each marked "pending security and legal review: not for approval yet", with what the reviews must cover. Written so `ceo` can route them without reading anything else |
-| `coverage-and-limits.md` | Windows, `generated_at`, profile count, ended runs in total, cards checked out of cards found, profiles reviewed, profiles that were candidates but not reviewed (the rotation), skipped items, the shared-OS-user limit in one sentence, and the **review log** (profile and date of its last deep review) |
+| `coverage-and-limits.md` | Windows, `generated_at`, profile count, ended runs in total, cards checked out of cards found, profiles reviewed, profiles that were candidates but not reviewed (the rotation), skipped items, the shared-OS-user limit in one sentence, and the **review log** (profile and date of its last deep review). It also states: managers screened, flagged and card-checked this week; the done cards not reachable for each flagged manager; whether the snapshot carries the delegation counts |
 | `week-over-week.md` | New, still open, closed since the last result |
 
 ## "Nothing to recommend"
