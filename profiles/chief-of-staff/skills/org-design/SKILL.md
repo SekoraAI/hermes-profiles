@@ -15,7 +15,7 @@ Methodology for designing the structure of a workforce of agent profiles: what e
 
 A profile is a role (its SOUL), a set of skills, a model, tools (toolsets, plugins, connectors) and a place in the org (its Org Position). Designing the workforce means choosing what goes in which profile, and the cheapest change that closes a gap.
 
-This skill is methodology only. Whoever uses it **recommends**: a structural change reaches the profiles repo through the rollout the CEO runs, as a pull request that only the owner merges. Evidence for a recommendation comes from `agent-workforce-review`.
+This skill is methodology only. Whoever uses it **recommends**: a structural change reaches the profiles repo through the rollout the CEO orders (executed by `platform-engineer`), as a pull request that only the owner merges. Evidence for a recommendation comes from `agent-workforce-review`.
 
 ## When to load
 

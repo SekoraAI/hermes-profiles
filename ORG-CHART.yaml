@@ -414,7 +414,7 @@ profiles:
     description: 'Agent-workforce HR lead: turns capability gaps, performance evidence and tool requests
       into recommendations for the owner on hiring new agent profiles, changing skills, models, plugins
       and connectors, and retiring what is not used. Manages talent-scout and performance-reviewer; recommends
-      only, never changes another profile, and sends approved changes to the CEO for a pull request.'
+      only, never changes another profile, and sends approved changes to the CEO, which orders the rollout.'
     role: executive
     division: People
     reports_to: ceo

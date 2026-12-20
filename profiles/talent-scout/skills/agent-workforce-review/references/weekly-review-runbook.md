@@ -9,11 +9,11 @@ How the HR profiles run the weekly workforce review and the on-demand requests. 
 | Weekly review | Mondays 09:00 America/New_York | A card for `chro`, created by the schedule below | The owner, through the channel the schedule subscribes (below) |
 | On demand | Whenever asked | A card to `chro` from `ceo` (or the card that `ceo` creates for the owner's request) | The profile that sent the card, by the card's result |
 
-Anything asking HR to change something (edit a SOUL, install a skill, set a model) is not HR work: return it, with "HR recommends; the CEO's rollout makes changes" (`access-and-limits.md`). A card with a tenant (`client-<slug>`) is returned too.
+Anything asking HR to change something (edit a SOUL, install a skill, set a model) is not HR work: return it, with "HR recommends; the rollout the CEO orders (executed by `platform-engineer`) makes changes" (`access-and-limits.md`). A card with a tenant (`client-<slug>`) is returned too.
 
-### The schedule (set up by `ceo` after install)
+### The schedule (set up by `platform-engineer` at the end of the rollout)
 
-The weekly card is created by a scheduled script, not by a model turn: a scheduled agent turn is not a Kanban worker (no card, no handoff check), nothing would stop a double fire, and nothing would send the result to the owner. `ceo` creates, once, at the end of the rollout (the mechanism is confirmed with the operator at install time):
+The weekly card is created by a scheduled script, not by a model turn: a scheduled agent turn is not a Kanban worker (no card, no handoff check), nothing would stop a double fire, and nothing would send the result to the owner. At the end of the rollout, `ceo` creates one rollout card for the schedule (through `orchestrator`, naming `platform-engineer` as the executor). `platform-engineer` sets the schedule up once, with the mechanism confirmed with the operator at install time, and reports on that card the exact command it ran and its result. `ceo` never creates the schedule or runs its command. The command, for the mechanism expected today:
 
 ```sh
 hermes cron create "0 9 * * 1" --timezone America/New_York --no-agent \
@@ -28,7 +28,7 @@ hermes kanban create --assignee chro --idempotency-key hr-weekly-<date> --max-ru
 hermes kanban notify-subscribe <card id from the JSON> --platform <platform> --chat-id <owner channel>
 ```
 
-What this needs, whatever mechanism the operator ends up using: **dedupe** (the idempotency key makes a second fire return the same card), a **runtime cap** on the weekly card (3 hours), and a **subscription** so the result reaches the owner. The owner's channel is instance configuration; it is not recorded in this repository. These `hermes kanban` commands are run by the schedule's script on the operator's side; an HR profile never runs one.
+What this needs, whatever mechanism the operator ends up using: **dedupe** (the idempotency key makes a second fire return the same card), a **runtime cap** on the weekly card (3 hours), and a **subscription** so the result reaches the owner. The owner's channel is instance configuration; it is not recorded in this repository. These `hermes kanban` commands are run by the schedule's script on the operator's side; an HR profile never runs one, and neither does `ceo`.
 
 ## Weekly review: steps for `chro`
 

@@ -18,7 +18,7 @@ The facts, calls and checks the operator follows are in `live-api-runbook.md`. T
 
 **Two things are called settings, and the never-lists mean the first.** *Instance settings* are the instance's own administration (the Settings area of the UI: users, projects, security policy, source control, community packages, API keys). The operator never touches them. *The workflow settings field* is the `settings` object inside a workflow (timezone, error workflow, timeout, caller policy, data saving, redaction policy, MCP availability). Every update sends it, **unchanged from the GET** on a published workflow; the rules for a copy and a new draft are in `live-api-runbook.md`, "The boundary hole".
 
-**Toolsets.** The operator has no web tools, no browser, no computer use and no messaging toolsets (a tool that fetches pages is an outbound channel from everything it reads, and its environment holds an admin-account key). **The terminal's `curl` is also an outbound channel, and it stays, because the API needs it: what keeps it to the instance's own host is the card's instruction plus the absence of web tools, not a technical block.** Its n8n documentation is this skill; a card that needs documentation the skill lacks is returned for the researcher. The instance cannot be told this by `profile.yaml`: it is a CEO install step, recorded in the install note.
+**Toolsets.** The operator has no web tools, no browser, no computer use and no messaging toolsets (a tool that fetches pages is an outbound channel from everything it reads, and its environment holds an admin-account key). **The terminal's `curl` is also an outbound channel, and it stays, because the API needs it: what keeps it to the instance's own host is the card's instruction plus the absence of web tools, not a technical block.** Its n8n documentation is this skill; a card that needs documentation the skill lacks is returned for the researcher. The instance cannot be told this by `profile.yaml`: it is an install step for `platform-engineer` (on the card `ceo` creates through `orchestrator`, with the owner supervising), recorded in the install note.
 
 ## The n8n-engineer: git only, report and never use
 
@@ -57,7 +57,7 @@ See the table above and `live-api-runbook.md` (allowed and never calls). The sho
 | `redactExecutionData=true` only | Procedural. Not enforced |
 | No payload in pyramids, cards, memory | Procedural; the manager checks the evidence |
 | Key never read or printed; kept out of command arguments | Procedural. Every profile on this Mac can read every `.env` and, as the same user, the environment of its processes: the file mode does not isolate it |
-| No web, browser, computer-use or messaging toolset | Set at install by the CEO (`profile.yaml` cannot carry it), recorded in the install note; otherwise procedural |
+| No web, browser, computer-use or messaging toolset | Set at install by `platform-engineer` (`profile.yaml` cannot carry it), recorded in the install note; otherwise procedural |
 | The inventory is what the export gives | Checked by the manager with the script's `--compare`; a mismatch returns the card |
 | Revocation | Sean deletes the one key; his login is unaffected |
 

@@ -36,7 +36,7 @@ scripts/install_profiles.sh install --only chro
 scripts/install_profiles.sh check --only chro
 ```
 
-The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards (to its two reports), so the instance enables the kanban toolset for it. A minimal toolset is recommended for the three HR profiles (the terminal for the snapshot script, file read and write in the work directory, and Kanban); the platform does not enforce it. The Monday 09:00 America/New_York review is created by a scheduled script the CEO sets up after install (`weekly-review-runbook.md` in the `agent-workforce-review` skill); this repository does not contain the schedule or the owner's channel.
+The profile carries no model, credentials or tool settings; the instance supplies them. It assigns Kanban cards (to its two reports), so the instance enables the kanban toolset for it. A minimal toolset is recommended for the three HR profiles (the terminal for the snapshot script, file read and write in the work directory, and Kanban); the platform does not enforce it. The Monday 09:00 America/New_York review is created by a scheduled script that `platform-engineer` sets up at the end of the rollout, on a card the CEO creates (`weekly-review-runbook.md` in the `agent-workforce-review` skill); this repository does not contain the schedule or the owner's channel.
 
 `install_profiles.sh update` copies `SOUL.md` and skills only: it does not refresh `profile.yaml` or `AGENTS.md`, and it never deletes a removed skill. After a change to those files, or to remove a skill, apply the step on the instance by hand.
 

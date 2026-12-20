@@ -25,7 +25,7 @@ Levers for closing a capability gap, **cheapest first**:
 | 5. New profile | A new role, SOUL, place in the org, its own review | The highest: another profile to review, keep consistent and retire | Retire it |
 | 6. Merge or retire | Remove or fold a profile | Rework of routing that pointed to it | Restore from the repository history |
 
-A change at levers 2 to 6 is made by the CEO's rollout: a pull request the owner merges for what lives in the repository, an instance command or the owner for the rest (`agent-workforce-review`, `review-and-recommendation-format.md`, "Change channel"). HR recommends; it never edits a profile.
+A change at levers 2 to 6 is made by the rollout the CEO orders (executed by `platform-engineer`): `ceo` approves the sequence and creates the rollout card (through `orchestrator`), and `platform-engineer` executes it: a pull request the owner merges for what lives in the repository, an instance command run by `platform-engineer` or a step only the owner takes (credentials, connector accounts) for the rest (`agent-workforce-review`, `review-and-recommendation-format.md`, "Change channel"). HR recommends; it never edits a profile.
 
 ## 2. Team topologies for agents
 
@@ -119,11 +119,11 @@ Who decides what. HR's right is to recommend with evidence; no HR profile change
 
 | Decision | Recommends | Decides | Carried out by |
 |---|---|---|---|
-| New profile; retire or merge a profile | `talent-scout`, `chro` | The owner | The CEO's rollout (pull request merged only by the owner) |
-| Change a profile's place in the org (division, manager, dotted lines) | `chro` | The owner | The CEO's rollout |
-| Add, update or remove a skill | `performance-reviewer`, `chro`, with the `cto` consulted | The owner | The CEO's rollout |
-| Model change | `performance-reviewer`, `chro`, with `cfo` for cost and `cto` for configuration | The owner | The CEO's rollout |
-| Plugin or connector that touches an outside system or client data | `performance-reviewer`, `chro` | The owner, after the security and legal review that `ceo` routes through `orchestrator` | The CEO's rollout |
+| New profile; retire or merge a profile | `talent-scout`, `chro` | The owner | `platform-engineer`, on the rollout card `ceo` creates through `orchestrator` (pull request merged only by the owner) |
+| Change a profile's place in the org (division, manager, dotted lines) | `chro` | The owner | `platform-engineer`, on the rollout card `ceo` creates |
+| Add, update or remove a skill | `performance-reviewer`, `chro`, with the `cto` consulted | The owner | `platform-engineer`, on the rollout card `ceo` creates |
+| Model change | `performance-reviewer`, `chro`, with `cfo` for cost and `cto` for configuration | The owner | `platform-engineer`, on the rollout card `ceo` creates |
+| Plugin or connector that touches an outside system or client data | `performance-reviewer`, `chro` | The owner, after the security and legal review that `ceo` routes through `orchestrator` | `platform-engineer`, on the rollout card `ceo` creates; credentials and connector accounts only by the owner |
 | Routing change | `chro` | `ceo` | `ceo` and `orchestrator` |
 | Priority between HR recommendations | `chro` | The owner | Not applicable |
 

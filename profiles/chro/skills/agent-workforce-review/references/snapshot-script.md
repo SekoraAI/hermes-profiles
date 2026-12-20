@@ -141,4 +141,4 @@ From the repository root (a contributor or the owner runs these, not an HR profi
 python3 -m unittest discover -s skills/agent-workforce-review/scripts
 ```
 
-The tests build synthetic fixtures in a temporary directory; fake secrets are assembled at run time. They pass on Python 3.9 and later. A change to the script is made through the rollout the CEO runs, with the tests run and the change reviewed by `security-engineer`.
+The tests build synthetic fixtures in a temporary directory; fake secrets are assembled at run time. They pass on Python 3.9 and later. A change to the script is made through the rollout the CEO orders (executed by `platform-engineer`), with the tests run and the change reviewed by `security-engineer`.

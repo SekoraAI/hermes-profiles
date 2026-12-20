@@ -41,7 +41,7 @@ Do not escalate what you can decide: allocating work between executives, priorit
 
    1. Create one card with `kanban_create(assignee="chro", title="capability gap: hire proposal", body=...)` and no `tenant` (on a company card yours is empty, so it stays empty). The body has what was asked; the ids of the cards that went unserved (company cards only); which profiles were tried or considered, and why each could not serve it. Never put client data in it.
    2. Link it to your card as in `manager-loop.md` step 4, then `kanban_block(kind="dependency", reason="waiting on chro hire proposal <card id>")` and end your turn. Do not ask the human anything yet: a `needs_input` block is not woken by `chro` finishing.
-   3. When you are started again, the proposal is in the parent handoff. Put the proposal and the decision you need into one question, and block for input (step 4). The proposal is a recommendation: nobody creates the profile until the principal approves and you run the rollout.
+   3. When you are started again, the proposal is in the parent handoff. Put the proposal and the decision you need into one question, and block for input (step 4). The proposal is a recommendation: nobody creates the profile until the principal approves and you create the rollout card (through `orchestrator`; `platform-engineer` executes it).
 
    `chro` sends the card to `talent-scout`. The HR team also looks at returned cards on its own: `talent-scout` scans the board for `returned` and `reroute` cards in its weekly review and on request. Other profiles have no extra duty for this.
 

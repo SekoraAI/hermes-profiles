@@ -1,6 +1,6 @@
 # Live API Runbook (n8n-operator)
 
-How the `n8n-operator` talks to the n8n instance, and what the instance must show before the profile is trusted. **Only the `n8n-operator` uses the calls in this file.** The `n8n-engineer` never does (`live-access-boundary.md`); the automation manager reads this file to review the operator's evidence and the CEO uses the post-install checks.
+How the `n8n-operator` talks to the n8n instance, and what the instance must show before the profile is trusted. **Only the `n8n-operator` uses the calls in this file.** The `n8n-engineer` never does (`live-access-boundary.md`); the automation manager reads this file to review the operator's evidence and the install note, and `platform-engineer` runs the post-install checks at the supervised install.
 
 Facts below were researched against the n8n docs and the n8n source at tag 2.49.7. The docs describe a newer release, so where they differ the 2.49.7 behaviour is given. Items marked **[verify live]** are derived from source or docs and were not seen on a running instance. The version of the live instance is stated on the card; the operator does not guess it. Source list: `sources.md`.
 
@@ -12,8 +12,8 @@ Facts below were researched against the n8n docs and the n8n source at tag 2.49.
 |---|---|
 | Base | `$N8N_BASE_URL/api/v1`. The variable is the instance address; it is never written in a committed file, card or pyramid. It must start with `https://`: on any other value stop and return the card, because every call would send the key in clear text. Paths in the "Allowed calls" and "Never calls" tables are written after `/api/v1`; the install-check table writes full paths, because one check is outside `/api/v1` |
 | Auth | Header `X-N8N-API-KEY`, sent from curl's config on standard input (below), never as a command-line argument |
-| Where the variables live | `~/.hermes/profiles/n8n-operator/.env`, written by Sean (`n8n-operator` README). Hermes loads that file into the operator's own session; the terminal child sees the two `N8N_*` variables unless the instance strips them (the CEO confirms this in the install note, README step 4). Never print or copy any value from the file |
-| Presence check | Variable first: `[ -n "${N8N_API_KEY:-}" ] && echo set`. If it is empty, the count-only check `grep -c '^N8N_API_KEY=' ~/.hermes/profiles/n8n-operator/.env` (prints a number, never the line) tells whether the file has the line. If the file has it and the variable is empty, the instance does not pass it into the terminal: return the card (a CEO install step), do not read the file |
+| Where the variables live | `~/.hermes/profiles/n8n-operator/.env`, written by the owner (`n8n-operator` README). Hermes loads that file into the operator's own session; the terminal child sees the two `N8N_*` variables unless the instance strips them (`platform-engineer` confirms this in the install note, README step 4). Never print or copy any value from the file |
+| Presence check | Variable first: `[ -n "${N8N_API_KEY:-}" ] && echo set`. If it is empty, the count-only check `grep -c '^N8N_API_KEY=' ~/.hermes/profiles/n8n-operator/.env` (prints a number, never the line) tells whether the file has the line. If the file has it and the variable is empty, the instance does not pass it into the terminal: return the card (an install step for `platform-engineer`), do not read the file |
 | Never | `curl -v`, `-i`, `--trace`, `set -x`, `env`, `printenv`, `echo "$N8N_API_KEY"`; the key in a file, a URL, an argument or `-H` on the command line; a raw response in a pyramid; opening, printing or copying any value of a `.env`; opening a response file except through the fixed `jq` whitelists in this file |
 | Working files | **One private directory per card**, made with `mktemp -d` under `umask 077` (below). Every working file lives in it and nowhere else: `get.json`, `get2.json`, `body.json`, `resp.json`, `hdr.txt`, `readback.json`, `before.json`, the export, the inventory files and the pre-edit copy. The directory is removed **whole** on every exit path the agent controls: success, a returned card, a blocked card, a failed call, "payload found". A crash, a killed session or a lost connection can leave it behind, and `umask 077` does not hide it from other profiles (they run as the same macOS user), so the **first step of every card sweeps leftovers by prefix** (below). Nothing more than "delete on every exit path the agent controls" is promised |
 
@@ -86,7 +86,7 @@ The `GET /discover` route, the `limit` maximum of 250, the `Idempotency-Key` hea
 
 ## Never calls
 
-Everything else. In particular, and with the answer the instance must give (the CEO's checks below prove it). **Any host other than `$N8N_BASE_URL`'s own is never called either**: `curl` can reach any address, so this is a rule of the card and not something the terminal enforces.
+Everything else. In particular, and with the answer the instance must give (the post-install checks below prove it). **Any host other than `$N8N_BASE_URL`'s own is never called either**: `curl` can reach any address, so this is a rule of the card and not something the terminal enforces.
 
 | Never | Why | Expected answer |
 |---|---|---|
@@ -276,9 +276,9 @@ Node notes, sticky notes, descriptions, parameter values, workflow names and exe
 | 5xx or no answer after a write | Instance fault, or a timeout; the write may have landed | **Read back first** ("A write that failed"). Only if it did not land: wait 10 seconds and retry once (a `PUT` after the stale-draft check; a `POST` with the same `Idempotency-Key`). A second failure returns the card |
 | 5xx or no answer on a read | Instance fault | Wait 10 seconds and retry once; a second failure returns the card |
 
-## Post-install checks (run by the CEO; Sean creates the key)
+## Post-install checks (run by `platform-engineer` with the owner supervising; the owner creates the key)
 
-Run once after the key exists and again after every n8n upgrade, **before the first card**. Record the status codes in the install note, never the key or response bodies. Who runs them and how: the CEO, from a throwaway shell that loads only the two `N8N_*` variables from the profile's `.env` without printing them and prints only status codes (README, step 4); or Sean from his own terminal with the same helper. Nobody pastes the key into a command line, and nobody uses `curl -v`.
+Run once after the key exists and again after every n8n upgrade, **before the first card**. Record the status codes in the install note, never the key or response bodies. Who runs them and how: `platform-engineer`, on the install card `ceo` creates through `orchestrator` and with the owner supervising, from a throwaway shell that loads only the two `N8N_*` variables from the profile's `.env` without printing them and prints only status codes (README, step 4); or the owner from their own terminal with the same helper. `ceo` never runs them. Whoever runs them, `platform-engineer` records each result in the install note. Nobody pastes the key into a command line, and nobody uses `curl -v`.
 
 **Every expected status below is derived from the n8n 2.49.7 source; the install run is the live check.** First live run on 2.49.7: with a body that changes the nodes, check 13 answered 403 `insufficient_api_key_scope` with the live version unchanged (the earlier body, which changed only the description, answered 200 twice); check 15 showed the settings hole live, and a revert body that left a key out did not remove that key. Check 14 has a new body since that run (see its row), so it is **[verify live]** at the next run. The last column says where the status comes from, and rows marked **[verify live]** rest on more than one scope middleware answering before anything else.
 
@@ -359,7 +359,7 @@ The stop rule below is word for word the one in the README (step 4). Change one,
 
 No card goes to the operator until all of this is in the install note.
 
-**Install note** (one short file the CEO keeps and the manager reads): the n8n version, who ran the checks and the date, the status code of each check, "redaction verified: yes/no", "settings round trip proven: yes/no", "settings hole live: yes/no", "the operator's terminal sees `N8N_API_KEY`: yes/no" (the presence check from the operator's own session; if no, the CEO adds `N8N_BASE_URL` and `N8N_API_KEY` to the operator's `terminal.env_passthrough` in its configuration, and never reads the file), "toolsets recorded: yes/no" and which they are (README, step 1: terminal, files in the card workspace, Kanban and org tools; no web, browser, computer-use or messaging toolset), and the result of the `ps` test above. No key, no response body.
+**Install note** (one short file `platform-engineer` writes and keeps, and the automation manager reads before the first card): the n8n version, who ran the checks and the date, the status code of each check, "redaction verified: yes/no", "settings round trip proven: yes/no", "settings hole live: yes/no", "the operator's terminal sees `N8N_API_KEY`: yes/no" (the presence check from the operator's own session; if no, `platform-engineer` adds `N8N_BASE_URL` and `N8N_API_KEY` to the operator's `terminal.env_passthrough` in its configuration, with the owner's approval, and never reads the file), "toolsets recorded: yes/no" and which they are (README, step 1: terminal, files in the card workspace, Kanban and org tools; no web, browser, computer-use or messaging toolset), and the result of the `ps` test above. No key, no response body.
 
 ## Open items in this file
 
