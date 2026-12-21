@@ -1,12 +1,18 @@
 name: org-handoff-check
-version: "1.1.2"
+version: "1.3.0"
 description: >-
   Refuses Kanban board calls that leave the org workflow unusable: a kanban_complete whose handoff
   the next profile cannot read (metadata with status and the absolute path of a pyramid in the org
   work directory, under the card's own id, with no broken links), a "done" while the work directory
   is missing or not writable, and a kanban_block or "done" before the cards a manager created are
-  linked to its card. After repeated refusals only status "returned" is accepted. Installed in every
-  profile by scripts/install_profiles.sh org-setup from the hermes-profiles repo.
+  linked to its card. It also refuses, on kanban_complete and kanban_request_review, anything the
+  gateway would deliver to people that is not safe in a chat: any attachment other than the card's
+  own plain-text brief 00-brief.txt (required for a "done"), and a brief, summary or result with
+  link syntax, a URL off an exact github.com or gitlab.com authority, another scheme, a domain-like
+  word or IP, a local path outside a code span (summary) or a labelled line (brief), or a cut that
+  splits a URL. After repeated refusals only status "returned" is accepted, still under the delivery
+  rules. Installed in every profile by scripts/install_profiles.sh org-setup from the hermes-profiles
+  repo.
 provides_hooks:
   - pre_tool_call
   - post_tool_call

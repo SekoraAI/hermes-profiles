@@ -70,5 +70,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/test_card_tool_guard.py
 
+      - name: Run the org-handoff-check gate tests (delivery policy, notifier parity model)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/test_org_handoff_check.py
+
       - name: Check the n8n pre-commit hook template (POSIX sh)
         run: shellcheck -s sh skills/n8n-workflow-engineering/templates/pre-commit
