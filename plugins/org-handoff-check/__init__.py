@@ -1,7 +1,7 @@
 """org-handoff-check: refuse Kanban board calls that leave the org workflow in a state nobody can use.
 
 Runs in each profile's Kanban workers (scripts/install_profiles.sh org-setup installs it in every
-profile). It checks two board calls before they run.
+profile). It checks three board calls before they run.
 
 `kanban_complete`, against the handoff the org-workflow skill asks for:
 
@@ -11,19 +11,35 @@ profile). It checks two board calls before they run.
 - every local Markdown link in that pyramid's .md files resolves;
 - `summary` does not contain the text of other tool arguments (a malformed call);
 - a "done" card has linked every card it created in this run (a manager waits for its children);
-- what the gateway will upload to people is safe to read outside this host (see below).
+- what the gateway will deliver to people is safe to read outside this host (below).
 
-The gateway notifier uploads every file in `artifacts` (and in `metadata.artifacts`), plus every
-existing local file whose bare path appears in `summary`, to the chats that follow the card. A
-Markdown file uploaded to Slack is rendered there, and its local links resolve against Slack's
-host, so they open "Not Found". The canonical pyramid stays local and keeps its local links (agents
-read it by path); people get a plain-text brief instead:
+What the gateway notifier delivers to people must work outside this host (`delivery_problems`). The
+notifier uploads every file in `artifacts` and `metadata.artifacts`, plus every existing local file
+named by a bare path in the summary (first line) or `result`; `kanban_complete` itself adds any file
+under the card's scratch workspace named in `summary` or `result`; and the chat message shows the
+summary's first line cut at 200 characters (`result`: 160; a review request: the first 200
+characters of the summary). Slack turns Markdown links (`[t](target)` becomes `<target|t>`), angle
+links, bare URLs and domain-like words into links, and resolves local targets against its own host,
+so they open "Not Found". The canonical pyramid stays local and keeps its local links (agents read it
+by path); people get one plain-text brief, and the policy fails closed:
 
-- no artifact is a `00-index.md`, and no attached Markdown file contains a local link;
-- a "done" card with a pyramid attaches `<pyramid dir>/00-brief.txt`, a plain-text brief with no
-  Markdown or `<...>` link syntax, every local path on a line labelled "local path", and only
-  http(s) URLs on an approved host or equal to `metadata.pr_url`;
-- `summary` has no bare local path to an existing Markdown file (the gateway would upload it).
+- the only file a completion may attach is this card's own `<work dir>/<root>/<card>/00-brief.txt`
+  (a regular file, UTF-8, at most 16 KiB); a "done" with a pyramid must attach it. Nothing else is
+  admitted (no index, Markdown, HTML, PDF or image): the gate cannot prove those carry no clickable
+  local link, so other deliverables are named in the brief instead;
+- the brief and every delivered view of `summary` and `result` carry no link syntax (Markdown inline
+  or reference links, `<...>`, HTML), no URL except `https://github.com/...` or
+  `https://gitlab.com/...` with that exact authority (no userinfo, port, backslash or other host), no
+  other scheme (`file:`, `mailto:`, `slack:` ...), no domain-like word or IP address a chat could
+  auto-link, and no control or bidi characters. A local path may appear in the brief only on a line
+  labelled "Local path (on the Hermes host, not a link)", and in `summary`/`result` only inside a
+  backtick code span (Slack and the upload extractor both leave code alone); backticks must pair on
+  each line, and the notifier's cut must not split a URL;
+- `summary` and `result` do not name the card's scratch workspace.
+
+There is no PR-URL exception: `metadata.pr_url` is written by the same call it would vouch for.
+
+`kanban_request_review`, which the notifier delivers the same way: the delivery policy only.
 
 `kanban_block`, for a manager that fanned out:
 
@@ -37,8 +53,9 @@ refused and the worker is told to complete with status "returned" and say so in 
 On a problem it blocks the call; the block message becomes the tool result, so the model fixes the
 problem and calls again. The card is not changed. After MAX_REFUSALS refusals of a `kanban_complete`
 in one worker, only status "returned" (which needs no pyramid) is accepted, so a card can always
-leave the worker, but never as a "done" with an unusable handoff. Outside a Kanban worker, or on an
-instance without `org-workdir`, it does nothing.
+leave the worker, but never as a "done" with an unusable handoff. The delivery policy still applies
+to that "returned"; a call with no attachment and a plain-words summary always passes it. Outside a
+Kanban worker, or on an instance without `org-workdir`, it does nothing.
 """
 from __future__ import annotations
 
@@ -47,7 +64,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 logger = logging.getLogger(__name__)
 
@@ -57,21 +74,38 @@ MAX_REFUSALS = 3
 LINK = re.compile(r"\]\(\s*(<[^<>\n]*>|[^)\s]+)(?:\s[^)]*)?\)")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 
-# The human-facing brief people get instead of the canonical index (org-workflow artifacts.md).
+# --- What people get: the plain-text brief, and the delivered text of summary/result ---------------
 INDEX_NAME = "00-index.md"
 BRIEF_NAME = "00-brief.txt"
-MARKDOWN_SUFFIXES = (".md", ".markdown")
-# Hosts a brief may link to: a reader can open them in a browser (signed in where the repo is private).
-# Anything else (a synced-drive URL, localhost, an IP) is written as text, not as a link.
+BRIEF_MAX_BYTES = 16 * 1024
+LOCAL_PATH_LABEL = "Local path (on the Hermes host, not a link): "
+# Hosts a reader can open in a browser (signed in where the repo is private). Exact authority only.
 APPROVED_URL_HOSTS = ("github.com", "gitlab.com")
-MD_LINK_SYNTAX = re.compile(r"!?\[[^\]\n]*\]\(")                       # [text]( or ![alt](
-ANGLE_LINK_SYNTAX = re.compile(r"<\s*(?:[a-z][a-z0-9+.-]*:|/|~/|\.{1,2}/)", re.I)  # <url>, <url|text>, </path>
-URI = re.compile(r"\b([a-z][a-z0-9+.-]*)://[^\s<>\"'`]+", re.I)
-FILE_URI = re.compile(r"\bfile:/", re.I)
-LOCAL_PATH = re.compile(r"(?<![\w:/.~])(?:~/|/)[^\s/]+/")                # an absolute or ~/ path
-# The bare local paths the gateway turns into uploads (its extract_local_files), limited to Markdown.
-BARE_MD_PATH = re.compile(r"(?<![/:\w.])(?:~/|/)(?:[\w.\-]+/)*[\w.\-]+\.md\b", re.I)
-CODE_SPAN = re.compile(r"```.*?```|`[^`\n]+`", re.S)
+APPROVED_URL = re.compile(r"https://(?:github\.com|gitlab\.com)(?:[/?#][A-Za-z0-9\-._~/?#=&%+,;!*()$:]*)?",
+                          re.I)
+# Notifier views (hermes gateway): a completed event carries the first line of summary (or result)
+# cut at 400; the chat ping shows that line cut at 200 (a result fallback: 160); a review ping shows
+# the first 200 characters of the summary.
+PAYLOAD_CUT, PING_CUT, RESULT_PING_CUT = 400, 200, 160
+# A URL-like token: any scheme followed by / or \ (browsers read https:\\ and https:/ as https://).
+SCHEME_TOKEN = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*:[/\\][^\s<>\"'`]*")
+# Schemes that need no slashes (https:evil.example is https://evil.example in a browser).
+BARE_SCHEME = re.compile(
+    r"(?<![A-Za-z0-9+.-])(?:https?|ftps?|wss?|file|mailto|javascript|vbscript|data|tel|sms|callto|facetime"
+    r"|news|nntp|urn|about|blob|slack|irc|ssh|sftp|smb|git|svn|x-[a-z0-9-]+):(?=\S)", re.I)
+TRAILING_PUNCT = ".,;:!?)]}'\""
+# Link syntax a renderer may turn into a link: [t](x), ![a](x), [t][r], [r]: x; any <x (angle links,
+# Slack <url|t>, <!here>, HTML tags).
+LINK_SYNTAX = re.compile(r"\[[^\]\n]*\]\s*[(\[:]")
+ANGLE = re.compile(r"<(?=[^\s<])")
+# A word a chat may auto-link as a domain (00-index.md, notes.example, a@b.example) and IPv4 addresses.
+DOMAIN_LIKE = re.compile(r"(?<![\w.-])(?:[^\W_](?:[\w-]*[^\W_])?\.)+[^\W\d_]{2,63}(?![\w-])")
+IPV4 = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\w)")
+# The start of a local path: /x, ~/x, ./x, ../x (a superset of the gateway's bare-path extractor).
+LOCAL_PATH = re.compile(r"(?<![\w:/.])(?:~|\.{1,2})?/(?=[^\s/])")
+BAD_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
+INLINE_CODE = re.compile(r"`[^`\n]+`")   # the gateway's and (with paired backticks) Slack's code span
+
 _refusals: dict[str, int] = {}
 _created: dict[str, list[str]] = {}   # card id -> ids of cards it created in this worker
 _UNSET = object()
@@ -125,7 +159,7 @@ def broken_links(pyramid_dir: Path) -> list[str]:
 
 
 def local_links(text: str) -> list[str]:
-    """Targets of Markdown links in ``text`` that are local paths (no URL scheme)."""
+    """Targets of inline Markdown links in ``text`` that are local paths (no URL scheme)."""
     out = []
     for raw in LINK.findall(text):
         link = (raw[1:-1] if raw.startswith("<") else raw).strip()
@@ -134,121 +168,242 @@ def local_links(text: str) -> list[str]:
     return out
 
 
-def _artifact_paths(args: dict, meta: dict) -> list[str]:
-    """Every path the gateway would upload as a file: `artifacts` plus `metadata.artifacts`."""
+# --- URL and text policy ------------------------------------------------------------------------------
+
+def url_approved(url: str) -> bool:
+    """An https URL on an approved host with exactly that authority (browser and parser agree)."""
+    if "\\" in url or "://" in url[len("https://"):]:
+        return False
+    return APPROVED_URL.fullmatch(url) is not None
+
+
+def _url_spans(text: str) -> tuple[list[tuple[int, int]], list[str]]:
+    """(spans of approved URLs, unapproved URL-like tokens) in ``text``."""
+    ok, bad = [], []
+    for m in SCHEME_TOKEN.finditer(text):
+        url = m.group(0).rstrip(TRAILING_PUNCT)
+        if url_approved(url):
+            ok.append((m.start(), m.start() + len(url)))
+        else:
+            bad.append(url)
+    return ok, bad
+
+
+def _blank(text: str, spans: list[tuple[int, int]]) -> str:
+    chars = list(text)
+    for start, end in spans:
+        chars[start:end] = [c if c == "\n" else " " for c in chars[start:end]]
+    return "".join(chars)
+
+
+def _shown(items: list[str]) -> str:
+    return ", ".join(repr(i[:60]) for i in list(dict.fromkeys(items))[:3])
+
+
+def text_problems(text: str, where: str, *, code_spans: bool, labelled_paths: bool = False) -> list[str]:
+    """Why ``text`` is not safe to show to people in a chat; empty when it is.
+
+    ``code_spans``: the text is rendered as Markdown (summary/result), so a backtick code span may hold
+    a local path or a domain-like word. ``labelled_paths``: the text is the plain-text brief, where a
+    local path may stand only on a line labelled ``LOCAL_PATH_LABEL``.
+    """
+    found = []
+    if BAD_CHARS.search(text):
+        found.append(f"{where} contains control or invisible direction characters; write plain text")
+    if code_spans:
+        bad_lines = [ln.strip()[:60] for ln in text.splitlines() if "``" in ln or ln.count("`") % 2]
+        if bad_lines:
+            found.append(f"{where} has backticks that do not pair on a line ({_shown(bad_lines)}): use one "
+                         "backtick on each side of a code span, opened and closed on the same line")
+    syntax = LINK_SYNTAX.findall(text) + ANGLE.findall(text)
+    if syntax:
+        found.append(f"{where} uses link syntax ({_shown(LINK_SYNTAX.findall(text) or ['<'])}): no [text](target), "
+                     "[text][ref], [ref]: target or <...>; a URL stands on its own")
+    ok_urls, bad_urls = _url_spans(text)
+    bad_urls += [m.group(0) for m in BARE_SCHEME.finditer(_blank(text, ok_urls))
+                 if not SCHEME_TOKEN.match(text, m.start())]
+    if bad_urls:
+        found.append(f"{where} has {_shown(bad_urls)}: the only links people may get are https:// URLs on "
+                     f"{' or '.join(APPROVED_URL_HOSTS)} with that exact host (no user@, port, backslash or "
+                     "other scheme). Leave anything else out")
+    rest = _blank(text, ok_urls)
+    if code_spans:
+        rest = _blank(rest, [m.span() for m in INLINE_CODE.finditer(rest)])
+    words = [m.group(0) for m in DOMAIN_LIKE.finditer(rest)] + [m.group(0) for m in IPV4.finditer(rest)]
+    if words:
+        hint = ("put file and host names in backticks" if code_spans
+                else "drop the dot (\"the index\", \"the artifacts guide\") or leave the name out")
+        found.append(f"{where} has words a chat may turn into a link ({_shown(words)}): {hint}")
+    unlabelled = []
+    for line in rest.splitlines():
+        m = LOCAL_PATH.search(line)
+        if m and not (labelled_paths and line.startswith(LOCAL_PATH_LABEL)):
+            unlabelled.append(line.strip()[:60])
+    if unlabelled:
+        hint = ("write each local path in backticks: Pyramid: `<abs path>/00-index.md`" if code_spans
+                else f"start each such line with \"{LOCAL_PATH_LABEL}\"")
+        found.append(f"{where} has local paths a reader may take for links ({_shown(unlabelled)}): {hint}")
+    return found
+
+
+def brief_problems(text: str) -> list[str]:
+    """Why a plain-text brief is not safe to upload to a chat; empty when it is."""
+    if not text.strip():
+        return [f"{BRIEF_NAME} is empty: write the result and decisions from your L1 summary in plain text"]
+    return text_problems(text, BRIEF_NAME, code_spans=False, labelled_paths=True)
+
+
+def _first_line(text: str, limit: int) -> str:
+    """The gateway's cut: first line of the stripped text, at most ``limit`` characters."""
+    lines = (text or "").strip().splitlines()
+    return lines[0][:limit] if lines else ""
+
+
+def _cut_problem(full: str, view: str, where: str) -> list[str]:
+    """A URL the notifier's cut splits (it would still pass the host check but lead nowhere)."""
+    if len(view) >= len(full) or not view:
+        return []
+    for m in SCHEME_TOKEN.finditer(full):
+        if m.start() < len(view) < m.start() + len(m.group(0).rstrip(TRAILING_PUNCT)):
+            return [f"{where}: the chat shows only the first {len(view)} characters, which cuts the URL "
+                    f"{m.group(0)[:60]!r}; move it earlier or onto its own line"]
+    return []
+
+
+def delivered_views(field: str, text: str) -> list[tuple[str, str, str]]:
+    """What the notifier takes from ``text``: (label, view, the line it was cut from).
+
+    The whole field (`result` is scanned for uploads whole), then the first line at each cut the
+    gateway makes (payload 400, chat 200, result fallback 160); a superset of what is delivered.
+    """
+    stripped = (text or "").strip()
+    first = stripped.splitlines()[0] if stripped else ""
+    out = [(field, text, text)]
+    cuts = (PAYLOAD_CUT, PING_CUT) + ((RESULT_PING_CUT,) if field == "result" else ())
+    for cut in cuts:
+        view = first[:cut]
+        if view and view != text and all(view != v for _, v, _ in out):
+            out.append((f"{field} (first line cut at {cut} characters, as the notifier sends it)", view, first))
+    return out
+
+
+def message_problems(args: dict, *, review: bool = False) -> list[str]:
+    """Problems with what the notifier shows or extracts from ``summary`` and ``result``."""
+    found: list[str] = []
+    workspace = os.environ.get("HERMES_KANBAN_WORKSPACE", "").strip().rstrip("/")
+    for field in (("summary",) if review else ("summary", "result")):
+        value = args.get(field)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            found.append(f"{field} must be text")
+            continue
+        if workspace and any(w and w in value for w in {workspace, os.path.realpath(workspace)}):
+            found.append(f"{field} names your scratch workspace ({workspace}); kanban_complete would attach "
+                         "every file it names there. Leave it out: the workspace is deleted when the card ends")
+        for label, view, source in delivered_views(field, value):
+            # The cut views only add what a cut creates (a split code span or URL); fix the field first.
+            own = text_problems(view, label, code_spans=True)
+            if label == field or not any(p.startswith(field + " ") or p.startswith(field + ":")
+                                         for p in found):
+                found += own
+            found += _cut_problem(source, view, label)
+    return list(dict.fromkeys(found))
+
+
+# --- Attachments ----------------------------------------------------------------------------------------
+
+def _artifact_items(args: dict, meta: dict) -> tuple[list[str], list[str]]:
+    """(paths the gateway would upload: `artifacts` plus `metadata.artifacts`, problems with their shape)."""
     out: list[str] = []
-    for source in (args.get("artifacts"), meta.get("artifacts")):
+    bad: list[str] = []
+    for name, source in (("artifacts", args.get("artifacts")), ("metadata.artifacts", meta.get("artifacts"))):
+        if source is None:
+            continue
         if isinstance(source, str):
             source = [source]
-        if isinstance(source, (list, tuple)):
-            out += [s.strip() for s in source if isinstance(s, str) and s.strip()]
-    return list(dict.fromkeys(out))
+        if not isinstance(source, (list, tuple)):
+            bad.append(f"{name} must be a list of absolute file paths")
+            continue
+        for item in source:
+            if not isinstance(item, str):
+                bad.append(f"{name} has {item!r}, which is not a path string")
+            elif item.strip():
+                out.append(item.strip())
+    return list(dict.fromkeys(out)), bad
+
+
+def _artifact_paths(args: dict, meta: dict) -> list[str]:
+    """Every path the gateway would upload as a file: `artifacts` plus `metadata.artifacts`."""
+    return _artifact_items(args, meta)[0]
+
+
+def own_brief(path: str, task_id: str, work: Path) -> bool:
+    """``path`` is this card's brief: absolute `<work dir>/<root card id>/<task_id>/00-brief.txt`."""
+    if not path.startswith("/"):
+        return False
+    # Resolve the directory (the work dir may be a symlink), not the file: a symlinked brief is
+    # still recognised as the brief, and then refused for being a symlink.
+    path = os.path.normpath(path)
+    real = Path(os.path.realpath(os.path.dirname(path))) / os.path.basename(path)
+    return (real.name == BRIEF_NAME and real.parent.name == task_id
+            and real.parent.parent.parent == Path(os.path.realpath(work)))
+
+
+def _brief_file_problems(path: str) -> list[str]:
+    p = Path(path)
+    if p.is_symlink():
+        return [f"{path} is a symlink; write the brief as a regular file"]
+    if not p.is_file():
+        return [f"{path} does not exist; write it (plain text) before you complete"]
+    try:
+        data = p.read_bytes()
+    except OSError as exc:
+        return [f"{path} cannot be read ({exc.__class__.__name__})"]
+    if len(data) > BRIEF_MAX_BYTES:
+        return [f"{path} is {len(data)} bytes; keep the brief to a screen (at most {BRIEF_MAX_BYTES} bytes)"]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return [f"{path} cannot be read as UTF-8 text ({exc.__class__.__name__})"]
+    return brief_problems(text)
+
+
+def attachment_problems(args: dict, meta: dict, task_id: str, work: Path, brief: Path | None) -> list[str]:
+    """Only this card's own, safe brief may be attached; ``brief`` (when given) must be."""
+    paths, found = _artifact_items(args, meta)
+    others = []
+    for p in paths:
+        if own_brief(p, task_id, work):
+            found += _brief_file_problems(p)
+        elif Path(p).name == INDEX_NAME:
+            others.append(f"{p} is a pyramid index; its links are local paths, which open \"Not Found\" in a "
+                          f"chat. Keep it in metadata.pyramid only and attach {BRIEF_NAME} instead")
+        else:
+            others.append(f"{p} is not this card's {BRIEF_NAME}")
+    if others:
+        found.append("artifacts may hold only your own plain-text brief, <your pyramid dir>/"
+                     f"{BRIEF_NAME}; the gateway uploads every attachment to the chat, and other files "
+                     "(Markdown, HTML, PDF, images) cannot be checked for local links. Name other deliverables "
+                     "in the brief on a \"Local path\" line instead:\n    " + "\n    ".join(others))
+    if brief is not None and not any(own_brief(p, task_id, work) and _same_file(p, brief) for p in paths):
+        found.append(f"artifacts must include {brief}: the plain-text brief people get instead of "
+                     f"{INDEX_NAME} (org-workflow artifacts.md, \"The brief for people\")")
+    return list(dict.fromkeys(found))
 
 
 def _same_file(a: str | Path, b: str | Path) -> bool:
     return os.path.realpath(os.path.expanduser(str(a))) == os.path.realpath(os.path.expanduser(str(b)))
 
 
-def unsafe_artifacts(paths: list[str]) -> list[str]:
-    """Attachments a person cannot read outside this host: the canonical index, or Markdown with local links."""
-    out = []
-    for p in paths:
-        path = Path(os.path.expanduser(p))
-        if path.name == INDEX_NAME:
-            out.append(f"{p} is a pyramid index; its links are local paths, which open \"Not Found\" in a chat. "
-                       f"Keep it in metadata.pyramid only and attach {BRIEF_NAME} instead")
-        elif path.suffix.lower() in MARKDOWN_SUFFIXES and path.is_file():
-            try:
-                links = local_links(path.read_text(encoding="utf-8", errors="replace"))
-            except OSError:
-                continue
-            if links:
-                out.append(f"{p} is Markdown with local links ({', '.join(links[:3])}), which open \"Not Found\" in "
-                           f"a chat. Do not attach it; put what a person needs in {BRIEF_NAME}, or attach a PDF")
-    return out
-
-
-def _url_approved(url: str, pr_url: str) -> bool:
-    """An https URL a reader can open: the card's own PR/MR, or one on an approved host."""
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
-    except ValueError:
-        return False
-    if parts.scheme.lower() != "https":
-        return False
-    return url.rstrip("/") == pr_url.strip().rstrip("/") or host in APPROVED_URL_HOSTS
-
-
-def brief_problems(text: str, pr_url: str = "") -> list[str]:
-    """Why a plain-text brief is not safe to upload to a chat; empty when it is."""
-    found = []
-    if not text.strip():
-        return [f"{BRIEF_NAME} is empty: write the result and decisions from your L1 summary in plain text"]
-    syntax = MD_LINK_SYNTAX.findall(text) + ANGLE_LINK_SYNTAX.findall(text)
-    if syntax:
-        found.append(f"{BRIEF_NAME} uses link syntax ({', '.join(syntax[:3])}): write plain text; a URL stands "
-                     "on its own, and a local path is text on a line labelled \"Local path\"")
-    if FILE_URI.search(text):
-        found.append(f"{BRIEF_NAME} has a file: URI; write the path as text on a line labelled \"Local path\"")
-    bad_urls = []
-    for m in URI.finditer(text):
-        url = m.group(0).rstrip(".,;:!?)]}'\"")
-        if m.group(1).lower() == "file":
-            continue  # reported above
-        if not _url_approved(url, pr_url):
-            bad_urls.append(url)
-    if bad_urls:
-        found.append(f"{BRIEF_NAME} links to {', '.join(bad_urls[:3])}: a brief may link only to the PR/MR "
-                     f"(metadata.pr_url) or an https URL on {', '.join(APPROVED_URL_HOSTS)}. Write any other "
-                     "location as text without a scheme, or leave it out")
-    unlabelled = []
-    for line in URI.sub(" ", text).splitlines():
-        m = LOCAL_PATH.search(line)
-        if m and "local path" not in line[:m.start()].lower():
-            unlabelled.append(line.strip()[:80])
-    if unlabelled:
-        found.append(f"{BRIEF_NAME} has local paths a reader may take for links; start each such line with "
-                     f"\"Local path (on the Hermes host, not a link): \": " + " | ".join(unlabelled[:3]))
-    return found
-
-
-def summary_uploads(summary: str) -> list[str]:
-    """Bare local paths of existing Markdown files in ``summary``: the gateway uploads each one."""
-    text = CODE_SPAN.sub(lambda m: " " * len(m.group(0)), summary)
-    return list(dict.fromkeys(m.group(0) for m in BARE_MD_PATH.finditer(text)
-                              if Path(os.path.expanduser(m.group(0))).is_file()))
-
-
-def delivery_problems(args: dict, meta: dict, brief: Path | None) -> list[str]:
+def delivery_problems(args: dict, meta: dict, task_id: str, work: Path, brief: Path | None,
+                      *, review: bool = False) -> list[str]:
     """What the gateway would deliver to people that they cannot use; ``brief`` is required when given."""
-    found = []
-    paths = _artifact_paths(args, meta)
-    unsafe = unsafe_artifacts(paths)
-    if unsafe:
-        found.append("artifacts a person cannot read in a chat:\n  " + "\n  ".join(unsafe))
-    for field in ("summary", "result"):
-        value = args.get(field)
-        uploads = summary_uploads(value) if isinstance(value, str) else []
-        if uploads:
-            found.append(f"{field} names {', '.join(uploads)} as a bare path, so the gateway would upload that "
-                         "Markdown file to the chat. Write the path in backticks: Pyramid: `<abs path>/00-index.md`")
-    if brief is None:
-        return found
-    if not any(_same_file(p, brief) for p in paths):
-        found.append(f"artifacts must include {brief}: the plain-text brief people get instead of "
-                     f"{INDEX_NAME} (org-workflow artifacts.md, \"The brief for people\")")
-    elif not brief.is_file():
-        found.append(f"{brief} does not exist; write it (plain text) before you complete")
-    else:
-        try:
-            text = brief.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            found.append(f"{brief} cannot be read as UTF-8 text ({exc.__class__.__name__})")
-        else:
-            found += brief_problems(text, str(meta.get("pr_url") or ""))
-    return found
+    found = attachment_problems(args, meta, task_id, work, brief)
+    return found + message_problems(args, review=review)
 
+
+# --- Handoff ----------------------------------------------------------------------------------------------
 
 def _returned_hint(reason: str) -> str:
     return (f'Do not change org-workdir and do not write anywhere else. Complete with metadata '
@@ -259,16 +414,15 @@ def _returned_hint(reason: str) -> str:
 def problems(args: dict, task_id: str, work: Path, unlinked: list[str] | None = None) -> list[str]:
     """Everything wrong with a kanban_complete call's handoff; empty when it is fine."""
     found = handoff_problems(args, task_id, work, unlinked)
-    meta = args.get("metadata")
-    if not isinstance(meta, dict):
-        return found
+    raw_meta = args.get("metadata")
+    meta: dict = raw_meta if isinstance(raw_meta, dict) else {}
     pyramid = meta.get("pyramid")
     brief = None
     if meta.get("status") == "done" and isinstance(pyramid, str) and pyramid.startswith("/"):
         index = Path(os.path.normpath(pyramid))
         if index.is_file():
             brief = index.parent / BRIEF_NAME
-    return found + delivery_problems(args, meta, brief)
+    return found + delivery_problems(args, meta, task_id, work, brief)
 
 
 def handoff_problems(args: dict, task_id: str, work: Path, unlinked: list[str] | None = None) -> list[str]:
@@ -277,7 +431,7 @@ def handoff_problems(args: dict, task_id: str, work: Path, unlinked: list[str] |
     summary = args.get("summary") or args.get("result") or ""
     if isinstance(summary, str) and ("<parameter" in summary or '"metadata"' in summary):
         found.append("summary contains the text of other arguments. Put only one or two plain sentences and "
-                     "'Pyramid: <path>' in summary, and pass metadata and artifacts as separate arguments.")
+                     "'Pyramid: `<path>`' in summary, and pass metadata and artifacts as separate arguments.")
     meta = args.get("metadata")
     if not isinstance(meta, dict):
         found.append('metadata is missing. Pass it as its own object argument: '
@@ -368,6 +522,10 @@ def check_block(args: dict, task_id: str) -> dict | None:
         f"{calls}\nthen call kanban_block(kind=\"dependency\", reason=\"waiting on {', '.join(unlinked)}\").")
 
 
+SAFE_RETURN = ('Call kanban_complete with no artifacts, a summary of plain words only (no links, paths, '
+               'file names or URLs), and metadata {"status": "returned", "needs": "<what is still wrong>"}.')
+
+
 def check_complete(args: dict, task_id: str, work: Path) -> dict | None:
     """Refuse a kanban_complete whose handoff the next profile could not use."""
     raw_meta = args.get("metadata")
@@ -375,11 +533,16 @@ def check_complete(args: dict, task_id: str, work: Path) -> dict | None:
     count = _refusals.get(task_id, 0)
     if count >= MAX_REFUSALS:
         if meta.get("status") == "returned":
-            return None
+            # The escape hatch skips the pyramid checks, never what people would receive.
+            unsafe = delivery_problems(args, meta, task_id, work, None)
+            if not unsafe:
+                return None
+            return _block(
+                "kanban_complete was refused by the org-workflow handoff check; your card is unchanged. Even a "
+                "\"returned\" may not deliver this to people:\n- " + "\n- ".join(unsafe) + "\n" + SAFE_RETURN)
         return _block(
             f"kanban_complete was refused {count} times and status \"done\" is no longer accepted for this card. "
-            'Complete it with metadata {"status": "returned", "needs": "<what is still wrong with the handoff>"} '
-            "so the profile waiting on you can act.")
+            + SAFE_RETURN + " The profile waiting on you can then act.")
     found = problems(args, task_id, work, unlinked_children(task_id, str(args.get("board") or "")))
     if not found:
         return None
@@ -389,9 +552,20 @@ def check_complete(args: dict, task_id: str, work: Path) -> dict | None:
                   "and still yours. Fix the following, then call kanban_complete again:\n- " + "\n- ".join(found))
 
 
+def check_review(args: dict, task_id: str, work: Path) -> dict | None:
+    """Refuse a kanban_request_review whose notification people could not use (delivery policy only)."""
+    raw_meta = args.get("metadata")
+    meta: dict = raw_meta if isinstance(raw_meta, dict) else {}
+    found = delivery_problems(args, meta, task_id, work, None, review=True)
+    if not found:
+        return None
+    return _block("kanban_request_review was refused by the org-workflow delivery check; your card is "
+                  "unchanged. Fix the following, then call it again:\n- " + "\n- ".join(found))
+
+
 def on_pre_tool_call(tool_name: str = "", args: dict | None = None, **kwargs):
-    """Block kanban_complete / kanban_block calls that break the workflow. Never raises."""
-    if tool_name not in ("kanban_complete", "kanban_block"):
+    """Block kanban_complete / kanban_request_review / kanban_block calls that break the workflow. Never raises."""
+    if tool_name not in ("kanban_complete", "kanban_request_review", "kanban_block"):
         return None
     try:
         task_id = os.environ.get("HERMES_KANBAN_TASK", "")
@@ -400,6 +574,8 @@ def on_pre_tool_call(tool_name: str = "", args: dict | None = None, **kwargs):
             return None
         if tool_name == "kanban_block":
             return check_block(args or {}, task_id)
+        if tool_name == "kanban_request_review":
+            return check_review(args or {}, task_id, work)
         return check_complete(args or {}, task_id, work)
     except Exception:  # a broken check must never stop a card from moving
         logger.exception("org-handoff-check: check failed; letting %s through", tool_name)

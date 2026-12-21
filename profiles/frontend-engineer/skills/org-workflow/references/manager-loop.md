@@ -89,14 +89,14 @@ Complete with exactly these arguments. `kanban_complete` checks the handoff and 
 
 ```
 kanban_complete(
-    summary="<one or two sentences answering the request> Pyramid: <abs path>/00-index.md",
+    summary="<one or two sentences answering the request>\nPyramid: `<abs path>/00-index.md`",
     metadata={"status": "done", "pyramid": "<abs path>/00-index.md"},
     created_cards=["<child id>", ...],
     artifacts=["<abs path>/00-brief.txt"],
 )
 ```
 
-Keep `metadata` to those flat strings; open questions belong in your pyramid. `artifacts` carries the plain-text brief `00-brief.txt` for people, never `00-index.md` (`artifacts.md`, "The brief for people").
+Keep `metadata` to those flat strings; open questions belong in your pyramid. `artifacts` carries only the plain-text brief `00-brief.txt` for people, never `00-index.md` or another file, and the pyramid path in `summary` stands on its own line in backticks (`artifacts.md`, "The brief for people").
 
 **If the work includes code,** the PR/MR URL goes first in `summary`, and `metadata` gains `pr_url`, `head_sha`, `branch` and `worktree`, carried forward from the builder's handoff (or the ones you pushed), never from a review card. If you see the PR/MR is merged, create the cleanup card (`artifacts.md`, "After the merge") rather than removing a checkout you did not make. The PR/MR stays a draft until the whole chain is done (`artifacts.md`, "Keep it a draft until the whole chain is done"): convert it only if no later card will push to or review it and every review is done, otherwise report it as still a draft with what is left. Never merge. A report that asks for a review without the PR/MR URL is incomplete (`artifacts.md`, "Code changes").
 

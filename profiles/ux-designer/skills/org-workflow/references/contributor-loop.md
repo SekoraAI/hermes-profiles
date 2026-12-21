@@ -24,19 +24,19 @@ Complete with exactly these arguments. `kanban_complete` checks the handoff and 
 
 ```
 kanban_complete(
-    summary="<the answer in one or two sentences> Pyramid: <abs path>/00-index.md",
+    summary="<the answer in one or two sentences>\nPyramid: `<abs path>/00-index.md`",
     metadata={"status": "done", "pyramid": "<abs path>/00-index.md"},
     artifacts=["<abs path>/00-brief.txt"],
 )
 ```
 
-Keep `metadata` to those flat strings; open questions belong in your pyramid. `artifacts` carries the plain-text brief `00-brief.txt` for people, never `00-index.md` (`artifacts.md`, "The brief for people").
+Keep `metadata` to those flat strings; open questions belong in your pyramid. `artifacts` carries only the plain-text brief `00-brief.txt` for people, never `00-index.md` or another file, and the pyramid path in `summary` stands on its own line in backticks (`artifacts.md`, "The brief for people").
 
 When the work is code, put the PR/MR URL first in `summary` and add `pr_url`, `head_sha`, `branch` and `worktree` to `metadata` (`worktree` is the absolute path of the checkout you committed in; `artifacts.md`, "What the handoff carries"). A review card adds `pr_url` and `head_sha` only.
 
 ```
 kanban_complete(
-    summary="<PR/MR URL> <the answer in one or two sentences> Pyramid: <abs path>/00-index.md",
+    summary="<PR/MR URL> <the answer in one or two sentences>\nPyramid: `<abs path>/00-index.md`",
     metadata={"status": "done", "pyramid": "<abs path>/00-index.md",
               "pr_url": "<PR/MR URL>", "head_sha": "<sha pushed>",
               "branch": "<branch>", "worktree": "<abs path of the checkout>"},

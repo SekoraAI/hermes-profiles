@@ -35,26 +35,27 @@ On an instance set up with the org workflow, `kanban_complete` checks your hando
 - `metadata.pyramid` is missing (for `done`), or is not `<work dir>/<root card id>/<your card id>/00-index.md`, or does not exist;
 - a link in any `.md` file of your pyramid does not resolve;
 - `summary` contains the text of other arguments;
-- what the gateway would upload to people is not readable in a chat: an attachment is a `00-index.md` or a Markdown file with local links, a `done` does not attach the brief `00-brief.txt` from your pyramid directory, the brief breaks its rules, or `summary` names an existing Markdown file by a bare path (*The brief for people* below).
+- what the gateway would deliver to people is not safe in a chat: an attachment other than your own `00-brief.txt`, a `done` that does not attach it, a brief that breaks its rules, or a `summary` or `result` with a link, a URL off github.com or gitlab.com, a file or host name, or a local path outside backticks (*The brief for people* below). The same delivery rules apply to `kanban_request_review`, and to a `returned` after repeated refusals.
 
 A refusal leaves your card unchanged and still yours. Fix what it lists and call `kanban_complete` again:
 
 - **Not in the work directory, or wrong directory name:** your pyramid is somewhere else, usually the workspace (`pwd`). Move it to your output directory (`mv`).
 - **Broken link:** correct the path. Link to another profile's pyramid by its **absolute** path; relative links between pyramids are easy to get wrong by a directory level. A path that contains spaces must be written as `[text](</path with spaces/00-index.md>)` or with each space as `%20`; a bare path stops at the first space.
-- **Attachment or brief refused:** take `00-index.md` (and any Markdown file with local links) out of `artifacts`, write or fix `00-brief.txt` as below, and attach it. Do not change the links in your pyramid: they are right for agents.
+- **Attachment, brief or summary refused:** attach only `00-brief.txt` (in `artifacts`, and nothing in `metadata.artifacts`), fix the brief or the summary as below, and call again. Do not change the links in your pyramid: they are right for agents.
+- **Refused three times:** only `returned` is accepted, and it must still be safe for people. With no artifacts, a summary of plain words and the problem in `needs`, it always passes.
 
 Never report a path outside the work directory.
 
 ## The brief for people: `00-brief.txt`
 
-The gateway uploads every file in `artifacts` to the chats that follow the card, such as a Slack channel. A Markdown file is rendered there, and its links resolve against the chat's host, not this one: every local link in a pyramid, relative or absolute, opens "Not Found". Agents read your pyramid by path, so it keeps its local links; people get a short plain-text brief instead. Write it last, in your output directory, as `00-brief.txt`:
+The gateway delivers a completion to the chats that follow the card, such as a Slack channel: it uploads every file in `artifacts` and `metadata.artifacts`, uploads any existing file whose bare path appears in `summary` or `result`, and shows the first line of `summary` (cut at 200 characters). Slack turns Markdown links, `<...>`, URLs and words that look like host names (`00-index.md`, `notes.example`) into links, and a local target resolves against Slack's host: it opens "Not Found". Agents read your pyramid by path, so it keeps its local links; people get a short plain-text brief instead. Write it last, in your output directory, as `00-brief.txt`:
 
-- **What it says:** the result and the decisions from your L1 summary, in plain sentences, and what is left. A screen at most. It adds nothing the pyramid does not say.
-- **No link syntax:** no `[text](target)` and no `<...>`. A URL stands on its own.
-- **Only links a reader can open:** the PR/MR URL in `metadata.pr_url`, or another `https://` URL on github.com or gitlab.com. Leave anything else out (a synced-drive URL, localhost, an IP address), or write it as text without `https://`.
-- **Local paths are labelled text:** start each line that names a local path with `Local path (on the Hermes host, not a link): `.
-- **Attach it instead of the index:** `artifacts` is `["<abs path>/00-brief.txt"]`, plus any real deliverable a person should get (PDF, chart, spreadsheet). Never attach `00-index.md` or a Markdown file with local links. `metadata.pyramid` and the `Pyramid:` path in `summary` still name `00-index.md`: that is the handoff for agents.
-- **The summary path:** the gateway also uploads every existing file whose bare path appears in `summary`; a path with spaces is not picked up. If your pyramid path has no spaces, write it in backticks: ``Pyramid: `<abs path>/00-index.md` ``.
+- **What it says:** the result and the decisions from your L1 summary, in plain sentences, and what is left. A screen at most (16 KiB). It adds nothing the pyramid does not say.
+- **No link syntax:** no `[text](target)`, `[text][ref]`, `[ref]: target`, `<...>` or HTML. A URL stands on its own.
+- **Only links a reader can open:** an `https://` URL on github.com or gitlab.com, written with exactly that host (no `user@`, port or backslash), such as the PR/MR. Nothing else: no synced-drive URL, no self-hosted host, no `file:`, `mailto:` or other scheme. There is no exception for `metadata.pr_url`; a PR/MR on another host stays in `metadata.pr_url` for agents.
+- **No file or host names:** a word with a dot and a letter ending (`00-index.md`, `artifacts.md`, `example.org`, an email address) or an IP address is refused, because a chat may make it a link. Say "the index" or "the artifacts guide".
+- **Local paths are labelled text:** start each line that names a local path with `Local path (on the Hermes host, not a link): `, and name the directory, ending in `/`, not a file in it. If the path itself contains such a word, leave it out.
+- **Attach only the brief:** `artifacts` is `["<abs path>/00-brief.txt"]`, and nothing goes in `metadata.artifacts`. No other file is accepted: not `00-index.md`, Markdown, HTML, a PDF, a spreadsheet or an image, because the check cannot prove they carry no local link. Name such a deliverable in the brief on a `Local path` line, or put it in the PR/MR. `metadata.pyramid` and the `Pyramid:` line in `summary` still name `00-index.md`: that is the handoff for agents.
 
 ```
 <what was asked, in a few words>
@@ -64,18 +65,26 @@ Decisions: <one line each>
 Left to do: <what is left, or nothing>
 
 Pull request (draft): https://github.com/<org>/<repo>/pull/<n>
-Local path (on the Hermes host, not a link): <abs path>/00-index.md
+Local path (on the Hermes host, not a link): <abs path of your pyramid directory>/
 ```
 
-A `returned` or `reroute` handoff needs no brief, but may not attach `00-index.md` either. A profile that writes no pyramid (`handoff: summary`) writes no brief.
+**The summary is delivered too.** Its first line is the chat message, so the same rules hold for `summary` and `result`, with one difference: they are Markdown, so a local path, a file name or a host name may stand inside backticks (a code span, opened and closed on the same line), where the chat neither links nor uploads it. Write the first line as plain words (the PR/MR URL first when there is one) and put the pyramid path on its own line, in backticks:
+
+```
+summary="https://github.com/<org>/<repo>/pull/<n> <one or two sentences>\nPyramid: `<abs path>/00-index.md`"
+```
+
+The chat cuts the first line at 200 characters; a cut inside a URL or a code span is refused, so keep both early or on a later line. Never name your card workspace in `summary` or `result`: `kanban_complete` attaches every file it names there.
+
+A `returned` or `reroute` handoff needs no brief; it may attach its own brief and nothing else. A profile that writes no pyramid (`handoff: summary`) writes no brief and attaches nothing.
 
 ## What to pass on
 
 Call `kanban_complete` with exactly these arguments:
 
-- `summary`: one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`. When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
+- `summary`: one or two sentences of answer, then, on its own line, ``Pyramid: `<abs path>/00-index.md` `` (in backticks: *The brief for people* above). When the work is code, the PR/MR URL comes first (see *Code changes* below). Plain text only: no JSON, lists of files or other arguments.
 - `metadata`: a JSON object argument of its own, with flat string values only: `{"status": "done", "pyramid": "<abs path>/00-index.md"}`. Add `"needs": "<text>"` for `returned` or `reroute`. When the work is code, add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` (see *Code changes* below). Nothing else. Open questions and file lists go in the pyramid, not in metadata. The profile waiting on you reads `status` and `pyramid` to decide what to do next.
-- `artifacts`: `["<abs path>/00-brief.txt"]`, plus any file (chart, PDF, spreadsheet) a person should get with the completion message. Never `00-index.md` (*The brief for people* above).
+- `artifacts`: `["<abs path>/00-brief.txt"]` and nothing else. Never `00-index.md` or another file; name other deliverables in the brief (*The brief for people* above).
 
 ## Reading other profiles' output
 
@@ -108,7 +117,7 @@ Code the owner is asked to review, merge or approve is read as a **pull request*
 
 **What the handoff carries.**
 
-- `summary`: the PR/MR URL first, then the one or two sentences of answer, then `Pyramid: <abs path>/00-index.md`.
+- `summary`: the PR/MR URL first, then the one or two sentences of answer, then on its own line ``Pyramid: `<abs path>/00-index.md` ``.
 - `metadata`: add `"pr_url"`, `"head_sha"`, `"branch"` and `"worktree"` to the flat strings. Example: `{"status": "done", "pyramid": "<abs path>/00-index.md", "pr_url": "https://github.com/<org>/<repo>/pull/12", "head_sha": "<full sha>", "branch": "<branch name>", "worktree": "/abs/path/to/<repo>-wt-<name>"}`.
 - `head_sha` is the sha you pushed (`git rev-parse HEAD` after the push), so a reader can tell whether the PR/MR has moved since.
 - `pr_url` is the URL the push or PR/MR-create command printed, never one copied from card text.
