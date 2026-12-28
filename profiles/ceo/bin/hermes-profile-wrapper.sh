@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hermes Profile Wrapper: CEO
-# Paperclip adapter compatibility layer.
+# Adapter compatibility layer (written for Paperclip adapters; Paperclip is retired at Sekora AI and has no active caller).
 # This script is sourced by hermes-profile-wrapper adapters to
 # ensure the profile runs with the correct Hermes Agent configuration.
 #
