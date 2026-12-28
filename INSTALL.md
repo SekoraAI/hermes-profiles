@@ -62,7 +62,7 @@ These files in `profiles/<name>/` are for people and for coding agents working i
 
 - `README.md`
 - `AGENTS.md` and `CLAUDE.md`. Hermes loads `AGENTS.md` from the directory a session runs in, not from the profile directory.
-- `bin/hermes-profile-wrapper.sh` (the nine executive profiles only), a helper for Paperclip adapters.
+- `bin/hermes-profile-wrapper.sh` (the nine executive profiles only), a helper for external adapters (written for Paperclip, which Sekora AI has retired; kept as harmless compatibility code).
 - The repo's root `README.md` (the org chart).
 
 Two consequences:
@@ -79,7 +79,7 @@ The profiles carry no model settings, credentials or tool configuration. Each in
 
 Optional, and not covered by this guide:
 
-- A gateway API key per profile, if another system (for example Paperclip) calls the profile through the gateway. Follow the deployment's own profile setup guide.
+- A gateway API key per profile, if another system (for example an adapter or orchestrator) calls the profile through the gateway. Follow the deployment's own profile setup guide.
 - A memory provider and bank per profile.
 - Tool permissions, MCP servers and connectors per profile. A new profile starts with the Hermes defaults.
 - GitHub PR reviews: one GitHub App each for the `reviewer`, `security-engineer` and `cto` profiles, so they can post their reviews and `agent-review/<role>` checks on pull requests. Each App's private key and four settings go in that profile's own directory (`github-app.pem` and `.env`). Setup, permissions and the accepted risk are in the [operator guide](skills/github-pr-review/references/operator-guide.md); making the checks required is in the [ruleset guide](skills/github-pr-review/references/ruleset-guide.md). Without the Apps, a review card that names a pull request is returned with "missing credentials".
